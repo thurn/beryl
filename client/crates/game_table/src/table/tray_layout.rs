@@ -167,6 +167,29 @@ pub(super) struct TrayGrid {
     pub view: ScreenView,
     pub name: String,
     pub labels: Vec<String>,
+    /// The item of `view` that each card of `cards` is, where they differ: a fan is laid out
+    /// in the dealt order and its cards are kept in pile order. Empty when card `i` is item `i`.
+    items: Vec<usize>,
+}
+
+impl TrayGrid {
+    /// The item of `view` that the grid's card `index` is.
+    fn item(&self, index: usize) -> usize {
+        self.items.get(index).copied().unwrap_or(index)
+    }
+
+    /// Where the grid's card `index`, laid at `pose`, shows at the current scroll
+    /// (`ScreenView::pose_of`).
+    pub fn pose_of(&self, camera: &Camera, index: usize, pose: Pose) -> Pose {
+        self.view
+            .pose_of(camera, self.item(index), pose, DEPTH_STEP)
+    }
+
+    /// Whether the grid's card `index` lies under the top of the stack at an end of a fan
+    /// (`ScreenView::tucked`).
+    pub fn tucked(&self, index: usize) -> bool {
+        self.view.tucked(self.item(index))
+    }
 }
 
 /// A tray laid out on the stage, as the web's `Laid`: where each card lies, in the order of the
@@ -180,6 +203,9 @@ struct Laid {
     library: Option<Rect>,
     column: Vec<f32>,
     grids: Vec<ScreenLayout>,
+    /// The item of its grid's layout that each spot is, where the spots are not in the
+    /// layout's order (`TrayGrid::items`). Empty when spot `i` is item `i`.
+    items: Vec<usize>,
 }
 
 impl Laid {
@@ -190,6 +216,7 @@ impl Laid {
             library: None,
             column: Vec::new(),
             grids: Vec::new(),
+            items: Vec::new(),
         }
     }
 }
@@ -273,6 +300,11 @@ impl Laid {
             .map(|layout| {
                 let end = start + layout.items.len();
                 let grid = TrayGrid {
+                    items: self
+                        .items
+                        .get(start..end)
+                        .map(<[_]>::to_vec)
+                        .unwrap_or_default(),
                     cards: start..end,
                     view: layout.view(units_per_point),
                     name: String::new(),
@@ -298,19 +330,15 @@ fn fan(piles: &[Vec<ObjectId>], order: &[ObjectId], space: &TraySpace, span: (f3
             .fit()
             .scrolling_fan(order.len(), space.region(span), space.tuning.fan.into());
     let mut laid = Laid::from_grid(layout);
-    laid.spots = in_order(piles, order, |index| laid.spots[index]);
+    laid.items = dealt_indices(piles, order);
+    laid.spots = laid.items.iter().map(|&index| laid.spots[index]).collect();
     laid
 }
 
-/// The spot of each card of `piles`, in their order, from `spot`, which gives the spot of the
-/// card at each index of `order`.
-fn in_order(
-    piles: &[Vec<ObjectId>],
-    order: &[ObjectId],
-    spot: impl Fn(usize) -> Spot,
-) -> Vec<Spot> {
+/// The index in `order` of each card of `piles`, in the piles' order.
+fn dealt_indices(piles: &[Vec<ObjectId>], order: &[ObjectId]) -> Vec<usize> {
     (piles.iter().flatten())
-        .map(|card| spot(order.iter().position(|dealt| dealt == card).unwrap_or(0)))
+        .map(|card| order.iter().position(|dealt| dealt == card).unwrap_or(0))
         .collect()
 }
 
@@ -556,7 +584,7 @@ fn screen_pose(
 }
 
 /// How many millimetres nearer the eye each card of a tray lies than the card drawn before it.
-pub(super) const DEPTH_STEP: f32 = 1.0;
+const DEPTH_STEP: f32 = 1.0;
 
 /// Where each card of `laid` lies, seen through `camera`; a card drawn later lies nearer the eye.
 #[expect(clippy::cast_precision_loss, reason = "a tray holds a few dozen cards")]
