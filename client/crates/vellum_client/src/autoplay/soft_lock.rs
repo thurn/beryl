@@ -58,7 +58,7 @@ impl Verdict for SoftLock {
 /// Whether a press on `target` can answer a decision: a card, or a control other than the
 /// stop toggles and the buttons that every screen of the game shows (the settings sheet's and
 /// the log's).
-fn answers(target: &Target) -> bool {
+pub(super) fn answers(target: &Target) -> bool {
     match target.role {
         Role::Card => true,
         Role::Toggle => false,

@@ -872,6 +872,21 @@ It also writes the views the run reached as a recordings pack in
 it with `VELLUM_CLIENT_PACK`. The same seed always takes the same actions to the
 same position.
 
+The completer (`vellum_client::autoplay::Completer`) finishes one decision of
+the player's through the UI alone, with the simplest legal answer, to show that
+a player can finish the prompt at all. It chooses its presses by the prompt's
+shape: the orange button where the prompt's defaults answer it, eligible cards
+or players until a pick has its minimum, the first answer of a yes-or-no
+question, a mode or a catalog, and cards moved between a split's piles. With
+`reorder`, it first drags an order's first item onto its last. It never presses
+Concede, Settings, Undo, Cancel or the log, and never presses one thing twice,
+except the orange button once on each state of the prompt.
+`Autoplay::completing` hands a run's decision to it. The run then ends once the
+decision has closed, and fails when the completer runs out of presses, or when
+the decision is still open after 40 of its actions. The failure lists what the
+frame offered to press. The tests in `vellum_client`'s `tests/all/complete.rs`
+finish a decision of each shape that the pinned autoplay decks reach.
+
 ## Test speed
 
 Replaying views with a stub atlas and a controlled clock keeps the renderer,

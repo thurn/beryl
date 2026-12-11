@@ -10,6 +10,7 @@ mod audio;
 mod autoplay;
 mod bugs;
 mod close;
+mod complete;
 mod drive;
 mod ffi;
 mod ffi_computer;

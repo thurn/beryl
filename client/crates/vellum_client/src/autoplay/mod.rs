@@ -15,14 +15,21 @@
 //! not ended after `MOST_TICKS`. The failure names the seed, the tick, the deck, the seat, the
 //! window and the command that repeats the run, `vellum --autoplay`, and writes a recording of
 //! the views the run reached, which the `just client` tools open (`recording`).
+//!
+//! A run made with `Autoplay::completing` hands one decision of the viewer's to a `Completer`
+//! (`complete`), which finishes it through the UI with the simplest legal answer, and ends once
+//! that decision has closed.
 
 mod actions;
+mod complete;
 mod driven;
+mod host;
 mod nav;
 mod pad;
 mod recording;
 mod soft_lock;
 
+pub use complete::{COMPLETER_ACTIONS, Completed, Completer, Hands};
 pub use driven::{Driven, Opens};
 
 pub use recording::{NAME as RECORDING_NAME, default_dir as default_recording_dir};
@@ -33,8 +40,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 
 use app_client::command::Reply;
-use app_client::driver::stub_client_icons;
-use app_client::{Client, Config, Input};
+use app_client::{Client, Input};
 use game_play::play::record::ScriptRecord;
 use game_probe::agent::steps::{Found, segment_checks};
 use glam::Vec2;
@@ -43,14 +49,15 @@ use kit_frame::frame::{Frame, Role, StateBits};
 use kit_probe::agent::checks::{KeptArrow, keep_arrows, lines_hold};
 use kit_probe::agent::tree::locator_of;
 use kit_probe::agent::{Context, Fault, press_point, pressable};
-use kit_probe::driver::atlas::{STUB_PAGE, stub_glyph};
-use kit_ui::input::{AssetReady, GlyphCell, Input as DeviceInput, KeyCode, Size};
+use kit_ui::input::{KeyCode, Size};
 use vellum_protocol::SessionError;
 use vellum_protocol::protocol::{PlayerView, Status};
 use vellum_session::Seat;
 
 use actions::is_settings;
 use actions::{Action, Rng, choose, deliver};
+use complete::{Handing, hand_over};
+use host::{client, draw, fill_faces};
 use recording::Messages;
 
 /// The most ticks a run may take before it fails as unfinished: about five and a half minutes
@@ -165,6 +172,8 @@ pub struct Target {
     pub primary: bool,
     /// Where a press lands on it.
     pub at: Vec2,
+    /// Its index in the frame's `resolved` elements.
+    pub index: u32,
 }
 
 /// Why a run failed.
@@ -254,6 +263,8 @@ pub struct Finished {
     pub ticks: u32,
     /// The turn the game ended on.
     pub turn: u16,
+    /// The decision handed to a completer (`Autoplay::completing`), which ended the run.
+    pub completed: Option<Completed>,
 }
 
 /// The autoplayer, set up for one run.
@@ -268,6 +279,8 @@ pub struct Autoplay {
     padding: bool,
     /// The turn at which the run stops as played out, if it is capped.
     last_turn: Option<u16>,
+    /// Picks the decision handed to a completer, if one is.
+    hands: Option<Hands>,
 }
 
 impl Autoplay {
@@ -284,7 +297,19 @@ impl Autoplay {
             navigating: false,
             padding: false,
             last_turn: None,
+            hands: None,
         }
+    }
+
+    /// The same run, which hands the first decision of the viewer's that `hands` picks to a
+    /// `Completer` and takes every action after that from it. The run ends once the decision
+    /// has closed and the next view has arrived, with `Finished::completed`. It fails when the
+    /// completer has no move left, or the decision is still open after `COMPLETER_ACTIONS` of
+    /// its actions.
+    #[must_use]
+    pub fn completing(mut self, hands: Hands) -> Self {
+        self.hands = Some(hands);
+        self
     }
 
     /// The same run, ended as played once the game reaches `turn` (counted from 1) without
@@ -359,6 +384,7 @@ impl Autoplay {
                     hash: trail.hash,
                     ticks: trail.tick,
                     turn,
+                    completed: trail.completed,
                 });
             }
             Ok(Err(why)) => why,
@@ -384,6 +410,24 @@ impl Autoplay {
         .map(|view| view.turn.number)
     }
 
+    /// How the run stops at the start of a tick, if it does: with a stall, when the game has
+    /// passed one of the engine's budgets, or with the turn the game ended on. It keeps the
+    /// game's position in `trail`.
+    fn stopped(
+        &self,
+        session: &dyn Driven,
+        trail: &mut Trail,
+        view: Option<&PlayerView>,
+    ) -> Option<Result<u16, Why>> {
+        if let Some(progress) = session.progress() {
+            trail.hash = progress.state;
+            if progress.stalls > 0 {
+                return Some(Err(Why::Stall));
+            }
+        }
+        self.ended_on(view).map(Ok)
+    }
+
     /// Plays tick after tick, keeping `trail` up to date, and gives the turn the game ended on.
     fn ticks(&mut self, trail: &mut Trail) -> Result<u16, Why> {
         let run = self.run.clone();
@@ -402,6 +446,7 @@ impl Autoplay {
         let mut undo_after: u32 = 0;
         let (mut navigator, mut pad) = (nav::Navigator::default(), pad::Pad::new(&data.input));
         let mut now = 0;
+        let mut handing: Option<Handing> = None;
         let ended = 'run: {
             for tick in 0..MOST_TICKS {
                 trail.tick = tick;
@@ -413,27 +458,25 @@ impl Autoplay {
                 ) {
                     break 'run Err(why);
                 }
-                if let Some(progress) = session.progress() {
-                    trail.hash = progress.state;
-                    if progress.stalls > 0 {
-                        break 'run Err(Why::Stall);
-                    }
+                if let Some(stopped) = self.stopped(session.as_ref(), trail, latest.as_ref()) {
+                    break 'run stopped;
                 }
-                if let Some(turn) = self.ended_on(latest.as_ref()) {
-                    break 'run Ok(turn);
+                let waiting = client.waiting_for_reply();
+                if let Some(done) =
+                    hand_over(&mut handing, &mut self.hands, !waiting, latest.as_ref())
+                {
+                    trail.completed = Some(done);
+                    break 'run Ok(latest.as_ref().map_or(0, |view| view.turn.number));
                 }
                 now += TICK;
                 context.at = now;
-                let waiting = client.waiting_for_reply();
                 draw(&mut client, now);
-                let mut nav_faults = Vec::new();
-                if self.navigating {
-                    nav_faults = nav::reachable(&client, &context);
-                }
                 let frame = client.last_frame();
                 let mut faults = (self.check)(frame, &context);
                 faults.extend(lines_hold(&kept, frame, &context));
-                faults.extend(nav_faults);
+                if self.navigating {
+                    faults.extend(nav::reachable(&client, &context));
+                }
                 keep_arrows(frame, &mut kept);
                 let targets = targets(frame, tick >= undo_after);
                 let shown = Tick {
@@ -459,18 +502,22 @@ impl Autoplay {
                 if let Some(why) = verdict {
                     break 'run Err(Why::Verdict(why));
                 }
-                let action = next_action(
-                    self.padding,
-                    self.navigating,
-                    tick,
-                    &client,
-                    &targets,
-                    &mut pad,
-                    &mut navigator,
-                    &mut rng,
-                    &mut close_settings,
-                    &mut undo_after,
-                );
+                let action = match handing.as_mut().map(|handed| handed.act(&shown)) {
+                    Some(Err(why)) => break 'run Err(Why::Verdict(why)),
+                    Some(Ok(action)) => action,
+                    None => next_action(
+                        self.padding,
+                        self.navigating,
+                        tick,
+                        &client,
+                        &targets,
+                        &mut pad,
+                        &mut navigator,
+                        &mut rng,
+                        &mut close_settings,
+                        &mut undo_after,
+                    ),
+                };
                 trail.actions.push(format!("{tick}: {action}"));
                 deliver(&mut client, &action, touch);
                 send_commands(&mut client, session.as_mut());
@@ -561,20 +608,6 @@ fn give_inputs(
     Ok(())
 }
 
-/// The frame at `now`, drawn again after each delivery of the glyphs it asked for, as a host's
-/// glyph worker would deliver them before the frame that asked is shown. Text whose glyphs
-/// arrive can ask for more at another size, so this repeats a few times.
-fn draw(client: &mut Client, now: u64) -> &Frame {
-    client.frame(now);
-    for _ in 0..4 {
-        if !fill_glyphs(client) {
-            break;
-        }
-        client.frame(now);
-    }
-    client.last_frame()
-}
-
 /// What a run has done so far, kept outside it so that a panic leaves it to report.
 #[derive(Default)]
 struct Trail {
@@ -583,6 +616,8 @@ struct Trail {
     hash: u64,
     /// What the session sent, for the failure's recording.
     messages: Messages,
+    /// The decision a completer finished, which ended the run.
+    completed: Option<Completed>,
 }
 
 /// What a panic said, when it said it with a string.
@@ -592,30 +627,6 @@ fn panic_message(panic: &(dyn std::any::Any + Send)) -> String {
         .map(|text| (*text).to_owned())
         .or_else(|| panic.downcast_ref::<String>().cloned())
         .unwrap_or_else(|| "a panic with no message".to_owned())
-}
-
-/// A client in a window of `size`, recording its scripts for the segment checks.
-fn client(data: &std::sync::Arc<Data>, size: Size) -> Client {
-    let mut client = Client::new(
-        data.clone(),
-        Config {
-            elements: 4096,
-            draws: 8192,
-            name_bytes: 131_072,
-        },
-    );
-    client.record();
-    let profile = data.profiles.for_size(size);
-    client.handle(Input::Device(DeviceInput::Surface {
-        size,
-        scale: SCALE,
-        safe_area: profile.test_safe_area(),
-    }));
-    client.handle(Input::Device(DeviceInput::Assets(stub_client_icons(
-        SCALE,
-        &data.profiles,
-    ))));
-    client
 }
 
 /// What the session sent that it never should: a failure, a game whose thread stopped, or a
@@ -651,31 +662,6 @@ fn illegal(input: &Input) -> Option<String> {
     }
 }
 
-/// Gives every glyph the client has asked for a made-up cell on the stub atlas page, as the
-/// recording driver's stub atlas does (`kit_probe::driver::atlas`), so that text is drawn and
-/// the "drawn" check judges only what no host could deliver.
-/// Whether it gave any.
-fn fill_glyphs(client: &mut Client) -> bool {
-    let glyphs: Vec<GlyphCell> = client.wanted_glyphs().map(stub_glyph).collect();
-    if glyphs.is_empty() {
-        return false;
-    }
-    client.handle(Input::Device(DeviceInput::Assets(AssetReady::Glyphs {
-        page: STUB_PAGE,
-        glyphs,
-    })));
-    true
-}
-
-/// Gives the client every card face as ready, as a host whose asset workers had prepared them
-/// all would, after the session sent new card records.
-fn fill_faces(client: &mut Client) {
-    let ready: Vec<AssetReady> = client.faces().all_ready().collect();
-    for ready in ready {
-        client.handle(Input::Device(DeviceInput::Assets(ready)));
-    }
-}
-
 /// What the frame lists as pressable and a press reaches, in drawing order.
 fn targets(frame: &Frame, allow_undo: bool) -> Vec<Target> {
     pressable(frame)
@@ -693,6 +679,7 @@ fn targets(frame: &Frame, allow_undo: bool) -> Vec<Target> {
                 role: element.role,
                 primary: element.state.has(StateBits::PRIMARY),
                 at: press_point(frame, index)?,
+                index,
             })
         })
         .collect()

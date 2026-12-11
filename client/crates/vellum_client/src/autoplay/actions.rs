@@ -133,7 +133,7 @@ pub(super) fn is_settings(locator: &str) -> bool {
 }
 
 /// Whether a button's locator names the Undo button.
-fn is_undo(locator: &str) -> bool {
+pub(super) fn is_undo(locator: &str) -> bool {
     locator.starts_with("button \"Undo\"")
 }
 
