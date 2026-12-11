@@ -259,6 +259,9 @@ def write_story(name: str, scene: list[str], moment: str, words: str) -> int:
     # On a fresh cache (a new container) nothing has made the folder yet.
     temporary.parent.mkdir(parents=True, exist_ok=True)
     temporary.unlink(missing_ok=True)
+    # On a fresh machine no earlier command has made the folder, and the story
+    # writer does not make it.
+    temporary.parent.mkdir(parents=True, exist_ok=True)
     done = run_program(
         "client", ["story", "from", *scene, "--at", moment, "--out", str(temporary)]
     )
