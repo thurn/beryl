@@ -103,7 +103,7 @@ fn measure(title: &str, seats: [&str; 2], mut start: StartGame, seeds: u64) {
 /// `ignite run -- env FAIR_MULLIGAN_SEEDS=500 cargo test --release -p vellum_session --test session fair_mulligans -- --ignored --nocapture` (500 is the default; the
 /// whole run takes several minutes of machine time, so use a small count such as 10 to check
 /// the test itself). The start seeds are `0x12345678 + k * 7919`, the fairness is 20 deals
-/// of 200 playouts with no time limit, and the decks are Eldrazi Aggro against WU Control
+/// of 200 playouts with no time limit, and the decks are Eldrazi Aggro against Jeskai Control
 /// (Eldrazi in seat 0), then the Eldrazi mirror.
 ///
 /// Baseline, from the measurement made for a report that asked whether Fair deal makes deep
@@ -112,13 +112,13 @@ fn measure(title: &str, seats: [&str; 2], mut start: StartGame, seeds: u64) {
 ///
 /// | | raw | pool | fair |
 /// |---|---|---|---|
-/// | Eldrazi, seat 0 against WU Control | 16.6% (2.8%) | 15.1% (1.9%) | 17.0% (2.6%) |
+/// | Eldrazi, seat 0 against Jeskai Control | 16.6% (2.8%) | 15.1% (1.9%) | 17.0% (2.6%) |
 /// | The report's control deck, seat 1 | 24.2% (6.4%) | 25.8% (6.5%) | 23.8% (4.0%) |
 /// | Eldrazi mirror, seat 0 | 16.6% (3.0%) | 15.1% (1.9%) | 14.0% (1.6%) |
 /// | Eldrazi mirror, seat 1 | 13.8% (3.2%) | 15.6% (2.1%) | 15.8% (1.8%) |
 ///
 /// The mirror rows reproduce exactly; the control rows used the report's own control list, so
-/// `WU_CONTROL` gives somewhat different numbers there. Every fair-against-pool difference is within about one standard error (about 1.7 points at
+/// `LEGACY_JESKAI_CONTROL` gives somewhat different numbers there. Every fair-against-pool difference is within about one standard error (about 1.7 points at
 /// 500 seeds), so Fair deal showed no bias toward mulligans.
 #[test]
 #[ignore = "a measurement: takes minutes at the default 500 start seeds"]
@@ -129,10 +129,10 @@ fn fair_deal_does_not_favour_deep_mulligans() {
         .unwrap_or(DEFAULT_SEEDS);
     let mirror = vellum_session::start_game("legacy-eldrazi-aggro", "greedy", 0).unwrap();
     let mut versus = mirror.clone();
-    versus.decks[1] = decks::owned(decks::WU_CONTROL);
+    versus.decks[1] = decks::owned(decks::LEGACY_JESKAI_CONTROL);
     measure(
-        "Eldrazi against WU Control",
-        ["Eldrazi", "WU Control"],
+        "Eldrazi against Jeskai Control",
+        ["Eldrazi", "Jeskai Control"],
         versus,
         seeds,
     );
