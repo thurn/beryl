@@ -177,3 +177,36 @@ fn a_manual_ai_table_can_choose_the_opponent_and_start_without_menu_surfaces_in_
     client.handle(Input::Lobby(Box::new(update)));
     assert!(has(&frame(&mut client), Role::Button, "Start"));
 }
+
+// A story cannot open Settings with a controller while a host draft is
+// unsaved or inspect the change sent to the peer after closing it.
+#[test]
+fn the_controller_opens_menu_settings_and_returns_to_the_unsaved_lobby_draft() {
+    use kit_ui::input::{PadButton, PadEvent};
+
+    let update = two_seats();
+    let mut expected = update.view.as_ref().unwrap().settings;
+    expected.starting_life = 32;
+    let mut client = connected(update);
+    choose(&mut client, "Game");
+    paste(&mut client, "starting life", "32");
+    frame(&mut client);
+    assert_eq!(client.handoff()["focus"], "starting life");
+    for event in [
+        PadEvent::Down(PadButton::Start),
+        PadEvent::Up(PadButton::Start),
+    ] {
+        client.handle(Input::Device(DeviceInput::Pad(event)));
+    }
+    let shown = frame(&mut client);
+    assert!(has(&shown, Role::Region, "menu body"));
+    assert_eq!(client.handoff()["focus"], "Auto Tap");
+    back(&mut client);
+    assert_eq!(client.handoff()["focus"], "starting life");
+    assert!(changes(&mut client).is_empty());
+    choose(&mut client, "Save settings");
+    assert_eq!(
+        changes(&mut client),
+        [LobbyChange::Settings { settings: expected }]
+    );
+}
