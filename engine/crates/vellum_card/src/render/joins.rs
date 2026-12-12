@@ -155,7 +155,10 @@ pub(super) fn joined_by_and(before: &Effect, after: &Effect) -> bool {
             }
         ) | (
             // "Put a -1/-1 counter on up to one target creature and draw a card".
-            Effect::AddCounters { .. },
+            Effect::AddCounters {
+                objects: Objects::Target(_),
+                ..
+            },
             Effect::Draw {
                 player: Players::You,
                 ..
