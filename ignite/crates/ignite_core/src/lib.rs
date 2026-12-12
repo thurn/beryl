@@ -7,6 +7,7 @@ pub mod admission;
 pub mod budget;
 pub mod capacity;
 pub mod cli;
+pub mod cloud_refused;
 pub mod config;
 pub mod dispatch;
 pub mod dispatch_pressure;

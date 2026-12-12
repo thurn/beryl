@@ -860,6 +860,8 @@ mod freeze;
 mod gate_platforms;
 #[path = "dispatch_cloud_tests/give_back.rs"]
 mod give_back;
+#[path = "dispatch_cloud_tests/hub_commands.rs"]
+mod hub_commands;
 #[path = "dispatch_cloud_tests/paused.rs"]
 mod paused;
 #[path = "dispatch_cloud_tests/recovery.rs"]

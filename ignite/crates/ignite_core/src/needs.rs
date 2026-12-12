@@ -5,7 +5,9 @@
 //! - its own `needs:<capability>` labels and the `maintenance` role;
 //! - the `needs:` labels of its ancestors, each from the nearest ancestor that has it, so a label
 //!   on an epic covers its children, as pins are inherited (see [`crate::pins`]);
-//! - the files it changes, through `[capabilities.paths]`.
+//! - the files it changes, through `[capabilities.paths]`;
+//! - an `ignite` command its text names that a cloud session cannot run, which needs
+//!   [`crate::cloud_refused::HUB_CAPABILITY`] (see [`command_need`]).
 //!
 //! A `needs:` label whose value is not a declared capability is not a capability need, so a
 //! label left from before a capability was declared, or removed, constrains nothing.
@@ -58,6 +60,8 @@ pub enum NeedSource {
     Inherited { ticket: TicketId },
     /// The ticket's change touches `file`, which matches `pattern` in `[capabilities.paths]`.
     Path { pattern: String, file: String },
+    /// The ticket's body or acceptance names `command`, which a cloud session is refused.
+    Command { command: String },
 }
 
 impl fmt::Display for NeedSource {
@@ -66,6 +70,7 @@ impl fmt::Display for NeedSource {
             Self::Label => f.write_str("label"),
             Self::Inherited { ticket } => write!(f, "inherited from {ticket}"),
             Self::Path { pattern, file } => write!(f, "path {file} matches {pattern}"),
+            Self::Command { command } => write!(f, "names `{command}`"),
         }
     }
 }
@@ -112,7 +117,7 @@ pub fn effective_needs(
         // shared playbook notes. Scheduled copies carry the same role label as manually filed rounds.
         let own_labels = &ticket == id;
         let role_need = (own_labels && labels.iter().any(|label| label == MAINTENANCE_LABEL))
-            .then_some("fleet");
+            .then_some(crate::cloud_refused::HUB_CAPABILITY);
         for capability in labels
             .iter()
             .filter_map(|label| label.strip_prefix(NEEDS_PREFIX))
@@ -138,6 +143,21 @@ pub fn effective_needs(
         add(&mut needs, capability, source);
     }
     needs
+}
+
+/// The need of the ticket `id` whose body and acceptance are `text` for
+/// [`crate::cloud_refused::HUB_CAPABILITY`], when `text` names a command a cloud session is
+/// refused ([`crate::cloud_refused::named_in`]) and `capabilities` declares that capability.
+pub fn command_need(id: &TicketId, text: &str, capabilities: &Capabilities) -> Option<Need> {
+    let capability = crate::cloud_refused::HUB_CAPABILITY;
+    if !capabilities.declares(capability) {
+        return None;
+    }
+    let command = crate::cloud_refused::named_in(text, id)?;
+    Some(Need {
+        capability: Capability::new(capability),
+        source: NeedSource::Command { command },
+    })
 }
 
 #[cfg(test)]

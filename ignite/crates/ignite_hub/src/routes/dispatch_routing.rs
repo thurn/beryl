@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use ignite_core::config::{Capabilities, CloudPool, Config};
 use ignite_core::ids::TicketId;
-use ignite_core::needs::{Need, effective_needs};
+use ignite_core::needs::{Need, command_need, effective_needs};
 use ignite_store::{Result, StoreError};
 
 const KEY: &str = "dispatch_routing";
@@ -95,18 +95,34 @@ impl Routing {
     }
 
     /// The ticket `id`'s effective needs: its own and its nearest ancestors' `needs:` labels,
-    /// then the capabilities `[capabilities.paths]` derives from `files`.
-    pub fn needs(&self, conn: &Connection, id: &TicketId, files: &[String]) -> Result<Vec<Need>> {
+    /// then the capabilities `[capabilities.paths]` derives from `files`, then the need of a
+    /// command its body and acceptance (`text`) name that a cloud session is refused
+    /// ([`command_need`]).
+    pub fn needs(
+        &self,
+        conn: &Connection,
+        id: &TicketId,
+        files: &[String],
+        text: &str,
+    ) -> Result<Vec<Need>> {
         if self.capabilities.names.is_empty() {
             return Ok(Vec::new());
         }
         let chain = chain(conn, id)?;
-        Ok(effective_needs(
+        let mut needs = effective_needs(
             id,
             |ticket| chain.get(ticket).cloned(),
             files,
             &self.capabilities,
-        ))
+        );
+        if let Some(need) = command_need(id, text, &self.capabilities)
+            && !needs
+                .iter()
+                .any(|known| known.capability == need.capability)
+        {
+            needs.push(need);
+        }
+        Ok(needs)
     }
 }
 

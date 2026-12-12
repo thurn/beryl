@@ -5408,8 +5408,16 @@ would. Their macOS results come from tip verification in either case. A `needs:`
 label whose value is not a declared capability constrains nothing. The
 `maintenance` label requires `fleet` for both scheduled copies and manually
 filed repository-wide playbook rounds. Those rounds read active tickets and bug
-reports and update the shared playbook notes. `person` is the capability no
-machine offers, so every `[machine]` table lacks it.
+reports and update the shared playbook notes. A ticket whose body or acceptance
+names an `ignite` command that a cloud session cannot run needs `fleet` too:
+`ignite fleet`, `ledger`, `flaky`, `status`, `pool`, the ticket reads that list
+tickets, the ticket writes other than filing and commenting, and
+`ignite ticket update` of a ticket other than its own. The list is
+`ignite_core::cloud_refused`, which `ignite` in a cloud session also reads to
+refuse those commands and say to release with `--needs fleet`. A ticket that
+only describes such a command is kept off the cloud as well, since its text
+cannot show whether the work runs it. `person` is the capability no machine
+offers, so every `[machine]` table lacks it.
 `ignite_core::needs::effective_needs` works out a ticket's needs with the source
 of each.
 

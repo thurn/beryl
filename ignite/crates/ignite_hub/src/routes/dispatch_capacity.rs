@@ -71,7 +71,7 @@ pub(super) fn read<'a>(
     for row in held {
         let (id, claimed, expires) = row?;
         if let Some(ticket) = tickets::load(conn, &id)? {
-            let text = format!("{}\n{}", ticket.body, ticket.acceptance);
+            let text = super::files::ticket_text(&ticket);
             let files = named_implementation_files(&text, landed);
             let files = resolved_files(&files, landed);
             let cores = expected_cores(&ticket, &files, history, now);

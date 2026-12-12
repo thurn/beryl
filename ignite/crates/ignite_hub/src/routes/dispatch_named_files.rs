@@ -215,6 +215,12 @@ pub fn resolve_named_file(path: &str, tracked: &[String]) -> Option<String> {
     matching.next().is_none().then(|| first.clone())
 }
 
+/// The text of a ticket that dispatch reads for the files and commands it names: its body and
+/// its acceptance.
+pub(super) fn ticket_text(ticket: &ignite_core::protocol::tickets::Ticket) -> String {
+    format!("{}\n{}", ticket.body, ticket.acceptance)
+}
+
 /// Resolve short paths against the files named by past landings, keeping new files as written.
 pub(super) fn resolved_files(files: &[String], known: &[String]) -> Vec<String> {
     files
@@ -242,7 +248,8 @@ pub(super) fn areas(files: &[String]) -> Vec<String> {
 mod named_file_tests;
 
 /// The capabilities the ticket `id` needs, each with its source, worked out as dispatch does:
-/// from its labels, its ancestors' labels and the files its body or acceptance names.
+/// from its labels, its ancestors' labels, and the files and commands its body or acceptance
+/// names.
 pub fn ticket_needs(conn: &Connection, id: &TicketId) -> Result<Vec<ignite_core::needs::Need>> {
     let routing = super::super::families::routing::Routing::load(conn)?;
     if routing.capabilities.names.is_empty() {
@@ -253,8 +260,9 @@ pub fn ticket_needs(conn: &Connection, id: &TicketId) -> Result<Vec<ignite_core:
         [id.as_str()],
         |row| row.get(0),
     ))?;
+    let text = text.unwrap_or_default();
     let landed = landed_files(conn)?;
-    let files = named_implementation_files(&text.unwrap_or_default(), &landed);
+    let files = named_implementation_files(&text, &landed);
     let resolved = resolved_files(&files, &landed);
-    routing.needs(conn, id, &resolved)
+    routing.needs(conn, id, &resolved, &text)
 }

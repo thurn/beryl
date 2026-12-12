@@ -114,11 +114,15 @@ impl Placement {
         pins::add_inherited_model_labels(conn, &mut ticket)?;
         let pins = pins::effective(conn, &ticket, &self.snapshot.heard, now)?;
         let mut memo = HashMap::new();
+        let text = super::files::ticket_text(&ticket);
         let mut ready =
             self.snapshot
                 .ready_ticket(ticket.clone(), pins, &[], &self.landed, &mut memo, now);
         let resolved = resolved_files(&ready.files, &self.landed);
-        ready.needs = self.snapshot.requirements.needs(conn, id, &resolved)?;
+        ready.needs = self
+            .snapshot
+            .requirements
+            .needs(conn, id, &resolved, &text)?;
         let machines: Vec<DeclaredMachine<'_>> = self
             .machines
             .iter()

@@ -111,6 +111,31 @@ pub(crate) fn piped_refusal(
     })
 }
 
+/// The refusal of a command that a cloud session cannot run ([`ignite_core::cloud_refused`]),
+/// or `None` outside a cloud session or for a command it may run. `raw` is the command line,
+/// the program's name first. Refused here, the worker is told what to do instead, where the
+/// command would otherwise fail later with only "not available in a cloud session" or "unknown
+/// verb".
+pub(crate) fn refused(raw: &[String]) -> Option<Reply> {
+    let session = session().ok().flatten()?;
+    let args: Vec<&str> = raw.iter().skip(1).map(String::as_str).collect();
+    let command = ignite_core::cloud_refused::refused(&args, &session.tokens.ticket)?;
+    Some(refused_reply(&command))
+}
+
+fn refused_reply(command: &str) -> Reply {
+    let capability = ignite_core::cloud_refused::HUB_CAPABILITY;
+    Reply::text(
+        Exit::Usage,
+        format!(
+            "refused  {command} needs the hub's private listener, which a cloud session cannot \
+             reach\n\
+             next     if your ticket's work needs it, run `ignite release --needs {capability}` \
+             so that a fleet machine takes the ticket"
+        ),
+    )
+}
+
 /// Whether this process's standard output is a pipe rather than a file or a terminal.
 #[cfg(target_os = "linux")]
 fn stdout_is_pipe() -> bool {

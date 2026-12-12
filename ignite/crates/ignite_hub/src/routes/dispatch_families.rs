@@ -392,15 +392,17 @@ impl Requirements {
             })
     }
 
-    /// The capabilities the ticket `id` needs from its labels, its ancestors' labels and the
-    /// files it names (resolved to repository paths), each with its source.
+    /// The capabilities the ticket `id` needs from its labels, its ancestors' labels, the
+    /// files it names (resolved to repository paths) and the commands its body and acceptance
+    /// (`text`) name, each with its source.
     pub(super) fn needs(
         &self,
         conn: &Connection,
         id: &ignite_core::ids::TicketId,
         files: &[String],
+        text: &str,
     ) -> Result<Vec<ignite_core::needs::Need>> {
-        self.routing.needs(conn, id, files)
+        self.routing.needs(conn, id, files, text)
     }
 
     fn required_family(&self, name: &str) -> RequiredFamily {
