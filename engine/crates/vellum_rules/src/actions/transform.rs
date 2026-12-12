@@ -237,9 +237,27 @@ fn return_with_controller<L: Layout>(
         face: FaceIx::BACK,
         ..Entry::default()
     };
-    let (card, to) = (Bitboard::single(card.slot), Zone::Battlefield);
+    let crafted = game.state.crafted_from(card.slot);
+    let (slot, to) = (card.slot, Zone::Battlefield);
     let (s, t, sink) = (&mut *game.state, game.table, &mut *game.sink);
-    event::move_batch_by(s, t, sink, controller, card, to, Reason::Effect, entry)
+    event::move_batch_by(
+        s,
+        t,
+        sink,
+        controller,
+        Bitboard::single(slot),
+        to,
+        Reason::Effect,
+        entry,
+    )?;
+    // See CR 702.167c: "An ability of a permanent may refer to the exiled cards used to craft
+    // it." The materials stay exiled with the permanent the card returned as.
+    if let Some(from) = crafted
+        && s.object(slot).zone() == Zone::Battlefield
+    {
+        s.relink_exiled(from, s.object_ref(slot));
+    }
+    Ok(())
 }
 
 /// Returns each card transformed (CR 712.11a) in the order the game lists them. The outcome

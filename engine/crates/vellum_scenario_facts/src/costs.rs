@@ -35,18 +35,23 @@ pub(super) fn part_facts(part: &CostPart) -> PartFacts {
                 ..PartFacts::default()
             }
         }
-        CostPart::Chosen(done, chosen) => {
+        CostPart::Chosen(..) | CostPart::Materials(_) => {
+            let (done, chosen, of) = match *part {
+                CostPart::Chosen(done, chosen) => (done, chosen, "Chosen"),
+                CostPart::Materials(chosen) => (CostAction::Exile, chosen, "Materials"),
+                _ => unreachable!("matched above"),
+            };
             let (action, counter) = action(done);
             let mut out = PartFacts {
                 action,
-                of: Some("Chosen"),
+                of: Some(of),
                 counter,
                 zone: Some(variant(&chosen.zone)),
                 other: chosen.other,
                 ..PartFacts::default()
             };
             match chosen.measure {
-                Measure::Count(n) => out.count = Some(n),
+                Measure::Count(n) | Measure::AtLeast(n) => out.count = Some(n),
                 Measure::TotalPower(n) => out.total_power = Some(n),
                 Measure::CardTypes(n) => out.card_types = Some(n),
                 Measure::ForGeneric(n) => out.for_generic = Some(n),

@@ -18,6 +18,7 @@ mod hideaway;
 pub use hideaway::HIDEAWAY_MOST;
 mod hand_casts;
 pub use hand_casts::MADNESS_CAST;
+mod craft;
 mod permanent_costs;
 mod reconfigure;
 pub(crate) use permanent_costs::ECHO_TRIGGER;

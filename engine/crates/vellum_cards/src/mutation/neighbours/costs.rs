@@ -73,6 +73,7 @@ fn changes(part: CostPart) -> Neighbours<CostPart> {
                 Measure::TotalPower(n) => (n, Measure::TotalPower),
                 Measure::ForGeneric(n) => (n, Measure::ForGeneric),
                 Measure::CardTypes(n) => (n, Measure::CardTypes),
+                Measure::AtLeast(n) => (n, Measure::AtLeast),
                 // No printed cost has it: convoke's part is the rules', not a face's.
                 Measure::ForMana => return Vec::new(),
             };
@@ -104,6 +105,17 @@ fn changes(part: CostPart) -> Neighbours<CostPart> {
             }
             out
         }
+        // Craft's materials: how many.
+        CostPart::Materials(chosen) => match chosen.measure {
+            Measure::Count(n) => unsigned(n)
+                .map(|n| {
+                    let measure = Measure::Count(n);
+                    let chosen = vellum_card::Chosen { measure, ..chosen };
+                    (n.to_string(), CostPart::Materials(chosen))
+                })
+                .collect(),
+            _ => Vec::new(),
+        },
         CostPart::OneOf(options) => {
             let mut out = Vec::new();
             for (index, &option) in options.iter().enumerate() {

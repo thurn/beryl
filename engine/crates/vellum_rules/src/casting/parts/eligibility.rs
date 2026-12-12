@@ -113,7 +113,7 @@ pub(in crate::casting) fn payable_through<L: Layout>(
                 s.card_behind(slot).is_some() && chosen.filter.matches(s, t, slot, player, &words)
             })
         }
-        Measure::Count(n) => {
+        Measure::Count(n) | Measure::AtLeast(n) => {
             s.count_objects(candidates_through(
                 s, t, player, itself, action, chosen, words,
             )) >= u64::from(n)

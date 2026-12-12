@@ -92,6 +92,8 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
             | CostAction::RemoveCounters(..),
         )
         | CostPart::Loyalty(_)
+        // Craft's materials, exactly as many as it says (see CR 702.167a).
+        | CostPart::Materials(Chosen { measure: Measure::Count(_), .. })
         | CostPart::Chosen(
             CostAction::Tap,
             Chosen {
@@ -115,9 +117,11 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
                 ..
             },
         ) => context == CostContext::Spell,
-        CostPart::This(_) | CostPart::Chosen(..) | CostPart::OneOf(_) | CostPart::DiscardHand => {
-            false
-        }
+        CostPart::This(_)
+        | CostPart::Chosen(..)
+        | CostPart::OneOf(_)
+        | CostPart::DiscardHand
+        | CostPart::Materials(_) => false,
     }
 }
 
@@ -148,9 +152,10 @@ fn ability(a: &Ability) -> Result<(), Unpayable> {
     }
     let cost = a.cost();
     // "Exile this card from your graveyard", as encore says (see CR 702.141a): the steps exile
-    // the card of an ability that works only in a graveyard.
+    // the card of an ability that works only in a graveyard, and craft's permanent.
     let exiles_from_graveyard = |part: &&CostPart| {
-        matches!(part, CostPart::This(CostAction::Exile)) && a.zones() == ZoneSet::GRAVEYARD
+        matches!(part, CostPart::This(CostAction::Exile))
+            && (a.zones() == ZoneSet::GRAVEYARD || a.is_craft())
     };
     if let Some(part) = cost
         .parts()

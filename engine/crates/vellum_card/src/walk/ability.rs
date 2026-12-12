@@ -217,7 +217,7 @@ impl CostPart {
             | CostPart::Life(_)
             | CostPart::PayCounters(..)
             | CostPart::DiscardHand => {}
-            CostPart::Chosen(_, chosen) => chosen.filter.walk(visit),
+            CostPart::Chosen(_, chosen) | CostPart::Materials(chosen) => chosen.filter.walk(visit),
             CostPart::OneOf(costs) => {
                 for part in costs.iter().flat_map(Cost::parts) {
                     part.walk(visit);

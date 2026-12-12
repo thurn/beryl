@@ -248,7 +248,8 @@ pub(super) fn delve_most<S: SlotId>(face: &Face, costs: Castings, cards: Bitboar
             | CostPart::Life(_)
             | CostPart::PayCounters(..)
             | CostPart::OneOf(_)
-            | CostPart::DiscardHand => 0,
+            | CostPart::DiscardHand
+            | CostPart::Materials(_) => 0,
         })
         .sum();
     // Graveyard cards available for delve after reserving held cards; floors at 0.

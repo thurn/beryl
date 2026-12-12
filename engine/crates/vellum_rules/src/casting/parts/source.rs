@@ -4,6 +4,7 @@
 //!
 //! Implements: none. The rules for these parts are implemented in the enclosing module.
 
+use crate::bitboard::Bitboard;
 use crate::card::{CostAction, CostPart};
 use crate::fixed::Full;
 use crate::game::Game;
@@ -108,12 +109,20 @@ pub(super) fn pay_with_source<L: Layout>(
             Ok(())
         }
         // "Exile this card from your graveyard": the card table accepts it only of an ability
-        // that works in a graveyard, as encore's (see CR 702.141a).
+        // that works in a graveyard, as encore's (see CR 702.141a), and of craft's "Exile this
+        // permanent", whose card is linked to the permanent it was, as its materials are
+        // (see CR 702.167a).
         CostAction::Exile => {
             let Some(owner) = s.object(source.slot).owner() else {
                 return Ok(());
             };
-            event::move_one_by(s, t, sink, owner, source.slot, Zone::Exile, Reason::Exile)
+            event::move_one_by(s, t, sink, owner, source.slot, Zone::Exile, Reason::Exile)?;
+            if top(s).ability_in(t).is_some_and(|a| a.is_craft())
+                && s.object(source.slot).zone() == Zone::Exile
+            {
+                super::materials::link(s, t, source, Bitboard::single(source.slot))?;
+            }
+            Ok(())
         }
         CostAction::ReturnToHand => {
             unreachable!("the card table refuses a cost the engine cannot pay")
