@@ -169,8 +169,8 @@ prompt-cast-offer =
     .subtitle = Cast that card?
     .confirm = Cast
 
-# The cast offer's subtitle when the asking card's text has a "you may cast" sentence: that
-# sentence as a question, from the card's own text (_R14oAqrau4 30:05.0, TbrYIs2juCw 54:45.5).
+# Arena: _R14oAqrau4 30:05.0, TbrYIs2juCw 54:45.5. The cast offer's subtitle when the asking
+# card's text has a "you may cast" sentence: that sentence as a question, from the card's text.
 prompt-cast-offer-question = { $question }
 
 # Arena: SN9QFe2kM4Y 28:26.0, jD7VqaT8VC8 41:50.0 ("Select Card to Cast" over "Play the exiled
