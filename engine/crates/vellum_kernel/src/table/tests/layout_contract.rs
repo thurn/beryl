@@ -79,6 +79,7 @@ fn numbers() {
         (Capability::LibraryTop, 118),
         (Capability::EndsOnLostControl, 119),
         (Capability::Soulbond, 120),
+        (Capability::CostChoices, 121),
     ];
     for (capability, bit) in capabilities {
         assert_eq!(capability as u32, bit, "{capability:?}");

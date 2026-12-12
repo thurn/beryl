@@ -48,9 +48,10 @@ pub use vellum_kernel::{Misfit, PlayerSet};
 pub use vellum_rules::{
     AdvanceUntil, Counts, CustomBody, Game, Resolution, Scratch, activation_mana, apply,
     apply_decided, attack_refusal, cast_payable, castable_from_graveyard, check_references,
-    chosen_cost_being_paid, concede, converge_x, cost_being_cast, cost_in_hand, custom_body,
-    flashback_paid, interchangeable, land_plays_left, mana_before_parts, mana_contribution,
-    miracle_payable, next, next_in_step, next_within, observe, paused_events, payable_responses,
-    phyrexian_least_life, pointless, preferred_damage, protected_from_everything, rederive,
-    refusal, saga_chapters, target_takes, view, wins_instead_of_drawing,
+    chosen_cost_being_paid, concede, converge_x, cost_alternatives, cost_being_cast, cost_in_hand,
+    custom_body, flashback_paid, interchangeable, land_plays_left, mana_before_parts,
+    mana_contribution, miracle_payable, next, next_in_step, next_within, observe, paused_events,
+    payable_responses, phyrexian_least_life, pointless, preferred_damage,
+    protected_from_everything, rederive, refusal, saga_chapters, target_takes, view,
+    wins_instead_of_drawing,
 };

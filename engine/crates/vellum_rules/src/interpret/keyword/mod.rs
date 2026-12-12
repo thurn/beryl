@@ -2,9 +2,10 @@
 //! ([`KeywordEffect`]), reached from the interpreter's one arm for
 //! [`vellum_card::Effect::Keyword`]. Each has its own module here.
 //!
-//! Implements: CR 701.30, CR 701.36, CR 701.39, CR 701.48, CR 701.50, CR 701.53, CR 702.95, CR 702.110, CR 702.112, CR 702.123
+//! Implements: CR 701.30, CR 701.36, CR 701.39, CR 701.48, CR 701.50, CR 701.53, CR 701.68a, CR 701.68c, CR 702.95, CR 702.110, CR 702.112, CR 702.123
 
 mod attached;
+mod blight;
 mod bolster;
 mod clash;
 mod connive;
@@ -36,6 +37,7 @@ pub(crate) fn keyword<L: Layout>(
 ) -> Result<Outcome<L>, Stop> {
     match *effect {
         KeywordEffect::Bolster { player, count } => bolster::instruction(run, player, count),
+        KeywordEffect::Blight { player, count } => blight::instruction(run, player, count),
         KeywordEffect::Populate { player } => populate::instruction(run, player),
         KeywordEffect::Incubate {
             player,

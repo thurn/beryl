@@ -473,9 +473,13 @@ pub enum Capability {
     /// A face has soulbond, so creatures can be paired, and the state-based checks end a pair
     /// that is broken ([`crate::State::end_broken_pairs`]).
     Soulbond,
+    /// A cost has a choice of costs ([`vellum_card::CostPart::OneOf`]), as "blight 2 or pay
+    /// {1}" and forage are, so casting and activating ask which alternative is paid before the
+    /// total cost is found.
+    CostChoices,
 }
 
-const _: () = assert!((Capability::Soulbond as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::CostChoices as u32) < Capabilities::BITS);
 
 pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens) -> Capabilities {
     let special = Capability::Ascend.bit()

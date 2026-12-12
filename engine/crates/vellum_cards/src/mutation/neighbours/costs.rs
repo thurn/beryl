@@ -67,6 +67,13 @@ fn changes(part: CostPart) -> Neighbours<CostPart> {
         CostPart::Loyalty(n) => signed(n)
             .map(|value| (value.to_string(), CostPart::Loyalty(value)))
             .collect(),
+        // Blight's neighbours are the N on each side of it: its counters go on one creature.
+        CostPart::Chosen(CostAction::PutCounters(kind, n), chosen) => unsigned(n)
+            .map(|n| {
+                let part = CostPart::Chosen(CostAction::PutCounters(kind, n), chosen);
+                (format!("put {n}"), part)
+            })
+            .collect(),
         CostPart::Chosen(action, chosen) => {
             let (count, measure): (_, fn(u8) -> Measure) = match chosen.measure {
                 Measure::Count(n) => (n, Measure::Count),

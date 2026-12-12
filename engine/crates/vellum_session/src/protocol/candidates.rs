@@ -83,6 +83,18 @@ pub(crate) fn card_label(name: Option<&str>) -> Msg {
     name.map_or_else(Msg::prompt_candidate_hidden_card, Msg::literal)
 }
 
+/// The alternative at `index` of the choice of costs of the spell or ability being cast, as
+/// its cost is written: "Blight 2", "{1}".
+pub(crate) fn cost_choice_label<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    index: u8,
+) -> Option<String> {
+    vellum_engine::cost_alternatives(obs.shown(), t)
+        .get(usize::from(index))
+        .map(vellum_card::render::render_cost)
+}
+
 /// What candidate `o` of `d` is called where `d` asks for a value of a catalog: the value's
 /// name ("Red", "Goblin", "Counterspell", "Another card") in place of its number.
 pub(crate) fn catalog_label<L: Layout>(
@@ -106,6 +118,15 @@ pub(crate) fn catalog_label<L: Layout>(
         return t
             .dungeon::<L::Card>(vellum_engine::UnsignedNumber::to_u8_saturating(number))
             .map(|(_, def)| def.name.to_owned());
+    }
+    if d.prompt.purpose == vellum_card::Purpose::CostChoice
+        && let Opt::Number(index) = o
+    {
+        return cost_choice_label(
+            t,
+            obs,
+            vellum_engine::UnsignedNumber::to_u8_saturating(index),
+        );
     }
     if d.prompt.purpose == vellum_card::Purpose::Learn
         && let Opt::Number(option) = o

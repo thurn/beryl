@@ -138,6 +138,7 @@ impl<L: Layout> Relayout for Pending<L> {
                     CastStep::Plan => CastStep::Plan,
                     CastStep::Splice => CastStep::Splice,
                     CastStep::Emerge => CastStep::Emerge,
+                    CastStep::CostChoice => CastStep::CostChoice,
                     CastStep::Manual { remaining } => CastStep::Manual {
                         remaining: remaining
                             .map_generic(number)
@@ -171,10 +172,10 @@ impl<L: Layout> Relayout for Pending<L> {
                 paid_colors: c.paid_colors,
                 paid_hybrid: c.paid_hybrid,
                 from: c.from,
-                from_graveyard_permission: c.from_graveyard_permission,
                 phyrexian_life: c.phyrexian_life,
                 replicates: number(c.replicates),
                 activation_reduction: number(c.activation_reduction),
+                packed: c.packed,
             }),
             Pending::ManaAction(action) => Pending::ManaAction(ManaAction {
                 start: if let ManaActionStart::Priority(player, option) = action.start {

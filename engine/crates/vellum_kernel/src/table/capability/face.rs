@@ -6,8 +6,8 @@
 
 use vellum_card::definition::Shape;
 use vellum_card::{
-    Ability, AbilityKind, Behavior, CardDef, CostPart, CounterKind, Designation, Draws, FACE_DOWN,
-    Face, Keywords, Modification, Replaced, Replacement, Rewrite, Subtype, Words, Zone,
+    Ability, AbilityKind, Behavior, CardDef, CostAction, CostPart, CounterKind, Designation, Draws,
+    FACE_DOWN, Face, Keywords, Modification, Replaced, Replacement, Rewrite, Subtype, Words, Zone,
 };
 
 use super::body::body_capabilities;
@@ -466,6 +466,32 @@ pub(super) fn keyword_grants(modifications: &[Modification]) -> Capabilities {
         })
 }
 
+/// A choice of costs in a face's additional cost, casting options or abilities' costs has
+/// casting ask which alternative is paid, and counters a cost puts, in any of them, switch on
+/// what those counters need.
+fn cost_choice_capabilities(face: &Face) -> Capabilities {
+    let parts = face
+        .additional_cost
+        .iter()
+        .chain(face.casting.iter().flat_map(|option| option.parts()))
+        .chain((face.abilities.iter().chain(face.grants)).flat_map(|a| a.cost().parts().iter()));
+    let mut found = Capabilities::NONE;
+    for part in parts {
+        let alternatives = part.alternatives();
+        if !alternatives.is_empty() {
+            found |= Capability::CostChoices.bit();
+        }
+        for part in core::iter::once(part).chain(alternatives.iter().flat_map(|c| c.parts())) {
+            if let CostPart::Chosen(CostAction::PutCounters(kind, _), _)
+            | CostPart::This(CostAction::PutCounters(kind, _)) = part
+            {
+                found |= counter_capabilities(*kind);
+            }
+        }
+    }
+    found
+}
+
 /// The capabilities that come from a face's casting options, costs and permissions.
 fn casting_capabilities(face: &Face) -> Capabilities {
     use vellum_card::CastingOption;
@@ -491,6 +517,7 @@ fn casting_capabilities(face: &Face) -> Capabilities {
     {
         found |= Capability::PlayerCounters.bit();
     }
+    found |= cost_choice_capabilities(face);
     for option in face.casting {
         if let CastingOption::Alternative {
             condition: Some(condition),

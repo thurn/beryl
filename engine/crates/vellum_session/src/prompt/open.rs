@@ -105,7 +105,7 @@ pub(crate) fn prompt_view<L: Layout>(
     word_hand_pick(&mut view, &holes);
     if matches!(
         d.prompt.purpose,
-        Purpose::Room | Purpose::Dungeon | Purpose::Learn
+        Purpose::Room | Purpose::Dungeon | Purpose::Learn | Purpose::CostChoice
     ) {
         show_rooms(&mut view, t, obs, d);
     }
@@ -218,6 +218,8 @@ fn show_rooms<L: Layout>(
             // complete it, the length of each path from its topmost room to its bottommost.
             let label = if d.prompt.purpose == Purpose::Learn {
                 crate::prompt::wording::learn_option(number)
+            } else if d.prompt.purpose == Purpose::CostChoice {
+                Msg::literal(crate::protocol::cost_choice_label(t, obs, number)?)
             } else if d.prompt.purpose == Purpose::Dungeon {
                 let def = t.dungeon::<L::Card>(number)?.1;
                 match dungeon_path_rooms(def) {

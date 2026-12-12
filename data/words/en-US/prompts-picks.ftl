@@ -102,6 +102,15 @@ prompt-room =
 
 # Composed: the recordings show no learn. Its actions are a modal spell's modes, each cut to half
 # the words of the action: reveal a Lesson card, discard a card to draw one, or do nothing.
+# Composed, as the Phyrexian cost's "Select Cost" (g_Oit-lEcs4 10:46.0): which of a cost's
+# alternatives to pay, each option its cost.
+prompt-cost-choice =
+    .title = Select Cost
+
+# Composed: the creature that gets a blight's -1/-1 counters.
+prompt-blight =
+    .title = Choose a creature to blight.
+
 prompt-learn =
     .title = Learn
     .lesson = Lesson

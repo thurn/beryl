@@ -16,6 +16,7 @@ mod activation_payment;
 mod adventure;
 mod commander;
 mod convoke;
+pub(crate) mod cost_choice;
 mod costs;
 mod delve;
 mod disturb;
@@ -46,6 +47,7 @@ mod x_options;
 
 pub(crate) use adventure::finish_adventure;
 pub use convoke::card_pays as pays_with_objects;
+pub use cost_choice::cost_alternatives;
 pub use costs::{
     activation_mana, cast_payable, chosen_cost_being_paid, cost_being_cast, cost_in_hand,
 };

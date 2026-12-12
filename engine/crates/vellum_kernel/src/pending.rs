@@ -4,13 +4,13 @@
 //!
 //! Implements: none. Stores game actions and resolutions that are waiting for a decision.
 
-use vellum_card::{ManaCost, SpecIx, Zone};
+use vellum_card::ManaCost;
 
 use crate::bitboard::Bitboard;
 use crate::decision::Decision;
 use crate::fixed::Full;
 use crate::ids::Seat;
-use crate::layout::{Layout, Number, PaymentCost, Queue, Small};
+use crate::layout::{Layout, PaymentCost, Queue, Small};
 use crate::player_set::PlayerSet;
 use crate::state::State;
 
@@ -67,6 +67,10 @@ pub enum CastStep<L: Layout = Small> {
     /// Choosing the permanent to sacrifice for the spell's emerge cost, whose mana value
     /// reduces its total cost (see CR 702.119a), before the total is determined.
     Emerge,
+    /// Choosing which alternative of a choice of costs to pay, as "blight 2 or pay {1}"
+    /// offers, before the total cost is determined (see CR 601.2b and CR 601.2f), in a game
+    /// whose cards have one.
+    CostChoice,
 }
 
 /// The next payment decision before a special action can turn a permanent face up.
@@ -111,154 +115,8 @@ impl<L: Layout> PayingObjects<L> {
     }
 }
 
-/// What a [`Casting`] puts on the stack, which decides the steps it takes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CastKind {
-    /// A spell being cast. `free`: cast without paying its mana cost (see [CR 118.9]).
-    /// `resolving`: cast during the resolution of another spell or ability, so no player
-    /// receives priority after it is cast (see [CR 608.2g]).
-    ///
-    /// [CR 118.9]: https://yawgatog.com/resources/magic-rules/#R1189
-    /// [CR 608.2g]: https://yawgatog.com/resources/magic-rules/#R6082g
-    Spell { free: bool, resolving: bool },
-    /// An activated ability being activated (see CR 602.2).
-    Activation,
-    /// A triggered ability being put on the stack: targets only, no costs and no change of
-    /// priority (see CR 603.3d).
-    Trigger,
-}
-
-/// A spell being cast or an ability being activated.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Casting<L: Layout = Small> {
-    pub player: Seat,
-    pub kind: CastKind,
-    pub step: CastStep<L>,
-    /// The target spec being chosen (see CR 601.2c).
-    pub spec: SpecIx,
-    /// Generic mana of the cost that a part paid with objects rather than with mana
-    /// ([`vellum_card::Measure::ForGeneric`]). The steps after that part read it.
-    pub substituted: u8,
-    /// The colored symbols of the cost that creatures paid for convoke rather than mana
-    /// ([`vellum_card::Measure::ForMana`]), three bits a color in W, U, B, R, G order: the
-    /// count of color `c` is `(paid_colors >> (3 * c)) & 7`. Generic mana they paid is in
-    /// `substituted`. The steps after that part read it ([`Casting::paid`]).
-    pub paid_colors: u16,
-    /// Which hybrid symbols were paid by tapping creatures for convoke (see CR 702.51a).
-    pub paid_hybrid: vellum_card::Hybrid,
-    /// Where a spell was before it moved to the stack (see CR 601.2a).
-    pub from: Zone,
-    /// The spell uses [`vellum_card::Ability::cast_from_graveyard_each_turn`]. The permission
-    /// limits the value of X and is used as the spell becomes cast.
-    pub from_graveyard_permission: bool,
-    /// How many of the cost's Phyrexian symbols are paid with 2 life each, as
-    /// [`CastStep::Phyrexian`] chose (see CR 107.4f). The cost's other Phyrexian symbols
-    /// are paid with mana.
-    pub phyrexian_life: u8,
-    /// Times a repeatable additional cost is paid: replicate or multikicker, as
-    /// [`CastStep::Replicate`] chose (see CR 702.56a and see CR 702.33c).
-    pub replicates: L::Count,
-    /// The generic mana reduction determined before any activation costs are paid, and a
-    /// spell's emerge reduction (see CR 702.119a).
-    pub activation_reduction: L::Mana,
-}
-
-// `Pending::Casting` is held in the state: a field added to a casting fits in its padding.
-const _: () = assert!(size_of::<Casting<Small>>() == 64);
-
-// Preserve the state hash for ordinary casts and activations in saved rollout corpora.
-impl<L: Layout> std::hash::Hash for Casting<L> {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        (
-            self.player,
-            self.kind,
-            self.step,
-            self.spec,
-            self.substituted,
-        )
-            .hash(h);
-        if !matches!(self.from, Zone::Nowhere | Zone::Hand) {
-            self.from.hash(h);
-        }
-        if self.from_graveyard_permission {
-            true.hash(h);
-        }
-        if self.paid_colors != 0 {
-            self.paid_colors.hash(h);
-        }
-        if !self.paid_hybrid.is_empty() {
-            self.paid_hybrid.hash(h);
-        }
-        if !self.activation_reduction.is_zero() {
-            self.activation_reduction.hash(h);
-        }
-        if self.phyrexian_life != 0 {
-            self.phyrexian_life.hash(h);
-        }
-        if !self.replicates.is_zero() {
-            self.replicates.hash(h);
-        }
-    }
-}
-
-impl<L: Layout> Casting<L> {
-    /// A casting of `kind` by `player` that starts at `step`, at the first target spec.
-    pub fn new(player: Seat, kind: CastKind, step: CastStep<L>) -> Casting<L> {
-        Casting {
-            player,
-            kind,
-            step,
-            spec: SpecIx::default(),
-            substituted: 0,
-            paid_colors: 0,
-            paid_hybrid: vellum_card::Hybrid::NONE,
-            from: Zone::Nowhere,
-            from_graveyard_permission: false,
-            phyrexian_life: 0,
-            replicates: L::Count::ZERO,
-            activation_reduction: L::Mana::ZERO,
-        }
-    }
-
-    /// How many symbols of the color with [`vellum_card::ManaColor`] index `color` (0 to 4)
-    /// creatures paid for convoke ([`Casting::paid_colors`]).
-    pub fn paid(&self, color: usize) -> u8 {
-        u8::try_from((self.paid_colors >> (3 * color)) & 7).expect("three bits")
-    }
-
-    /// Records that a creature paid one symbol of the color with index `color` (0 to 4). An
-    /// eighth symbol of one color does not fit its three bits: no cost the card table holds
-    /// has more than seven colored symbols of one color, so that is `Full`, and the game goes
-    /// on in a larger layout, which keeps the same field.
-    pub fn pay_color(&mut self, color: usize) -> Result<(), crate::fixed::Full> {
-        if self.paid(color) == 7 {
-            return Err(crate::fixed::Full::here());
-        }
-        self.paid_colors += 1 << (3 * color);
-        Ok(())
-    }
-
-    /// Whether this is a spell cast without paying its mana cost (see CR 118.9).
-    pub fn free(&self) -> bool {
-        matches!(self.kind, CastKind::Spell { free: true, .. })
-    }
-
-    /// Whether this is a spell cast during another's resolution (see CR 608.2g).
-    pub fn resolving(&self) -> bool {
-        matches!(
-            self.kind,
-            CastKind::Spell {
-                resolving: true,
-                ..
-            }
-        )
-    }
-
-    /// Whether this puts a triggered ability on the stack (see CR 603.3d).
-    pub fn triggered(&self) -> bool {
-        self.kind == CastKind::Trigger
-    }
-}
+mod casting;
+pub use casting::{CastKind, Casting};
 
 mod resolving;
 pub use resolving::{Resolving, hidden_pick_answer, hidden_pick_of};

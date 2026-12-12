@@ -516,6 +516,10 @@ purposes! {
     /// Which creature to pair with by soulbond (CR 702.95a), or none, option 0. A count of 1
     /// says the one offered is the creature that just entered.
     Pair = "pair" => Pick,
+    /// The creature to blight (CR 701.68a): to put the counters on, all on that one.
+    Blight = "blight" => Pick,
+    /// Which alternative of a cost's "[A] or [B]" to pay; an answer is its index.
+    CostChoice = "cost-choice" => Mode,
 }
 
 impl Purpose {

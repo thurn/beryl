@@ -118,6 +118,11 @@ pub(super) fn completable_choices<L: Layout>(
         return Ok(able);
     }
     let parts = collect_parts::<L>(ordered_parts(face, costs).skip(usize::from(paying.part)))?;
+    // The alternative chosen of a choice of costs is paid alone: its objects are not shared
+    // out with the other parts'.
+    if let Some(CostPartRef(CostPart::OneOf(_))) = parts.as_slice().first() {
+        return Ok(able);
+    }
     let Some((&CostPartRef(part @ CostPart::Chosen(_, chosen)), tail)) =
         parts.as_slice().split_first()
     else {
@@ -272,9 +277,24 @@ impl<L: Layout> Payment<'_, L> {
                         return Ok(false);
                     }
                 }
+                // Some alternative's parts can be paid, each alone.
+                CostPart::OneOf(alternatives) => {
+                    let words = s.words_of(self.spell);
+                    if !alternatives.iter().any(|cost| {
+                        crate::casting::cost_choice::parts_payable(
+                            s,
+                            self.t,
+                            self.player,
+                            self.spell,
+                            cost,
+                            words,
+                        )
+                    }) {
+                        return Ok(false);
+                    }
+                }
                 CostPart::This(_)
                 | CostPart::Loyalty(_)
-                | CostPart::OneOf(_)
                 | CostPart::DiscardHand
                 | CostPart::Materials(_) => {
                     unreachable!("unsupported spell cost");
@@ -392,6 +412,19 @@ pub(crate) fn pay_with_all<L: Layout>(
             let cards = game.state().cards_in(player, Hand).intersect(objects);
             assert_eq!(cards.slots(), objects, "every exile pick is a card in hand");
             crate::zones::exile_cards_for_cost(&mut game, player, cards)
+        }
+        // Blight (see CR 701.68a): every counter on the one creature chosen. A cost puts
+        // them, not an effect, and the replacements of counters put still apply.
+        (CostAction::PutCounters(kind, n), Zone::Battlefield) => {
+            let creature = objects
+                .sole()
+                .and_then(|slot| game.state().permanent_at(slot));
+            match creature {
+                Some(creature) => {
+                    crate::zones::counters::add(&mut game, creature, kind, n.into(), false)
+                }
+                None => Ok(()),
+            }
         }
         _ => unreachable!("the card table refuses a cost the engine cannot pay"),
     }

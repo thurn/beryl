@@ -59,8 +59,33 @@ pub(crate) use moving::pay_with_all;
 /// The part at `index` of the cost of the spell or ability `entry`, counting its parts that
 /// are not mana from 0 in the order printed; at [`DELVE_PART`], delve's, and convoke's or
 /// improvise's at theirs ([`convoke::part`]).
-#[allow(clippy::disallowed_methods, reason = "the face being cast")]
 fn part_at<L: Layout>(
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    index: u8,
+) -> Option<&'static CostPart> {
+    part_listed(t, entry, index)
+}
+
+/// The part at `index`, with a choice of costs read as the alternative the casting `c` chose
+/// ([`super::cost_choice::paid_part`]): `Some(None)` where that alternative is mana alone.
+#[inline]
+fn part_paid<L: Layout>(
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    c: &Casting<L>,
+    index: u8,
+) -> Option<Option<&'static CostPart>> {
+    let part = part_at(t, entry, index)?;
+    Some(if matches!(part, CostPart::OneOf(_)) {
+        super::cost_choice::paid_part(part, c)
+    } else {
+        Some(part)
+    })
+}
+
+#[allow(clippy::disallowed_methods, reason = "the face being cast")]
+fn part_listed<L: Layout>(
     t: &GameTable,
     entry: &StackEntry<L>,
     index: u8,
@@ -101,9 +126,9 @@ pub(super) fn part_being_paid<L: Layout>(
     entry: &StackEntry<L>,
     c: &Casting<L>,
 ) -> (CostAction, &'static Chosen) {
-    match part_at(t, entry, step(c).part) {
-        Some(CostPart::Chosen(action, chosen)) => (*action, chosen),
-        Some(CostPart::Materials(chosen)) => (CostAction::Exile, chosen),
+    match part_paid(t, entry, c, step(c).part) {
+        Some(Some(CostPart::Chosen(action, chosen))) => (*action, chosen),
+        Some(Some(CostPart::Materials(chosen))) => (CostAction::Exile, chosen),
         _ => unreachable!("a part paid with objects"),
     }
 }
@@ -193,9 +218,13 @@ fn spell_parts_payable<L: Layout>(
             CostPart::PayCounters(kind, _) => {
                 counter_parts_fit(s, t, player, *kind, || face.cost_parts(costs))
             }
+            // Some alternative's parts can be paid: its mana is the total cost's
+            // ([`super::cost_choice::least_spell_cost`]).
+            CostPart::OneOf(alternatives) => alternatives.iter().any(|cost| {
+                super::cost_choice::parts_payable(s, t, player, slot, cost, s.words_of(slot))
+            }),
             CostPart::This(_)
             | CostPart::Loyalty(_)
-            | CostPart::OneOf(_)
             | CostPart::DiscardHand
             | CostPart::Materials(_) => {
                 unreachable!("the card table refuses a spell's cost the engine cannot pay")
@@ -297,7 +326,12 @@ pub(super) fn pay<L: Layout>(
     }
     super::phyrexian::pay_life(s, t, sink, &c, from)?;
     let mut index = from;
-    while let Some(part) = part_at(t, top(s), index) {
+    while let Some(part) = part_paid(t, top(s), &c, index) {
+        // An alternative of mana alone was paid with the mana.
+        let Some(part) = part else {
+            index += 1;
+            continue;
+        };
         match *part {
             CostPart::This(action) if !mana_paid && removes(action) => {}
             CostPart::This(action) => pay_with_source(s, t, sink, action)?,
@@ -504,6 +538,8 @@ pub(crate) fn purpose(action: CostAction, chosen: &Chosen) -> Purpose {
         (CostAction::Sacrifice, Measure::Count(_)) => Purpose::Sacrifice,
         (CostAction::Tap, Measure::Count(_)) => Purpose::Choose,
         (CostAction::Discard, Measure::Count(_)) => Purpose::Discard,
+        (CostAction::PutCounters(CounterKind::MinusOne, _), Measure::Count(_)) => Purpose::Blight,
+        (CostAction::PutCounters(..), Measure::Count(_)) => Purpose::Choose,
         _ => unreachable!("the card table refuses a cost the engine cannot pay"),
     }
 }
@@ -544,10 +580,15 @@ pub(super) fn decision<L: Layout>(
             Candidates::Objects(choices(s, t, entry, c)?),
             prompt.count(u16::from(n)).most(u16::from(left)),
         ),
+        // Blight's prompt carries how many counters the creature gets.
         Measure::Count(_) | Measure::AtLeast(_) => (
             DecisionKind::ChooseObject,
             Candidates::Objects(choices(s, t, entry, c)?),
-            prompt.most(u16::from(left)),
+            match action {
+                CostAction::PutCounters(_, n) => prompt.count(u16::from(n)),
+                _ => prompt,
+            }
+            .most(u16::from(left)),
         ),
         Measure::CardTypes(n) => (
             DecisionKind::ChooseUpTo,
@@ -585,6 +626,7 @@ fn pay_with<L: Layout>(
         | CostAction::Reveal
         | CostAction::RemoveCounter(_)
         | CostAction::RemoveCounters(..)
+        | CostAction::PutCounters(..)
         | CostAction::ReturnToHand => {
             unreachable!("the card table refuses a cost the engine cannot pay")
         }
