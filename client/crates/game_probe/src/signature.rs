@@ -5,9 +5,9 @@ mod words;
 
 use std::collections::BTreeMap;
 
-use game_hud::hud::counts::players::incoming;
 use game_hud::hud::log::Logged;
 use game_hud::prompts::prompt_title;
+use game_play::hud::counts::incoming;
 use game_table::table::Window;
 use game_table::table::badges::name_style;
 use kit_base::data::Data;

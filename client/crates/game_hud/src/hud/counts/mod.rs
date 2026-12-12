@@ -261,7 +261,7 @@ impl CountFloats {
         &self,
         layer: &mut Layer,
         side: Side,
-        (table, by): (&Table, i64),
+        (table, by, incoming): (&Table, i64, bool),
         (number, tint, offset): (NumberLook, Option<[u8; 4]>, Vec2),
     ) {
         let at = index(side);
@@ -309,11 +309,11 @@ impl CountFloats {
                 .y
                 .max(align.y * change_size.y - table.life_centre(side).y + safe_top);
         }
-        // The opponent's incoming combat damage badge stands on the rim of their orb at the top of
+        // While it shows one, the opponent's incoming combat damage badge stands on the rim of their orb at the top of
         // the window, moved down by the safe area, and a change floating to the side of their
         // total, as `away_from_edge` and `beside_orb` profiles do, would overlap it. Such a change
         // stands under the badge instead.
-        if side != Side::YOU && number.origin != NumberOrigin::Above {
+        if side != Side::YOU && incoming && number.origin != NumberOrigin::Above {
             let badge = players::incoming_bottom(
                 side,
                 table.profile(),
@@ -557,8 +557,9 @@ impl CountFloats {
             self.shown[at] = want;
             if let Some(number) = effect.number {
                 let by = counts.map_or(0, |counts| counts.change);
+                let incoming = counts.is_some_and(|counts| counts.incoming);
                 let placed = (number, effect.tint, offset);
-                self.place_change(layer, side, (table, by), placed);
+                self.place_change(layer, side, (table, by, incoming), placed);
             }
         }
     }

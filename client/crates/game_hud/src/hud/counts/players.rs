@@ -21,9 +21,10 @@
 
 use crate::hud::anchors::anchor_target;
 use game_art::badges::compact_unsigned;
+use game_play::hud::counts::incoming;
 use glam::Vec2;
 use kit_base::data::profiles::PlayerSlot;
-use vellum_protocol::protocol::{Combat, PlayerState, PlayerView, Side, Step};
+use vellum_protocol::protocol::{PlayerState, PlayerView, Side};
 use vellum_protocol::script::Subject;
 
 use super::orb;
@@ -418,51 +419,4 @@ fn incoming_text(
         .color(ink);
     element.style.padding = [padding_y, padding_x, padding_y, padding_x];
     element
-}
-
-/// The combat damage `side` stands to take from the creatures attacking them that `view` shows
-/// unblocked, or `None` outside the declare attackers and declare blockers steps or if none
-/// attacks them, as the web's `incoming` (`ui/src/game/combat.ts`) counts it.
-///
-/// [CR 510.1b]: "An unblocked creature assigns its combat damage to the player, planeswalker,
-/// or battle it's attacking." A blocked creature deals the player none, and each unblocked one
-/// deals its power once. An attacker whose attack is still being declared
-/// (`pending_attackers`) is not counted yet.
-///
-/// [CR 510.1b]: https://yawgatog.com/resources/magic-rules/#R5101b
-#[must_use]
-pub fn incoming(view: &PlayerView, side: Side) -> Option<i64> {
-    if !matches!(
-        view.turn.step,
-        Step::DeclareAttackers | Step::DeclareBlockers
-    ) {
-        return None;
-    }
-    let pending = view.pending_attackers.as_deref().unwrap_or_default();
-    let mut total = None;
-    for object in &view.objects {
-        let Some(Combat::Attacking {
-            planeswalker: None,
-            target_departed,
-            blocked,
-        }) = &object.combat
-        else {
-            continue;
-        };
-        if *target_departed == Some(true)
-            || pending.contains(&object.slot)
-            || object.controller == side
-        {
-            continue;
-        }
-        let power = if *blocked {
-            0
-        } else {
-            let per_attacker = object.pt.as_ref().map_or(0, |pt| pt.power.max(0));
-            let copies = i64::try_from(object.count.max(1)).unwrap_or(i64::MAX);
-            per_attacker.saturating_mul(copies)
-        };
-        total = Some(total.unwrap_or(0i64).saturating_add(power));
-    }
-    total
 }
