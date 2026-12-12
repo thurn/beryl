@@ -14,6 +14,10 @@ use crate::render::words::sentence;
 
 impl Ctx {
     /// The gift line of `face`, if it lists [`CastingOption::Gift`] and gift's second ability.
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "only the gifts the rules define have a keyword line"
+    )]
     pub(in crate::render) fn gift_line(&mut self, face: &Face) -> Option<String> {
         if !face.casting.contains(&CastingOption::Gift) {
             return None;
