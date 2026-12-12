@@ -1,5 +1,5 @@
 story table 780x360 phone
-// The gallery keeps a search and Back when the host lists no stories.
+// The empty gallery leaves Back available without a search to dismiss.
 message {"kind":"event","event":"vellum-client-recordings","payload":["counterspell/default","other","dissipate/default"]}
 message {"kind":"event","event":"vellum-client-open","payload":"amethyst"}
 action still

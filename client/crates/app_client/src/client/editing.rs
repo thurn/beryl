@@ -42,6 +42,7 @@ impl Client {
     pub(super) fn edit(&mut self, edit: Edit) -> bool {
         let edited = self.layer.edit(edit);
         if let Some(change) = edited.change {
+            self.note_tool_edit();
             self.feature_field_changed(change);
             self.follow_table_query();
             self.show_screen();
@@ -75,10 +76,20 @@ impl Client {
         !command && !matches!(key.code, KeyCode::Tab | KeyCode::Enter | KeyCode::Escape)
     }
 
+    fn note_tool_edit(&mut self) {
+        if self.features.sheet.is_none()
+            && self.features.tool().is_some()
+            && let Some(menu) = &mut self.features.menu
+        {
+            menu.editing_tool = self.layer.edited_id();
+        }
+    }
+
     /// The primary button went down on the edited field: it moves the caret there, selects
     /// the word there on the second press of a double click, and extends the selection with
     /// Shift held.
     pub(super) fn press_field(&mut self, pointer: &Pointer) {
+        self.note_tool_edit();
         self.layer
             .press_field(self.now, pointer.position, pointer.modifiers.shift);
     }

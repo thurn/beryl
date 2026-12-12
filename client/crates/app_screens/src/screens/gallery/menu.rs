@@ -82,7 +82,9 @@ pub(super) fn view(state: &State, mut input: Inputs, tool: Tool) -> Element {
     let body = card
         .body()
         .gap(space::S)
-        .child(amethyst::text_field(super::SEARCH, &input.search))
+        .children(
+            (!state.stories.is_empty()).then(|| amethyst::text_field(super::SEARCH, &input.search)),
+        )
         .children(rows);
     tool.show(card, words, body, None)
 }

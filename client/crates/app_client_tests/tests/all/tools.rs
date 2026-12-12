@@ -27,6 +27,42 @@ fn pad(page: &mut Page, button: PadButton) {
 }
 
 #[test]
+fn cancel_leaves_an_untouched_search_but_finishes_a_real_edit_first() {
+    let mut page = directory();
+    page.give_input(Input::Stories(
+        [Source::new(
+            "story/kit_fx/glow",
+            "story effect 393x759 phone\neffect glow 48,90 110x140\n",
+        )]
+        .into(),
+    ));
+    page.give_input(Input::Recordings(vec!["sample".to_owned()]));
+    page.key(KeyCode::G);
+    page.still();
+    page.find("field \"story search\"");
+    page.key(KeyCode::Escape);
+    page.still();
+    page.find("button \"Gallery\"");
+    page.key(KeyCode::T);
+    page.still();
+    pad(&mut page, PadButton::East);
+    page.find("button \"Testing\"");
+    page.key(KeyCode::G);
+    page.still();
+    page.give_input(Input::Device(kit_ui::input::Input::Text(
+        kit_ui::input::TextChange::Insert("glow".to_owned()),
+    )));
+    page.still();
+    assert_eq!(page.field("story search").text, "glow");
+    page.key(KeyCode::Escape);
+    page.still();
+    page.find("button \"story/kit_fx/glow\"");
+    page.key(KeyCode::Escape);
+    page.still();
+    page.find("button \"Gallery\"");
+}
+
+#[test]
 fn filtering_a_long_list_then_replaying_preserves_the_seat_and_scroll_position() {
     let mut page = directory();
     let names = (0..50)
@@ -129,7 +165,7 @@ fn a_story_retains_its_authored_window_and_fits_the_preview_after_rotation() {
         size_class: None,
     });
     page.still();
-    let pane = page.find("region \"Story preview\"").rect();
+    let bounds = page.find("region \"Story preview\"").rect();
     let scale = page.scale();
     let inset = page.frame().inset.as_ref().unwrap();
     assert_eq!(
@@ -143,7 +179,8 @@ fn a_story_retains_its_authored_window_and_fits_the_preview_after_rotation() {
     assert!(viewport.width > 0.0 && viewport.height > 0.0);
     assert!((viewport.width / viewport.height - 1.6).abs() < 0.01);
     assert!(
-        viewport.width <= pane.width * scale + 1.0 && viewport.height <= pane.height * scale + 1.0
+        viewport.width <= bounds.width * scale + 1.0
+            && viewport.height <= bounds.height * scale + 1.0
     );
     page.nav(Nav::Cancel);
     page.still();

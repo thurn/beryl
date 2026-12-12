@@ -369,9 +369,19 @@ impl Client {
             return Some(KeyResponse::Handled);
         }
         // The text field being edited takes every key but this one, which leaves it.
-        if self.layer.edited_id().is_some() {
-            self.layer.focus(None);
-            return Some(KeyResponse::Handled);
+        if let Some(id) = self.layer.edited_id() {
+            let automatic = self.features.sheet.is_none()
+                && self.features.tool().is_some()
+                && self
+                    .features
+                    .menu
+                    .as_mut()
+                    .and_then(|menu| menu.editing_tool.take())
+                    != Some(id);
+            if !automatic {
+                self.layer.focus(None);
+                return Some(KeyResponse::Handled);
+            }
         }
         // The bug report is a sheet of its own, which Escape closes (`Client::bug_key`).
         if self.bug_open() {

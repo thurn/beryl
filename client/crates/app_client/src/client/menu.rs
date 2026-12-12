@@ -24,6 +24,9 @@ pub(super) enum Location {
 
 pub(super) struct Menu {
     pub page: Page,
+    /// An automatically focused search accepts typing immediately. Only an
+    /// actual edit or a pointer press gives Cancel a text entry to dismiss.
+    pub(super) editing_tool: Option<ElementId>,
     parents: Vec<(Page, Position)>,
     arriving: Option<Position>,
     covered: Option<Position>,
@@ -190,6 +193,7 @@ impl Client {
             }
             self.features.menu = Some(Menu {
                 page: Page::Home,
+                editing_tool: None,
                 parents: Vec::new(),
                 arriving: Some(Position::default()),
                 covered: None,
@@ -246,6 +250,7 @@ impl Client {
             }
             MenuAction::Preview | MenuAction::Quit => unreachable!(),
         }
+        menu.editing_tool = None;
         self.features.screen = menu.page.screen();
         let entry = match (parent, menu.page) {
             (_, Page::TableForm(EntryMode::Host)) => EntryMessage::Host,
