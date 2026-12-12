@@ -200,6 +200,7 @@ impl Offer<'_> {
             labels.push(dispatch::JUSTICIAR.to_owned());
         }
         let priority = u8::try_from(sim.priority.clamp(0, 4)).unwrap_or(2);
+        let own = shares::legacy_priority(priority);
         ReadyTicket {
             id: ticket_id(ticket),
             kind: if regression {
@@ -214,8 +215,14 @@ impl Offer<'_> {
                 SavedWork::None
             },
             epic: group(sim.epic.as_deref(), self.book.epics()),
-            allocation: shares::legacy_priority(priority)
-                .unwrap_or(shares::DEFAULT_TICKET_ALLOCATION),
+            allocation: own.unwrap_or(shares::DEFAULT_TICKET_ALLOCATION),
+            inherited_weight: own.is_none().then(|| {
+                sim.epic
+                    .as_deref()
+                    .and_then(|e| self.book.epics().get(e))
+                    .and_then(|&i| self.book.allocation(i, self.now))
+                    .unwrap_or(shares::DEFAULT_GENERAL_ALLOCATION)
+            }),
             chain: info.map_or(0, |i| i.chain),
             created_at: info.map_or(self.now, |i| i.created).timestamp(),
             labels,

@@ -42,6 +42,7 @@ fn ticket(name: &str, cores: f64) -> ReadyTicket {
         saved_work: SavedWork::None,
         epic: crate::shares::Group::General,
         allocation: 100,
+        inherited_weight: None,
         chain: 0,
         created_at: Timestamp::from_millis(1_000),
         labels: Vec::new(),

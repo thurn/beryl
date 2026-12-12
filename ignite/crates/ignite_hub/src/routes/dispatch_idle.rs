@@ -377,6 +377,7 @@ fn ordinary_probe(now: Timestamp) -> ReadyTicket {
         saved_work: SavedWork::None,
         epic: Group::General,
         allocation: 1,
+        inherited_weight: None,
         chain: 0,
         created_at: now,
         labels: Vec::new(),

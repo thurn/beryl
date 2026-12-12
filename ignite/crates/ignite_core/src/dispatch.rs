@@ -13,7 +13,12 @@
 //!    zero or a `--max-workers` cap stops an epic's new work, but finished work only needs a
 //!    landing, and a branch left waiting for the epic's next allocation goes stale against every
 //!    other landing. Saved work that never reached a gate still needs its group in
-//!    [`crate::shares::epic_order`].
+//!    [`crate::shares::epic_order`]. Within each of the two, the highest [`resume_weight`] goes
+//!    first: the ticket's own allocation when it has one, otherwise its group's weight. This
+//!    tier mixes groups, and an epic's child rarely has an allocation of its own, so ordering
+//!    by ticket allocation alone put a heavy epic's finished work behind every standalone ticket
+//!    with one. When a landings freeze ended, that kept the top epic's chain waiting for hours
+//!    behind sustaining work, so the finished work of a heavier epic lands first.
 //! 4. An improvement ticket, when improvements are under their share
 //!    ([`crate::shares::improvements_due`]). The largest saving goes first, taking the three
 //!    units in turn.
@@ -65,6 +70,10 @@ pub struct ReadyTicket {
     pub epic: Group,
     /// The ticket weight within its pool.
     pub allocation: u32,
+    /// Its group's weight (the epic's allocation of workers, or the weight of the general or
+    /// source pool), when the ticket has no allocation of its own; `None` when it has one.
+    /// Saved work, which mixes groups, is ordered by [`resume_weight`].
+    pub inherited_weight: Option<u32>,
     /// The longest chain of tickets waiting behind it.
     pub chain: u32,
     pub created_at: Timestamp,
@@ -172,6 +181,19 @@ fn queue_order(a: &ReadyTicket, b: &ReadyTicket) -> Ordering {
         .then(b.chain.cmp(&a.chain))
         .then(a.created_at.cmp(&b.created_at))
         .then(a.id.cmp(&b.id))
+}
+
+/// The weight that orders a ticket among those with saved work: its own allocation when it has
+/// one, otherwise its group's weight ([`ReadyTicket::inherited_weight`]).
+pub fn resume_weight(ticket: &ReadyTicket) -> u32 {
+    ticket.inherited_weight.unwrap_or(ticket.allocation)
+}
+
+/// Among saved work: the highest [`resume_weight`], then [`queue_order`].
+fn resume_order(a: &ReadyTicket, b: &ReadyTicket) -> Ordering {
+    resume_weight(b)
+        .cmp(&resume_weight(a))
+        .then_with(|| queue_order(a, b))
 }
 
 /// Whether `worker`, on the machine `free` describes, can work `ticket`: its machine and app
@@ -474,7 +496,7 @@ pub fn order<'a>(
     resumed.sort_by(|a, b| {
         b.saved_work
             .cmp(&a.saved_work)
-            .then_with(|| queue_order(a, b))
+            .then_with(|| resume_order(a, b))
     });
     let improvements = improvements.map_or_else(Vec::new, |unit| improvement_order(ready, unit));
     let groups = epic_order.iter().flat_map(|group| {

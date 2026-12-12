@@ -84,7 +84,8 @@ impl Snapshot {
         shares::group_of(&ancestors)
     }
 
-    fn allocation(&self, group: &Group) -> Option<u32> {
+    /// A group's weight of workers, `None` when nobody set one.
+    pub(super) fn allocation(&self, group: &Group) -> Option<u32> {
         match group {
             Group::General => self.allocations.general,
             Group::Epic(id) => self.nodes.get(id).and_then(|node| node.workers),

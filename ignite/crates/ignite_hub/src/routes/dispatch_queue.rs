@@ -679,6 +679,8 @@ impl Snapshot {
         } else {
             TicketKind::Ordinary
         };
+        let group = self.group(&ticket.id);
+        let own = ticket.local_allocation();
         ReadyTicket {
             pins,
             needs_os,
@@ -686,10 +688,12 @@ impl Snapshot {
             holds_tip: self.tip_blockers.contains(ticket.id.as_str()),
             // The caller sets it from `allocation::saved_work`, which reads the records.
             saved_work: SavedWork::None,
-            epic: self.group(&ticket.id),
-            allocation: ticket
-                .local_allocation()
-                .unwrap_or(shares::DEFAULT_TICKET_ALLOCATION),
+            allocation: own.unwrap_or(shares::DEFAULT_TICKET_ALLOCATION),
+            inherited_weight: own.is_none().then(|| {
+                self.allocation(&group)
+                    .unwrap_or(shares::DEFAULT_GENERAL_ALLOCATION)
+            }),
+            epic: group,
             chain: self.chain(ticket.id.as_str(), memo, &mut HashSet::new()),
             created_at: ticket.created_at,
             expected_cores,

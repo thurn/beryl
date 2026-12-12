@@ -53,6 +53,7 @@ fn ticket(name: &str, epic: Option<&str>) -> ReadyTicket {
         saved_work: SavedWork::None,
         epic: epic.map_or(Group::General, |value| Group::Epic(id(value))),
         allocation: 100,
+        inherited_weight: None,
         chain: 0,
         created_at: Timestamp::from_millis(1_000),
         labels: Vec::new(),
@@ -477,6 +478,32 @@ fn finished_work_is_offered_first_even_in_a_group_left_out_of_the_order() {
             ("Tnew", Stage::Group),
         ]
     );
+}
+
+#[test]
+fn finished_work_of_a_heavier_epic_goes_before_standalone_ticket_allocations() {
+    // After a landings freeze, finished work under the top epic (weight 5000) had no ticket
+    // allocation of its own and waited behind every standalone ticket at 200.
+    let mut epic_child = ticket("Tepic", Some("Etop"));
+    epic_child.saved_work = SavedWork::Finished;
+    epic_child.inherited_weight = Some(5000);
+    epic_child.created_at = Timestamp::from_millis(9_000);
+    let mut standalone = ticket("Tstand", None);
+    standalone.saved_work = SavedWork::Finished;
+    standalone.allocation = 200;
+    // Inside one group, a ticket's own allocation still wins over the group's weight.
+    let mut light = ticket("Tlight", Some("Elow"));
+    light.saved_work = SavedWork::Finished;
+    light.inherited_weight = Some(3);
+    let mut heavy = ticket("Theavy", Some("Elow"));
+    heavy.saved_work = SavedWork::Finished;
+    heavy.allocation = 300;
+    let ready = [light, standalone, heavy, epic_child];
+    let offered: Vec<&str> = super::order(&ready, &[], None)
+        .into_iter()
+        .map(|(t, _)| t.id.as_str())
+        .collect();
+    assert_eq!(offered, ["Tepic", "Theavy", "Tstand", "Tlight"]);
 }
 
 #[test]
