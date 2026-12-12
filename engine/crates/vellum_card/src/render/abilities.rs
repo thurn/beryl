@@ -180,7 +180,10 @@ impl Ctx {
             && matches!(ability.body(), Behavior::Data(Effect::DealDamage { .. })))
             // "Whenever this creature is dealt damage, it deals that much damage to any target."
             || (matches!(trigger.subject, Subject::This)
-                && matches!(trigger.event, TriggerEvent::IsDealtDamage { .. }));
+                && matches!(trigger.event, TriggerEvent::IsDealtDamage { .. }))
+            // "Whenever this creature blocks, it gets +1/+1 until end of turn."
+            || (matches!(trigger.subject, Subject::This)
+                && matches!(trigger.event, TriggerEvent::Blocks));
         let mut clauses = self.body(ability.body());
         self.this_is_it = false;
         match clauses.first_mut() {

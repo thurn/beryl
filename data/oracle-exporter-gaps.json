@@ -1384,5 +1384,11 @@
     "card": "Power Artifact",
     "scenario": "Power Artifact makes the enchanted artifact's mana ability cost less",
     "gap": "The Forge harness pays a priced mana ability that the payment activates through CostPayment of the ability's printed cost, without Forge's cost adjustments, so it asks {2} for Celestial Prism where Power Artifact makes it {1}, and finds only the one Island Vellum tapped for it."
+  },
+  {
+    "oracle": "forge",
+    "card": "Sylvan Caryatid",
+    "scenario": "generated 3: cast Wetland Sambar paying beside Plains",
+    "gap": "Forge's AI taps Sylvan Caryatid for a color other than the {G} that Wetland Sambar needs beside a Plains, so it does not cast the creature."
   }
 ]

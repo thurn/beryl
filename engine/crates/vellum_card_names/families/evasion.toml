@@ -1,4 +1,5 @@
 # Creatures with defender and the blocking restrictions of fear, intimidate, skulk and
 # horsemanship, with Balduvian Bears to attack into and block.
-cards = ["Dross Prowler", "Highborn Ghoul", "Furtive Homunculus", "Shu Cavalry", "Carnivorous Plant",
+cards = ["Sylvan Caryatid", "Fogwalker", "Vela the Night-Clad", "Zhao Zilong, Tiger General",
+         "Dross Prowler", "Highborn Ghoul", "Furtive Homunculus", "Shu Cavalry", "Carnivorous Plant",
          "Balduvian Bears"]
