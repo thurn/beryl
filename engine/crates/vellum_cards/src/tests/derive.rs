@@ -89,6 +89,12 @@ const UNREACHED: &[(&str, &str)] = &[
          flashes it back by sacrificing three",
     ),
     (
+        "Dread: ability 1 (Triggered)",
+        "it triggers from a graveyard when the card is put there, and generated scenarios of a \
+         creature on the battlefield end with it still there; the card's hand-written scenarios \
+         discard it, destroy it and exile it before the trigger resolves",
+    ),
+    (
         "Eldrazi Temple: ability 1 (Mana)",
         "its mana pays only for a colorless Eldrazi spell or an ability of a colorless Eldrazi, \
          and no generated position casts one with it; the card's hand-written scenarios cast \

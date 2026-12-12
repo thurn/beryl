@@ -132,6 +132,14 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
          under its thief's control, so owner and controller are the same player there",
     ),
     (
+        "Dread",
+        "ability 1",
+        "Players::ControllerOf",
+        "the shuffle happens while Dread is in a graveyard, where it has no controller and \
+         \"its controller\" is its owner (CR 108.4); a stolen Dread is never in a graveyard \
+         under its thief's control, so owner and controller are the same player there",
+    ),
+    (
         "Forth Eorlingas!",
         "ability 1, trigger duration",
         "UntilYourNextTurn",

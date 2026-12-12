@@ -74,6 +74,7 @@ impl Trigger {
     ///
     /// ```
     /// use vellum_card::prelude::*;
+    /// use vellum_card::{Regeneration, Subject};
     ///
     /// const DREAD: Ability = Ability::triggered(&Trigger::deals_damage_to(
     ///     Subject::A(Filter::Types(Types::CREATURE)),

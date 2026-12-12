@@ -225,10 +225,15 @@ impl Ctx {
                 player: Players::OwnerOf(owned),
                 cards,
             } if owned == cards => {
-                vec![format!(
-                    "shuffle {} into its owner's library",
+                // A card's own triggered ability that works from the graveyard has already
+                // named the card in its trigger, so the effect says "it" (Dread: "When Dread
+                // is put into a graveyard from anywhere, shuffle it into its owner's library").
+                let card = if cards == Objects::This && self.in_graveyard {
+                    "it".to_owned()
+                } else {
                     self.objects(cards)
-                )]
+                };
+                vec![format!("shuffle {card} into its owner's library")]
             }
             Effect::ShuffleInto { player, cards } => {
                 vec![self.clause(player, ("shuffle", "shuffles"), |c| {

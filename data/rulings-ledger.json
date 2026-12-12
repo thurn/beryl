@@ -2622,6 +2622,28 @@
       "covered": "Amount::CardTypesAmong"
     }
   ],
+  "Dread": [
+    {
+      "published_at": "2007-10-01",
+      "hash": "ec94b88e4266",
+      "untestable": "needs Lignify or Yixlid Jailer, which are not implemented"
+    },
+    {
+      "published_at": "2007-10-01",
+      "hash": "ee0050dea9d5",
+      "scenario": ["Dread destroyed is shuffled into its owner's library"]
+    },
+    {
+      "published_at": "2007-10-01",
+      "hash": "7acc5bc585da",
+      "scenario": ["Dread discarded is shuffled into its owner's library"]
+    },
+    {
+      "published_at": "2007-10-01",
+      "hash": "96f63db74017",
+      "scenario": ["Dread exiled from the graveyard before the trigger resolves stays exiled"]
+    }
+  ],
   "Dread Return": [
     {
       "published_at": "2021-03-19",
