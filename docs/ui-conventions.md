@@ -111,6 +111,14 @@ restore the old behavior.
   size once the chooser closes; it is not shown large first (by-2ma). A
   surveilled card lands on the graveyard as the overlay closes; kept cards close
   with the overlay (iRr-GeSF0lI 21:23.9, SN9QFe2kM4Y 13:10).
+- **A card hidden under its land.** The card hideaway exiles lies tucked under
+  the land that exiled it, in that land's row. Its controller, who looked at it,
+  sees its face and can inspect it; the other player sees a card back. After
+  Shelldock Isle's "Hideaway 4" resolves, the chosen card sits behind the land,
+  upright and offset to its left and a little below it. The streamer's own
+  hidden card shows its face (Leyline Binding behind their Shelldock Isle). From
+  across the table, the opponent's hidden card shows no face (SN9QFe2kM4Y
+  17:22.0, 3sEoP_s4DQE 1:03:24.0, 0VsYGs88NXA 47:58.0).
 - **A card only you see.** Cards a player looks at without revealing them
   (Mishra's Bauble, Gitaxian Probe) appear in a dimmed overlay under "Seen
   Cards" with "Done" for the viewer only, pausing their playback until they
@@ -944,6 +952,13 @@ restore the old behavior.
   Push shows the ability word in its rules text and points to the targeted
   creature from the stack. The HUD has no separate Revolt badge (9-iWvWANENU
   9:24.5, 5UHzpVvUkfI 48:41.5, 4NAmeM3Eoj4 17:24.0).
+- **Role tokens.** A Role token is created already attached: it appears behind
+  the left edge of its creature, as an Aura settles ("Equipment"), from either
+  seat. A second Role of the same player on that creature appears behind it the
+  same way, and then the first leaves as a token leaves the battlefield. The
+  opponent's Monster Role sits upright behind the left edge of the creature it
+  was created on, and goes with it when it attacks. No recording shows a Role
+  replaced by a second one (IT6nwh6HtYk 30:26.0, T83EnnSBzLA 5:22.0).
 - **Stun counters.** A stun counter is a grey disc down the permanent's right
   edge, named "Stun Counter" in the inspector. A tapped permanent with a stun
   counter also wears the lock in its top corner, the manual table's mark for a
@@ -1007,6 +1022,14 @@ restore the old behavior.
   cards (nBj2ikeYCtk 1:07.0, sybcO8S7x6A 24:27.0, FGsR_FGChOU 2:25.0,
   kvVLJ_cS_KE 6:24.0, uzg_P976qhc 17:20.0, \_IBqPx0gcag 12:00.0, sybcO8S7x6A
   51:04.0).
+- **The Incubator token.** An Incubator token enters among its controller's
+  noncreature permanents with its +1/+1 counters on a counter disc. When it
+  transforms it turns over and becomes a Phyrexian artifact creature in the
+  creature row, keeping its counters. After Sunfall the streamer's Incubator
+  sits on the table with a disc showing 3. Activating "2: Transform this token."
+  turns it over where it lies into a red Phyrexian 3/3 that keeps the disc, and
+  it then moves into the creature row about a second later (UrGalw_f35w 49:04.5,
+  UrGalw_f35w 49:06.5, UrGalw_f35w 49:07.5).
 - **The kept opening hand.** When the opening closes, the screen over the table
   goes at once, and the hand it showed drops from there into the hand at the
   near edge in about an eighth of a second, slowing as it lands. On the phone
@@ -1113,6 +1136,13 @@ restore the old behavior.
   `Scene_Battlefield_DSK` about 10). The default scene,
   `Scene_Battlefield_Fallback`, has lights but no particles (IACoyoys7w8 1:07.0,
   kvVLJ_cS_KE 1:20.0).
+- **The top card a player may look at any time.** While a permanent lets a
+  player look at the top card of their library any time (Augur of Autumn), that
+  card lies face up on top of their library for them. The other player sees a
+  card back. With Mystic Forge, Bolas's Citadel or The Reality Chip on the
+  streamer's side, the top card of their library at the bottom left shows its
+  face, on top of the pile (Q-Hlet3WXig 8:05.0, gIhJjyoJ0_M 1:06:12.0,
+  sybcO8S7x6A 13:52.0).
 - **Tokens.** They appear at their slot; they do not fly out of their source
   (by-kgc, by-81h). Arena's appears whole with a short glow, about 0.1 s after
   its ability leaves the stack; a batch appears as one group (UrGalw_f35w

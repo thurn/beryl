@@ -313,6 +313,28 @@
     },
     {
       "kind": "settled",
+      "name": "A card hidden under its land",
+      "rule": "The card hideaway exiles lies tucked under the land that exiled it, in that land's row. Its controller, who looked at it, sees its face and can inspect it; the other player sees a card back.",
+      "arena": {
+        "does": "After Shelldock Isle's \"Hideaway 4\" resolves, the chosen card sits behind the land, upright and offset to its left and a little below it. The streamer's own hidden card shows its face (Leyline Binding behind their Shelldock Isle). From across the table, the opponent's hidden card shows no face.",
+        "evidence": [
+          {
+            "recording": "SN9QFe2kM4Y",
+            "time": "17:22.0"
+          },
+          {
+            "recording": "3sEoP_s4DQE",
+            "time": "1:03:24.0"
+          },
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "47:58.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A card only you see",
       "rule": "Cards a player looks at without revealing them (Mishra's Bauble, Gitaxian Probe) appear in a dimmed overlay under \"Seen Cards\" with \"Done\" for the viewer only, pausing their playback until they press \"Done\". The opponent sees nothing.",
       "arena": {
@@ -2359,6 +2381,24 @@
     },
     {
       "kind": "settled",
+      "name": "Role tokens",
+      "rule": "A Role token is created already attached: it appears behind the left edge of its creature, as an Aura settles (\"Equipment\"), from either seat. A second Role of the same player on that creature appears behind it the same way, and then the first leaves as a token leaves the battlefield.",
+      "arena": {
+        "does": "The opponent's Monster Role sits upright behind the left edge of the creature it was created on, and goes with it when it attacks. No recording shows a Role replaced by a second one.",
+        "evidence": [
+          {
+            "recording": "IT6nwh6HtYk",
+            "time": "30:26.0"
+          },
+          {
+            "recording": "T83EnnSBzLA",
+            "time": "5:22.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Stun counters",
       "rule": "A stun counter is a grey disc down the permanent's right edge, named \"Stun Counter\" in the inspector. A tapped permanent with a stun counter also wears the lock in its top corner, the manual table's mark for a permanent that does not untap, until the counters are gone.",
       "arena": {
@@ -2523,6 +2563,28 @@
           {
             "recording": "sybcO8S7x6A",
             "time": "51:04.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "The Incubator token",
+      "rule": "An Incubator token enters among its controller's noncreature permanents with its +1/+1 counters on a counter disc. When it transforms it turns over and becomes a Phyrexian artifact creature in the creature row, keeping its counters.",
+      "arena": {
+        "does": "After Sunfall the streamer's Incubator sits on the table with a disc showing 3. Activating \"2: Transform this token.\" turns it over where it lies into a red Phyrexian 3/3 that keeps the disc, and it then moves into the creature row about a second later.",
+        "evidence": [
+          {
+            "recording": "UrGalw_f35w",
+            "time": "49:04.5"
+          },
+          {
+            "recording": "UrGalw_f35w",
+            "time": "49:06.5"
+          },
+          {
+            "recording": "UrGalw_f35w",
+            "time": "49:07.5"
           }
         ]
       }
@@ -2752,6 +2814,28 @@
           {
             "recording": "kvVLJ_cS_KE",
             "time": "1:20.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "The top card a player may look at any time",
+      "rule": "While a permanent lets a player look at the top card of their library any time (Augur of Autumn), that card lies face up on top of their library for them. The other player sees a card back.",
+      "arena": {
+        "does": "With Mystic Forge, Bolas's Citadel or The Reality Chip on the streamer's side, the top card of their library at the bottom left shows its face, on top of the pile.",
+        "evidence": [
+          {
+            "recording": "Q-Hlet3WXig",
+            "time": "8:05.0"
+          },
+          {
+            "recording": "gIhJjyoJ0_M",
+            "time": "1:06:12.0"
+          },
+          {
+            "recording": "sybcO8S7x6A",
+            "time": "13:52.0"
           }
         ]
       }

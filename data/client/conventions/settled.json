@@ -529,6 +529,27 @@
       "at": "step:4.0.7",
       "still": false,
       "shows": "card library.theirs face-down moving covered(4%) faded(25%)"
+    },
+    "A card hidden under its land": {
+      "recording": "shelldock-isle/hideaway-looks-at-the-top-four-cards-and-leaves-the-fifth-on-top-pass",
+      "at": "end",
+      "shows": "card \"Wetland Sambar\" #11 exile.yours.lands"
+    },
+    "The top card a player may look at any time": {
+      "recording": "augur-of-autumn/lets-its-controller-play-a-land-from-the-top-of-their-library",
+      "at": "end",
+      "shows": "card \"Island\" #7 library.yours"
+    },
+    "Role tokens": {
+      "recording": "monstrous-rage/a-second-role-of-the-same-player-puts-the-first-into-the-graveyard",
+      "seat": "opponent",
+      "at": "end",
+      "shows": "card \"Monster\" #513 battlefield.theirs.creatures"
+    },
+    "The Incubator token": {
+      "recording": "sunfall/incubates-for-each-creature-exiled-and-the-incubator-becomes-a-44",
+      "at": "end",
+      "shows": "card \"Phyrexian Token\" #512 battlefield.yours.creatures"
     }
   }
 }

@@ -360,14 +360,15 @@ impl Layout {
 
     /// Whether a card resting at `place` is too small to be pressed on its own: on a banded
     /// layout (the phone's), the lands' rows draw lands at most 40 points wide, under the touch
-    /// target, so neither the rows nor the checks give them a target of their own.
+    /// target, so neither the rows nor the checks give them a target of their own. The same holds
+    /// for a card tucked under a land, such as the card hideaway exiles, which the row draws at a
+    /// land's size and which is read through its land.
     #[must_use]
     pub fn too_small_to_press(&self, place: Place) -> bool {
         self.bands.is_some()
             && matches!(
                 place,
                 Place::Card {
-                    zone: ZoneName::Battlefield,
                     row: Some(RowName::Lands),
                     ..
                 }

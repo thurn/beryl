@@ -225,7 +225,7 @@ impl<'a> Groups<'a, '_> {
         let pose = match placed.member {
             Member::Copy(_) => reposed(object, pose, card),
             Member::Tuck(_) => Pose {
-                turn: if face_up(object) { 0.0 } else { 1.0 },
+                turn: if tuck_face_up(object) { 0.0 } else { 1.0 },
                 ..pose
             },
         };
@@ -264,6 +264,14 @@ pub fn reposed(object: &ObjectView, pose: Pose, card: Card) -> Pose {
 /// Whether the viewer sees a card's face: a face-up card whose name they know.
 pub(super) fn face_up(object: &ObjectView) -> bool {
     object.facing == Facing::Up && object.name.is_some()
+}
+
+/// Whether the viewer sees the face of a card that lies under a permanent: as `face_up`, and
+/// also a card held in exile face down whose name the viewer knows. The card hideaway exiles
+/// lies under its land face up for the player who looked at it, and as a back for the other,
+/// as MTG Arena shows it (UI Conventions, "A card hidden under its land").
+fn tuck_face_up(object: &ObjectView) -> bool {
+    face_up(object) || (object.zone == ZoneName::Exile && object.name.is_some())
 }
 
 /// `cards` with identical permanents gathered into piles, each pile where its first card was.
