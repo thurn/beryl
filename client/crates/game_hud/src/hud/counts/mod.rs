@@ -326,6 +326,14 @@ impl CountFloats {
             total_offset.y = total_offset
                 .y
                 .max(align.y * change_size.y - table.life_centre(side).y + badge);
+            // A scry's pill ("opponent's pill", `notices`) stands under the opponent's orb in the
+            // same column, and a change that appears while it is up would be drawn through its
+            // words. The change starts below the pill while it shows.
+            if let Some(pill) = layer.float_rect(floats::SCRY_PILL[at]) {
+                total_offset.y = total_offset.y.max(
+                    align.y * change_size.y - table.life_centre(side).y + pill.y + pill.height,
+                );
+            }
         }
         layer.anchor_float(
             floats::LIFE_CHANGE[at],
