@@ -59,6 +59,12 @@ const UNREACHED: &[(&str, &str)] = &[
          target, which no generated position puts there; the card's hand-written scenarios do",
     ),
     (
+        "Caustic Bronco: ability 1 (Activated)",
+        "saddle 3 taps other creatures with total power 3 or more, and the creatures a generated \
+         position puts beside the Mount have less; the card's hand-written scenarios saddle it \
+         with a 3-power creature, twice, and not with a 2-power one",
+    ),
+    (
         "Cavern of Souls: ability 2 (Mana)",
         "its mana pays only for a creature spell of the type the land chose as it entered, and a \
          generated position puts the land onto the battlefield having chosen none; the card's \
@@ -352,6 +358,13 @@ const UNREACHED: &[(&str, &str)] = &[
         "Student of Warfare: ability 2 (Static)",
         "its level 7+ symbol needs seven level counters, which no generated scenario puts on \
          it, as for its level 2-6 symbol",
+    ),
+    (
+        "Warmaker Gunship: ability 2 (Static)",
+        "its 6+ station symbol needs six charge counters, and a generated scenario stations it \
+         once with a creature of less power, since a witness adds permanents beside the card \
+         and never counters on it; the card's hand-written scenarios station it twice with \
+         3-power creatures and start one with six counters",
     ),
     (
         "Taunting Elf: ability 0 (Static)",

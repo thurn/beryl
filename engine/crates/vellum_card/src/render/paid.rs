@@ -112,11 +112,14 @@ impl super::Ctx {
     pub(super) fn paid_noun(&mut self, action: CostAction) -> String {
         let base = paid_object(action);
         let filter = self.ability.and_then(|ability| {
-            ability.cost().parts().iter().find_map(|part| match part {
-                crate::cost::CostPart::Chosen(taken, chosen) if *taken == action => {
+            ability.cost().parts().iter().find_map(|part| {
+                if let crate::cost::CostPart::Chosen(taken, chosen) = part
+                    && *taken == action
+                {
                     Some(chosen.filter)
+                } else {
+                    None
                 }
-                _ => None,
             })
         });
         match (base.strip_suffix(" permanent"), filter) {

@@ -322,7 +322,7 @@ pub fn face_source(face: &Face, index: usize, subtypes: &Subtypes) -> Result<Str
     // has enough charge counters (see CR 722.2a), and it has none elsewhere (see CR 722.2c):
     // "While in any zone other than the battlefield, station cards do not have power or
     // toughness." Its definition gives the P/T in the symbol's layer spec.
-    let stationed = !cards.iter().any(|c| *c == "Creature") && has_station_symbol(&text);
+    let stationed = !cards.contains(&"Creature") && has_station_symbol(&text);
     if let (Some(power), Some(toughness), false) = (&face.power, &face.toughness, stationed) {
         let (Some(p), Some(t)) = (strength(power), strength(toughness)) else {
             return Err(format!(

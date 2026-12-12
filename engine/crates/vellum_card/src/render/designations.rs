@@ -226,29 +226,28 @@ impl Ctx {
 }
 
 impl Ctx {
-    /// A station symbol and what it gives (see CR 722.2a): "6+ | Flying", the symbol, then
-    /// each keyword and granted ability, a line each. The creature type and P/T it gives are
+    /// A station symbol and what it gives, as Warmaker Gunship's "6+ | Flying" says: the symbol,
+    /// then each keyword and granted ability, a line each (see CR 722.2a). The creature type and P/T it gives are
     /// printed beside the text box, not in it.
     pub(super) fn station_symbol_paragraph(&mut self, ability: &Ability) -> Option<String> {
         let layer = ability.layer()?;
         let n = layer.station_threshold()?;
         let mut lines = Vec::new();
         for &modification in layer.modifications {
-            match modification {
-                Modification::AddTypes(_) | Modification::SetBasePt(..) => {}
-                Modification::AddKeywords(set) => {
-                    lines.push(capitalized(&keywords(set).join(", ")));
-                }
-                Modification::Grant(ix) => {
-                    lines.push(
-                        match self.face.and_then(|face| face.grants.get(ix.index())) {
-                            Some(granted) => self.paragraph(granted),
-                            None => "[granted ability]".to_owned(),
-                        },
-                    );
-                }
-                _ => lines.push("[unsupported station symbol part]".to_owned()),
+            if let Modification::AddTypes(_) | Modification::SetBasePt(..) = modification {
+                continue;
             }
+            let line = if let Modification::AddKeywords(set) = modification {
+                capitalized(&keywords(set).join(", "))
+            } else if let Modification::Grant(ix) = modification {
+                match self.face.and_then(|face| face.grants.get(ix.index())) {
+                    Some(granted) => self.paragraph(granted),
+                    None => "[granted ability]".to_owned(),
+                }
+            } else {
+                "[unsupported station symbol part]".to_owned()
+            };
+            lines.push(line);
         }
         Some(format!("{n}+ | {}", lines.join("\n")))
     }

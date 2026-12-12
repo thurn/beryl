@@ -269,7 +269,12 @@ pub fn keeps_paid_object(a: &Ability) -> bool {
             },
         ) => Some(Some(action)),
         CostPart::Chosen(..) => Some(None),
-        _ => None,
+        CostPart::This(_)
+        | CostPart::Loyalty(_)
+        | CostPart::Life(_)
+        | CostPart::PayCounters(..)
+        | CostPart::OneOf(_)
+        | CostPart::DiscardHand => None,
     });
     let (Some(Some(action)), None) = (chosen.next(), chosen.next()) else {
         return false;

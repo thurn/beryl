@@ -65,7 +65,7 @@ impl<L: Layout> Policy<'_, L> {
         face.abilities.iter().any(|ability| {
             let attacks = ability
                 .trigger()
-                .is_some_and(|trigger| matches!(trigger.event, TriggerEvent::Attacks { .. }));
+                .is_some_and(|trigger| matches!(trigger.event, TriggerEvent::Attacks));
             let mut reads = false;
             ability.walk(&mut |node| reads |= matches!(node, Node::Filter(Filter::Saddled)));
             attacks && reads
