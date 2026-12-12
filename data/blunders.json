@@ -421,5 +421,17 @@
     "played": "Taiga",
     "forbidden": ["Taiga", "done"],
     "why": "The human has Wastescape Battlemage and It That Heralds the End on a board of two lands under Chalice of the Void, with two Thought-Knot Seer in hand, so The Tabernacle at Pendrell Vale or Glacial Chasm, both in the library, would tax or stop every creature the human plays. Taiga adds a color the agent has no use for and was chosen with no search (the decision took 0 ms)."
+  },
+  {
+    "name": "mulligan-to-zero",
+    "incident": "2026-12-12-mulligan-to-zero",
+    "class": "a mulligan to a hand of zero cards",
+    "source": {"replay": "docs/incidents/2026-12-12-mulligan-to-zero.replay.json"},
+    "seat": 1,
+    "turn": 0,
+    "index": 7,
+    "played": "mulligan",
+    "forbidden": ["mulligan"],
+    "why": "Mulliganing a hand of 1 card leaves a hand of zero cards and no lands or spells, so the agent can only play what it draws. Keeping the 1 card is at least as good: it cannot do worse than having nothing. The search valued the mulligan at 0.649 and Keep 1 at 0.547, so the rollout evaluation of an empty hand is wrong, or the empty hand was reached by sampling its own future draws."
   }
 ]
