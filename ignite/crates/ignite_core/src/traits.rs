@@ -387,6 +387,13 @@ pub trait Git: Send + Sync {
         Err(git_not_supported("find a merge base"))
     }
 
+    /// The stable patch IDs (`git patch-id --stable`) of the commits after `base` up to and
+    /// including `head`. A rebased or cherry-picked copy of a commit has the same patch ID.
+    fn patch_ids(&self, base: &Commit, head: &Commit) -> Result<BTreeSet<String>> {
+        let _ = (base, head);
+        Err(git_not_supported("compute patch IDs"))
+    }
+
     /// When `commit` was committed (its committer date).
     fn committed_at(&self, repo: &Path, commit: &Commit) -> Result<Timestamp> {
         let _ = (repo, commit);

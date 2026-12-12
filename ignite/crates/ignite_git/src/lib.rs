@@ -149,6 +149,10 @@ impl Git for GitCli {
         objects::merge_base(repo, a, b)
     }
 
+    fn patch_ids(&self, base: &Commit, head: &Commit) -> Result<BTreeSet<String>> {
+        refs::patch_ids(&self.repo, base, head)
+    }
+
     fn committed_at(&self, repo: &Path, commit: &Commit) -> Result<Timestamp> {
         objects::committed_at(repo, commit)
     }

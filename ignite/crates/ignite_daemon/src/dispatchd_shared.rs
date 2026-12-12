@@ -9,7 +9,9 @@
 //! - two different sessions on this machine had the same check fail the same way within
 //!   [`SAME_WINDOW_S`] in `ignite test`, `check` or `land`. Two failures are the same when their
 //!   messages have the same first line, or when they ran on the same inputs (a session that
-//!   finds the failure in the result cache has no message of its own);
+//!   finds the failure in the result cache has no message of its own). The two sessions' heads
+//!   must share no patch beyond `green`: two branches stacked on the same unlanded commit fail
+//!   because of that commit, not because the check is broken for everyone;
 //! - a session gave its ticket back after its landing was refused because the check's result at
 //!   the tip could not be found or run (the last case of `ignite guide blocked`).
 //!
@@ -149,6 +151,7 @@ fn detect(
 ) -> Option<(String, Option<String>, Vec<String>, bool)> {
     let mut by_check: BTreeMap<&str, Vec<&CheckSighting>> = BTreeMap::new();
     let mut includes_green = BTreeMap::new();
+    let mut patches = BTreeMap::new();
     for sighting in sightings {
         let head = sighting.head.as_deref();
         if !*includes_green
@@ -183,7 +186,7 @@ fn detect(
                 })
                 .collect();
             let sessions: BTreeSet<&str> = same.iter().map(|s| s.session.as_str()).collect();
-            if sessions.len() >= 2 {
+            if sessions.len() >= 2 && apart(ctx, &same, green, &mut patches) {
                 let first_line = same.iter().find_map(|s| s.first_line.clone());
                 let sessions = sessions.into_iter().map(str::to_owned).collect();
                 return Some((check.to_owned(), first_line, sessions, false));
@@ -204,6 +207,58 @@ fn detect(
         }
     }
     None
+}
+
+/// The patch IDs of each head's commits beyond `green`, by head; `None` when they could not be
+/// read.
+type Patches<'a> = BTreeMap<&'a str, Option<BTreeSet<String>>>;
+
+/// Whether two of `same`, from different sessions, are separate witnesses: their heads share no
+/// patch beyond `green`. Sessions whose branches carry the same unlanded commit, even as a
+/// rebased or cherry-picked copy under another hash, fail for that commit's sake, so together
+/// they are one witness. When there is no `green`, or a head's patches cannot be read, two
+/// sessions count as separate.
+fn apart<'a>(
+    ctx: &Context,
+    same: &[&&'a CheckSighting],
+    green: Option<&str>,
+    patches: &mut Patches<'a>,
+) -> bool {
+    for (i, one) in same.iter().enumerate() {
+        for other in &same[i + 1..] {
+            if one.session != other.session && !share_patch(ctx, one, other, green, patches) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn share_patch<'a>(
+    ctx: &Context,
+    one: &'a CheckSighting,
+    other: &'a CheckSighting,
+    green: Option<&str>,
+    patches: &mut Patches<'a>,
+) -> bool {
+    let (Some(green), Some(one), Some(other)) =
+        (green, one.head.as_deref(), other.head.as_deref())
+    else {
+        return false;
+    };
+    let Ok(base) = Commit::new(green) else {
+        return false;
+    };
+    for head in [one, other] {
+        patches.entry(head).or_insert_with(|| {
+            let head = Commit::new(head).ok()?;
+            ctx.git.patch_ids(&base, &head).ok()
+        });
+    }
+    match (&patches[one], &patches[other]) {
+        (Some(one), Some(other)) => !one.is_disjoint(other),
+        _ => false,
+    }
 }
 
 fn tested_green(ctx: &Context, head: Option<&str>, green: Option<&str>) -> bool {

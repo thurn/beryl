@@ -562,3 +562,30 @@ fn merge_base_committed_at_and_tree_id_read_the_repository() {
     git(&repo, &["add", "--all"]);
     assert_eq!(git(&repo, &["write-tree"]).trim(), id);
 }
+
+#[test]
+fn a_cherry_picked_copy_of_a_commit_has_the_same_patch_id() {
+    let scratch = Scratch::new("patch-ids");
+    let repo = scratch.path("repo");
+    fs::create_dir_all(&repo).unwrap();
+    init(&repo);
+    write(&repo, "a.txt", "a\n");
+    let base = commit_all(&repo, "base");
+    git(&repo, &["checkout", "--quiet", "-b", "one"]);
+    write(&repo, "shared.txt", "shared\n");
+    let shared = commit_all(&repo, "shared");
+    write(&repo, "one.txt", "one\n");
+    let one = commit_all(&repo, "one");
+    git(&repo, &["checkout", "--quiet", "-b", "two", base.as_str()]);
+    write(&repo, "two.txt", "two\n");
+    commit_all(&repo, "two");
+    git(&repo, &["cherry-pick", shared.as_str()]);
+    let two = head(&repo);
+
+    let git = cli(&repo);
+    let one = git.patch_ids(&base, &one).unwrap();
+    let two = git.patch_ids(&base, &two).unwrap();
+    assert_eq!((one.len(), two.len()), (2, 2));
+    assert_eq!(one.intersection(&two).count(), 1);
+    assert!(git.patch_ids(&base, &base).unwrap().is_empty());
+}

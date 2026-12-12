@@ -1,6 +1,9 @@
 //! Reading and fetching refs: a remote branch's tip, a tree's HEAD, commits between two points.
 
+use std::collections::BTreeSet;
+use std::io::Write;
 use std::path::Path;
+use std::process::Stdio;
 
 use ignite_core::ids::Commit;
 use ignite_core::refname;
@@ -214,6 +217,55 @@ pub fn commits_between(repo: &Path, from: &Commit, to: &Commit) -> Result<Vec<Co
         .lines()
         .map(cmd::commit)
         .collect()
+}
+
+/// The stable patch IDs of the commits after `base` up to and including `head`: `git log -p`
+/// of the range piped into `git patch-id --stable`, which prints one `<patch id> <commit>` line
+/// for each commit that changes something.
+pub fn patch_ids(repo: &Path, base: &Commit, head: &Commit) -> Result<BTreeSet<String>> {
+    let range = format!("{base}..{head}");
+    let log = cmd::run(
+        repo,
+        [
+            "log",
+            "--no-color",
+            "--no-ext-diff",
+            "--patch",
+            "--format=commit %H",
+            &range,
+        ],
+    )?;
+    let mut command = cmd::git(repo, ["patch-id", "--stable"]);
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = command
+        .spawn()
+        .map_err(|error| Error::Io(format!("cannot run git: {error}")))?;
+    let mut stdin = child.stdin.take();
+    // Write from another thread so that git's output never fills its pipe while it waits for
+    // more input.
+    let writer = std::thread::spawn(move || {
+        stdin
+            .as_mut()
+            .map_or(Ok(()), |stdin| stdin.write_all(log.as_bytes()))
+    });
+    let out = child
+        .wait_with_output()
+        .map_err(|error| Error::Io(format!("cannot run git: {error}")))?;
+    let written = writer
+        .join()
+        .unwrap_or_else(|_| Err(std::io::Error::other("the writer panicked")));
+    if !out.status.success() {
+        return Err(Error::Io(cmd::failure(&command, &out)));
+    }
+    written.map_err(|error| Error::Io(format!("cannot write to git patch-id: {error}")))?;
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|line| line.split_whitespace().next())
+        .map(str::to_owned)
+        .collect())
 }
 
 /// How many commits either of `a` and `b` has that the other lacks (`git rev-list a...b`).

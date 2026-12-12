@@ -168,6 +168,26 @@ fn failures_further_apart_than_fifteen_minutes_are_not_shared() {
 }
 
 #[test]
+fn sessions_whose_branches_carry_the_same_unlanded_patch_are_one_witness() {
+    let (rig, fake) = pool();
+    *lock(&rig.host.green) = Some("aaaa".to_owned());
+    // The same commit on two branches, rebased so that it has another hash on the second.
+    rig.git
+        .set_patch_ids(&Commit::new("bbbb").unwrap(), &["p-about", "p-one"]);
+    rig.git
+        .set_patch_ids(&Commit::new("cccc").unwrap(), &["p-about", "p-two"]);
+    sighting_on(&rig, "cli-claude-00000001", "fail", "boom", 120.0, Some("bbbb"));
+    sighting_on(&rig, "cli-claude-00000002", "fail", "boom", 60.0, Some("cccc"));
+    assert!(!master_only(&rig, &fake));
+    assert!(rig.headless_dispatch.shared_failure().is_none());
+
+    // A third session whose branch shares nothing with them is a second witness.
+    rig.git.set_patch_ids(&Commit::new("dddd").unwrap(), &["p-three"]);
+    sighting_on(&rig, "cli-claude-00000003", "fail", "boom", 0.0, Some("dddd"));
+    assert!(master_only(&rig, &fake));
+}
+
+#[test]
 fn a_cached_failure_on_the_same_inputs_counts_as_the_same_failure() {
     let (rig, _) = pool();
     sighting(&rig, "cli-claude-00000001", "fail", "boom", 120.0);

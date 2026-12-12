@@ -49,9 +49,20 @@ pub struct FakeGit {
     words_before: Mutex<HashMap<Commit, BTreeSet<String>>>,
     /// File contents by `(commit, path)` for `read_file`.
     files: Mutex<HashMap<(Commit, String), String>>,
+    /// The patch IDs of each head's commits beyond any base, for `patch_ids`; a head not here
+    /// has none.
+    patch_ids: Mutex<HashMap<Commit, BTreeSet<String>>>,
 }
 
 impl FakeGit {
+    /// Gives `head`'s commits beyond any base the patch IDs `ids`, for `patch_ids`.
+    pub fn set_patch_ids(&self, head: &Commit, ids: &[&str]) {
+        lock(&self.patch_ids).insert(
+            head.clone(),
+            ids.iter().map(|id| (*id).to_owned()).collect(),
+        );
+    }
+
     /// Makes every later push come back rejected for `reason`, as a push that is not a
     /// fast-forward does. `None` accepts pushes again.
     pub fn reject_pushes(&self, reason: Option<&str>) {
@@ -261,6 +272,10 @@ impl Git for FakeGit {
 
     fn is_ancestor(&self, ancestor: &Commit, descendant: &Commit) -> Result<bool> {
         Ok(!lock(&self.unrelated).contains(&(ancestor.clone(), descendant.clone())))
+    }
+
+    fn patch_ids(&self, _base: &Commit, head: &Commit) -> Result<BTreeSet<String>> {
+        Ok(lock(&self.patch_ids).get(head).cloned().unwrap_or_default())
     }
 
     fn holds_changes(&self, history: &Commit, version: &Commit, _path: &str) -> Result<bool> {
