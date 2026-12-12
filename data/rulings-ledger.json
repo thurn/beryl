@@ -8681,6 +8681,22 @@
       "covered": "TargetSpec::ability"
     }
   ],
+  "Stigma Lasher": [
+    {
+      "published_at": "2008-08-01",
+      "hash": "9665b121f380",
+      "scenario": [
+        "Stigma Lasher's damage stops life gain after it has left the battlefield"
+      ]
+    },
+    {
+      "published_at": "2008-08-01",
+      "hash": "24a90d7d9bc1",
+      "scenario": [
+        "Stigma Lasher's damage stops life gain after it has left the battlefield"
+      ]
+    }
+  ],
   "Stitcher's Supplier": [],
   "Stoke the Flames": [
     {
@@ -10845,6 +10861,49 @@
       "hash": "db593eebf313",
       "scenario": [
         "Wild Unraveling's -1/-1 counters cancel +1/+1 counters"
+      ]
+    }
+  ],
+  "Wingshield Agent": [
+    {
+      "published_at": "2022-04-29",
+      "hash": "be885279c5f5",
+      "covered": "Replacement::enters_with_counters: a shield counter is no ability, and the library scenario \"A shield counter still prevents Lightning Bolt under Dress Down\" shows the counter protecting without any ability"
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "ae7dec76b5f6",
+      "scenario": [
+        "Cruel Edict makes the opponent sacrifice a creature with a shield counter"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "6cbf19d866d5",
+      "scenario": [
+        "Stomp's damage that can't be prevented kills a creature with shield counters"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "a2e944c73922",
+      "scenario": [
+        "Deathmark removes a shield counter and the creature stays untapped"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "941546144ab3",
+      "scenario": [
+        "Stomp's damage that can't be prevented kills a creature with shield counters",
+        "A shield counter prevents one combat's damage and the next combat's damage kills"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "b552a9b08721",
+      "scenario": [
+        "Two shield counters lose only one to one combat's damage"
       ]
     }
   ],
