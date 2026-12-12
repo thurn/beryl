@@ -204,6 +204,9 @@ pub enum Malformed {
     /// A face with the subtype Siege does not list [`Ability::siege`] exactly once, or a face
     /// without it lists it (see CR 310.12b).
     Siege,
+    /// A face with [`crate::CastingOption::Megamorph`] or [`crate::CastingOption::Disguise`]
+    /// that is no creature card: the face-down routes turn up only a creature card.
+    FaceDownCost,
 }
 
 impl Malformed {
@@ -372,6 +375,9 @@ impl Malformed {
             }
             Malformed::Siege => {
                 "every face with the subtype Siege lists `Ability::siege()` once, its intrinsic ability, and no other face lists it"
+            }
+            Malformed::FaceDownCost => {
+                "`CastingOption::Megamorph` and `CastingOption::Disguise` belong on a creature card's face: a card cast face down with them turns face up as a creature"
             }
             Malformed::NotYet(_) => {
                 "this vocabulary entry is declared, but no game carries it out until its mechanism is built (the entry is named in the error): build the mechanism and remove its refusal from `check`, or escalate the card in `data/card-escalations.json`"
