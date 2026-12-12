@@ -39,7 +39,7 @@ Three more facts shaped the design:
 - **One crate holds everything.** `vellum_scene` is 68,900 lines of source in
   264 files. Its modules import each other in 36 mutual pairs. An edit to one
   prompt recompiles all of it, which takes 1.3 to 2.1 seconds of the 3 seconds
-  between an edit and the output of `just b3d tree`.
+  between an edit and the output of `just client tree`.
 - **Every feature edits the same three places.** The `Client` struct has about
   55 fields. A screen or overlay adds a field there, a variant to the `Press`
   enum and an arm to `Client::press`.
@@ -167,7 +167,7 @@ Everything on screen is a **node**: a card, a pile, a row, a prompt bar, a
 button, a line of text, an arrow, a mark. A node has an id, a role, a name, a
 parent and a **space**: table space for things that have a pose under the
 camera, or screen space for things laid out in logical points. The tree printed
-by `just b3d tree` is this tree.
+by `just client tree` is this tree.
 
 Nodes are related in three ways, and each relation is declared where the node is
 made:
@@ -241,7 +241,7 @@ which items a container holds and how they are grouped. The solver,
 - **Stable places.** An item that leaves moves only the items after it.
 - **A pure result.** The same items, region, camera and scroll offset give the
   same poses. The result records which overflow stage applied, which
-  `just b3d explain` prints.
+  `just client explain` prints.
 
 A fix to how a crowded container looks is made in the solver, once, and every
 zone and both profiles get it.
@@ -334,6 +334,27 @@ holder changes, so the layer can glide it between the holders' slots. It reads
 the view at rest, after the last script to end, and a script step moves a badge
 as the ability that moves it resolves.
 
+### Menu and game boundaries
+
+[Menu navigation](../client/crates/app_client/src/client/menu.rs) belongs to
+`app_client`. Home, setup, Multiplayer, About and Developer Tools are pages of
+`Screen::Start`. Gallery, Testing and Lobby retain their own screen identities.
+A page records its opener and scroll position. The lobby also remembers which
+deck and seat a detail page describes. A new peer snapshot can invalidate a held
+action before release.
+
+The [Settings feature](../client/crates/app_screens/src/screens/settings)
+receives a presentation from the client. The menu card and in-game tabs send the
+same settings changes to the host. A live game or table can cover a menu route,
+so check the displayed screen before drawing the card or taking focus. Consent
+is the exception. A new session can have a board before the player answers. Keep
+its hand, player controls and mulligan prompt hidden until then.
+
+The [Amethyst renderer](amethyst/README.md#rendering-in-vellum) consumes surface
+records from the layout. The hit tester uses the original rectangles while the
+light, elevation and opacity change. Opening a menu adds no game state to the
+session protocol.
+
 ## Data and reload
 
 Values that are tuned are data: the camera, regions, sizes, durations, curves
@@ -347,19 +368,19 @@ per subject, and `kit_base` reads each into a typed struct once.
   them again when one changes.
 - **A file is validated when it is read**: an unknown key, a missing key or a
   value out of range fails with the file and the key. The
-  `b3d-validation:tuning` check reads every file and fails for a key that no
+  `client-validation:tuning` check reads every file and fails for a key that no
   code reads.
 - **A frame looks nothing up by name.** Values are resolved into structs when
   the data arrives.
 
-`just b3d app --watch` loads runtime tuning from `data/client/` or
-`VELLUM3D_DATA`. To watch with no window, run
-`just b3d app --window none --for 3000 --watch`. A valid edit is recorded in the
-frame log and places the table again, recompiling unfinished scripts. If an edit
-fails validation, the app keeps the last valid data and shows a notice until a
-valid edit arrives. The log names the file and the validation error.
+`just client app --watch` loads runtime tuning from `data/client/` or
+`VELLUM_CLIENT_DATA`. To watch with no window, run
+`just client app --window none --for 3000 --watch`. A valid edit is recorded in
+the frame log and places the table again, recompiling unfinished scripts. If an
+edit fails validation, the app keeps the last valid data and shows a notice
+until a valid edit arrives. The log names the file and the validation error.
 
-To change how far a card lifts, edit `light.json` and run `just b3d png`. The
+To change how far a card lifts, edit `light.json` and run `just client png`. The
 picture tool reads the new value without compiling.
 
 ### Effects
@@ -459,24 +480,25 @@ comes from one of two places.
   of forty rectangles or a button in each of its states.
 
 A story is written in the notation the tools print: a line of a story is a line
-of `just b3d tree`, with the few things the printout leaves out. There is one
+of `just client tree`, with the few things the printout leaves out. There is one
 story form for each level of thing: an element tree, a container with its items,
 an effect, a feature's state, and a table with its view and script.
 
-- **Any moment can be written out.** `just b3d story from <scene> --at <moment>`
-  writes that moment as a story, and replaying the story gives the same tree. A
-  fault seen in a real game is written out, cut down to what shows it, and kept
-  as a test.
+- **Any moment can be written out.**
+  `just client story from <scene> --at <moment>` writes that moment as a story,
+  and replaying the story gives the same tree. A fault seen in a real game is
+  written out, cut down to what shows it, and kept as a test.
 - **A story lives beside what it shows**, in the `stories` directory of its
   crate or feature, and is named `story/<crate>/<name>`.
 - **Stories replace the states that were built in Rust by hand**: the stress
   boards, the `screen/*` recordings, the sample views of the scene's tests and
-  the gallery screen's samples. The gallery lists stories by crate and feature
-  and plays one at its declared profile and window size. The Testing screen
-  opens the same preview from its story list. In a tools build it also finds a
-  card and plays its playground examples live against the automated opponent,
-  and the dock at the table's top edge switches between them. The tools host
-  reads stories from the checkout and release builds embed them.
+  the gallery screen's samples. About → Developer Tools opens the Gallery. A
+  story preview keeps its authored profile and window. With a recording library,
+  Testing also offers stories, scenario replay and card playground examples. The
+  scenario browser lays out at most 64 results per page to keep text positions
+  precise on a large library. The playground dock at the table switches
+  examples. The tools host reads stories from the checkout and release builds
+  embed them.
 - **The builders of protocol values belong to `vellum_protocol`**, behind a
   feature that only tests and tools turn on, so that a change to a protocol type
   fixes its builder in the same commit.
@@ -486,24 +508,24 @@ an effect, a feature's state, and a table with its view and script.
 The [command conventions](vellum-3d.md#the-agent-interface) apply to the
 architecture tools:
 
-- **`just b3d map [kind]`** prints the client's parts from its own registries:
-  crates by level, features, containers, profiles and their slots, verbs,
-  effects, primitives, roles, data files and checks, each with its path.
-- **`just b3d explain <scene> --at <moment> <locator>`** prints why a node is
+- **`just client map [kind]`** prints the client's parts from its own
+  registries: crates by level, features, containers, profiles and their slots,
+  verbs, effects, primitives, roles, data files and checks, each with its path.
+- **`just client explain <scene> --at <moment> <locator>`** prints why a node is
   where it is and looks as it does: its container, policy and overflow stage;
   its anchor or the places it tried to keep clear; and for each style value the
   rule, token or data key that set it, with paths.
-- **`just b3d new <kind> <name>`** writes the files of a new feature, widget,
+- **`just client new <kind> <name>`** writes the files of a new feature, widget,
   container policy, profile, effect, verb or story, with a first story and a
   first test.
-- **`just b3d story`** lists stories and writes one from a moment.
+- **`just client story`** lists stories and writes one from a moment.
 
 The guides are held to sizes:
 
 - `client/AGENTS.md` is at most 150 lines, and says what the levels are and
   where to look.
 - Each crate has an `AGENTS.md` of at most 60 lines.
-- Each kind of thing that `just b3d new` writes has a recipe of at most 30
+- Each kind of thing that `just client new` writes has a recipe of at most 30
   lines.
 
 The `guides` check holds the sizes, and fails for a kind in the map with no
@@ -536,18 +558,18 @@ say only what a program cannot.
   verified tip. It includes Callgrind instruction counts when the benchmark
   machine is free. A rise of more than 5% since the previous measurement or more
   than 10% since the oldest measurement within seven days files a ticket naming
-  the commit. `just b3d trend record` measures the current checkout,
-  `just b3d trend check` checks the saved counts, and `just b3d trend` shows
-  recent measurements. Each row records its verifier and calibration digests.
-  The series for the selected profiles lives at
+  the commit. `just client trend record` measures the current checkout,
+  `just client trend check` checks the saved counts, and `just client trend`
+  shows recent measurements. Each row records its verifier and calibration
+  digests. The series for the selected profiles lives at
   `$VELLUM_CACHE/b3d/trend/<verifier>/<digest>.jsonl`.
 - **Compile cost** is measured outside the landing gate by Ignite's rebuild
   counts for edits to the prompt bar, button widget, battlefield rows and
-  bundled flat-layer tuning. `ignite rebuild b3d-flat-tuning` appends a newline
-  to `data/client/flat.json`, which `kit_base` and `vellum_3d` embed at compile
-  time. The extra newline leaves the parsed tuning values intact and lets Ignite
-  measure the work of rebuilding the bundled data. Ignite restores the file
-  after the measurement.
+  bundled flat-layer tuning. `ignite rebuild client-flat-tuning` appends a
+  newline to `data/client/flat.json`, which `kit_base` and `vellum_3d` embed at
+  compile time. The extra newline leaves the parsed tuning values intact and
+  lets Ignite measure the work of rebuilding the bundled data. Ignite restores
+  the file after the measurement.
 
 ## Hosts and assets
 
@@ -574,5 +596,5 @@ for, because they draw nothing.
 | A test of a state no game reaches | A story                                               | Beside what it shows                       |
 | A test of a card's moment         | A scenario in the card's file                         | `rust/cards/`                              |
 
-`just b3d new` writes each of these, and `just b3d map` shows the ones that
-exist.
+`just client new` writes each of these, and `just client map` shows the ones
+that exist.

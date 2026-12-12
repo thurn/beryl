@@ -63,6 +63,30 @@ performance.
 - **C18. Prefer a steady frame cadence.** Ask for the highest supported refresh
   rate, then reduce shading or presentation rate when needed.
 
+## Menus
+
+A fresh launch opens Home. If the session is resuming a game, the client waits
+for its board and goes straight to play. Home has four actions. Desktop Quit
+sits separately in the upper-right corner.
+
+- **Single Player** opens setup. Choose the format, decks and AI effort. Seed
+  and Fair deal are under Advanced. Opening setup during play leaves the current
+  game intact until the player confirms **Concede & Start**.
+- **Multiplayer** lists saved manual tables, joining, Solo table and Play
+  against AI. Hosting requires a desktop layout on a desktop host. The lobby
+  keeps the seats, score and readiness together. Open the deck to import a list
+  or sideboard, or open Game to see the host’s rules for the table.
+- **Settings** scrolls through Gameplay, Graphics, Accessibility, Audio,
+  Language & Privacy and Input. During play, the gear still opens the tabbed
+  sheet with the actions available in the current session.
+- **About** shows the version, credits and licenses. Open Developer Tools for
+  Gallery and Export Bug Reports. Testing appears when the app has recordings.
+
+The [Amethyst reference](amethyst/README.md) covers the card, lighting and
+input. Inspect Home with `just client tree screen/start --at end`. Use
+`just client png screen/settings --at end --tier enhanced --scale 2` to see
+Settings on the same card.
+
 ## The frame
 
 `Client::handle` consumes input, `Client::prepare` prepares work for the frame,
@@ -96,6 +120,11 @@ or moving the flat layer.
 next input. Hosts use this to avoid rendering a static table. An input, session
 update or asset completion can wake the host. Hosts drain the client's requests
 after preparing and drawing the frame.
+
+`Client::display_wake` also accounts for the visible menu’s lighting and
+particles. Their motion can request a frame while the script is at rest. A
+hidden or inactive menu stops requesting ambient frames. Reduce Motion keeps the
+focus and selection marks visible without continuous animation.
 
 ### FPS monitor
 
@@ -317,14 +346,17 @@ commit, base files and path containment.
 
 ### Swapping and recovery
 
-The library requests `SWAP` for a ready version at the first frame of Start with
-no open sheet, game in progress, connected manual table or pending quit. The
-updater wakes the app when a download starts or ends and when a version is
-ready, and while one is on its way Start and the lobby show a spinner with
-"Updating" in their corner. The handoff keeps Start's form and focus, and the
-new library shows "Updated to v<serial>" there for ten seconds. A manual-table
-version mismatch triggers an immediate update check and also allows a swap from
-the disconnected lobby under the same conditions.
+A ready library can request `SWAP` on Home, Single Player, Multiplayer, About or
+Developer Tools. The client waits for a safe frame with no session in progress,
+pending quit, deal, sheet, popup, active edit, gesture or scrolling. Ambient
+menu motion never blocks the swap. A manual table version mismatch also triggers
+an update check and permits a swap from the disconnected lobby.
+
+The card reserves space for “Updating” and then “Updated to v<serial>” for ten
+seconds. A failure takes priority. The handoff carries the game setup, page,
+Advanced disclosure and focused control with its scroll position. Table names
+and invite codes stay out of the handoff. A configured form from an older build
+opens Single Player. A resumed game takes precedence over the saved menu.
 
 Between frames, the host captures the handoff and writes `pending`. Once that
 write succeeds, it closes the old client, advances the wake generation, loads
@@ -634,8 +666,9 @@ the dock by the viewer's hand, with other actions above or beside it. The prompt
 text has its own slot. The dock can move clear of an expanded hand, and the
 active prompt can use free space in the middle band. The life total stays at a
 fixed point above the hand. The back rows and floating controls keep that space
-clear. Start, testing and lobby screens use a scrolling column when their
-controls need more height than the safe area provides.
+clear. Outside play the same
+[5∶7 card](amethyst/README.md#one-card-at-every-size) fits the safe area in
+portrait and landscape. The body scrolls independently of the header.
 
 ### Text
 
@@ -797,7 +830,7 @@ one core for search even while the table is idle.
 
 ## The agent interface
 
-- All commands start with `just b3d`. Commands are words such as `tree` and
+- All commands start with `just client`. Commands are words such as `tree` and
   `check`. `list`, `info`, `map` and command help expose the valid names and
   inputs.
 - Reproduction commands can be pasted back into a shell. Frame, seat and window
@@ -808,7 +841,7 @@ one core for search even while the table is idle.
 - Tests and previews own their clocks. They can act at the current frame or
   advance to a named moment without waiting for wall time.
 
-The [b3d skill](../.agents/skills/b3d/SKILL.md) has command recipes.
+The [client skill](../.agents/skills/client/SKILL.md) has command recipes.
 [The architecture's agent interface](vellum-3d-architecture.md#the-agent-interface)
 describes the generated map, explanations, scaffolds and stories.
 
@@ -1310,7 +1343,9 @@ backend is unavailable.
 
 ## Bug reports
 
-Cmd+B or Ctrl+B opens the report during a game and at the manual table. The
+Cmd+B or Ctrl+B opens the report from the menu or during play. The client
+captures the visible frame before showing the report controls. A menu report
+returns to the card after region selection. In a game or at a manual table the
 client freezes the table before raising the sheet. The host reads back the
 renderer's frame and saves the resolved tree from that moment. Closing the sheet
 resumes the table clock.
@@ -1325,7 +1360,7 @@ story. A live game's report holds `fixture.json`, its latest views, which every
 `just client` command that reads a recording also takes as a path; the card
 records it lacks come from the card store. The moment is the frame whose tree is
 nearest `tree.txt` (`just client moment`). A replay supplied with
-`just b3d app --replay` can resume at a saved decision without putting the
+`just client app --replay` can resume at a saved decision without putting the
 reproduction among the player's saved games.
 
 The first report from a desktop launch with local filing configured creates a
@@ -1429,8 +1464,8 @@ keeps its data in its own application sandbox.
 
 ### Recording timelines
 
-`just b3d timeline <recording>` prints when each script step begins and ends,
-with its effect and sound cues. `just b3d motion-film <verb>` uses
+`just client timeline <recording>` prints when each script step begins and ends,
+with its effect and sound cues. `just client motion-film <verb>` uses
 `data/vellum3d/motion-recordings.json` to choose a replay, then films the verb
 from both seats on desktop and phone alongside available Arena recordings.
 

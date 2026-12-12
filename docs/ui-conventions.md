@@ -1253,18 +1253,19 @@ restore the old behavior.
 - **Library drop halves.** While a dragged card is over a library, the pile
   shows Top and Bottom. The half under the pointer lights up. Dropping multiple
   cards opens the ordering tray before the cards are moved.
-- **Lobby.** Host a table, Join a table and Solo table open a manual table
-  lobby. Phones can join or play solo. Each player chooses a deck, can change
+- **Lobby.** Multiplayer holds the manual table lobby and saved tables. On the
+  desktop, a host can restrict the table to the local machine. Phones can join a
+  table, play solo or play against AI. Each player chooses a deck, can change
   its sideboard and sets their own assists. The host shares an invite code. Both
-  players see the connection, deck counts and match score. The host sets
-  starting life, starting hand size and who plays first, and can start when both
-  decks are loaded and the guest is ready. The gear menu opens the lobby as
-  read-only information and lets either player record a result or confirm a
-  concession. Both players return to the lobby with their decks ready for
-  sideboarding. Play against AI opens a local two-seat lobby. Choose opponent
-  deck offers the same saved lists as the player’s deck picker. During the game,
-  the manual table’s Next and arrow controls let the player confirm attackers
-  and block the AI before automatic combat damage.
+  players see the connection, deck counts and match score. Game shows who plays
+  first. The host can edit starting life and hand size. A two-player table can
+  start when both decks are loaded and the guest is ready. The gear menu opens
+  the lobby as read-only information and lets either player record a result or
+  confirm a concession. Both players return to the lobby with their decks ready
+  for sideboarding. Play against AI opens a local two-seat lobby. Choose
+  opponent deck offers the same saved lists as the player’s deck picker. During
+  the game, the manual table’s Next and arrow controls let the player confirm
+  attackers and block the AI before automatic combat damage.
 - **Manual counters and untap flags.** Named counters use the existing counter
   badges with shortened names. Add counter offers six common names above the
   text field. Player counters appear beside the mana pool. A permanent marked as
@@ -1694,18 +1695,11 @@ recordings do not show them.
   trigger stands at the right edge with a line curving to its controller's
   avatar; the streamer sees no question while the opponent answers (pE4XSNi-nZc
   46:22.5, pE4XSNi-nZc 47:47.0, pE4XSNi-nZc 50:06.0).
-- **Choosing the deck.** The New Game screen chooses each player's deck from a
-  dropdown: Your Deck on the left and Opponent's Deck on the right, each a
-  button showing the chosen deck that opens the list of decks under it, with the
-  menu's look and a check mark on the chosen one. Both lists start with Random,
-  a constructed deck the game's seed picks, so a seed replays the same decks.
-  The opponent's list has only constructed decks and starts on Random. The
-  Dandân deck is one library both players draw from, so choosing it hides the
-  opponent's dropdown and leaves its place empty. The subtitle names the decks,
-  as "Dimir Hogaak vs. Random", or the shared deck's own subtitle. On a phone
-  the dropdowns stand side by side in the row of the sound button. A press
-  outside an open list, or Escape, closes it. Arena's play screen has no
-  equivalent.
+- **Choosing the deck.** Single Player shows a dropdown for each deck. In
+  Constructed, Random chooses a deck from the game seed. The opponent list
+  contains only constructed decks. Choosing Dandân hides the opponent list
+  because the players share one library. A check marks the saved deck. Escape or
+  a press outside the list closes it without changing the choice.
 - **Choosing what an entering attacker attacks.** A creature that enters
   attacking a player or planeswalker its controller chooses gets an explicit
   choice of what it attacks, and its line stays drawn throughout (by-l26,
@@ -1740,9 +1734,8 @@ recordings do not show them.
   the left face button inspects, the top face button triggers the primary
   action, the shoulders cycle groups, the right stick scrolls, the left trigger
   undoes, the right trigger holds full control while held, and Start opens
-  Settings. Button prompts use Xbox positional names in the Input tab and are
-  not drawn on the table. Arena has a few keyboard shortcuts and no controller
-  support.
+  Settings. Button prompts use Xbox positional names in Input and are not drawn
+  on the table. Arena has a few keyboard shortcuts and no controller support.
 - **Controlling another player.** While the viewer controls the opponent's turn,
   each decision they make for the opponent says "For opponent" before what it
   asks; a priority says only that.
@@ -1821,11 +1814,11 @@ recordings do not show them.
   bottom." The player orders any cards they put on the bottom and can press Done
   with all their cards in hand. The opponent resolves the spell and draws cards.
   Their choice is hidden (kvVLJ_cS_KE 21:54.5).
-- **Input tab.** The Settings sheet includes an Input tab listing every action
-  in two columns, Keyboard and Controller. Choosing a cell waits for the next
-  key chord or controller button and stores the override, warns before taking
-  over a binding already used in the same context, and offers Reset to restore
-  defaults. Arena has a few keyboard shortcuts and no controller support.
+- **Input tab.** Settings has an Input section in the menu and an Input tab
+  during play. Each action has a keyboard cell and a controller cell. Choosing a
+  cell waits for a key chord or controller button. Taking a binding from another
+  action in the same context requires confirmation. Reset restores the defaults.
+  Arena has a few keyboard shortcuts and no controller support.
 - **Inspecting a face-down manual card.** The table shows a card back. Pointing
   at the card opens a face preview only if the viewer knows the card's identity.
 - **Jumping between groups.** Tab and Shift+Tab (or the controller shoulder
@@ -1949,18 +1942,16 @@ recordings do not show them.
 - **Settings explanations.** A settings row with an explanation has an
   information button. Pressing it shows or hides a short line beneath the row;
   the button accepts pointer, touch and keyboard input.
-- **Settings input bindings.** The Input tab groups actions by where they apply
-  and shows each action's current keyboard and controller bindings in a
-  scrolling list. Each binding has its own button, and Reset is at the end.
-- **Settings sheet.** The tab row (Gameplay, Graphics, Audio, Input), the (i)
-  explanation line under a setting and the Input tab are Vellum's own. Arena's
-  Graphics, Audio and Account screens are never opened in the recordings, so the
-  remaining settings and their defaults are composed from Vellum's controls:
-  Language, Send crash reports and Send gameplay logs on Gameplay; Quality Level
-  (Automatic, Baseline, Enhanced), FPS Limit (Display, 60, 30), Full Screen
-  (Full screen, Windowed), Resolution, Font Scale, Reduce Motion, Colourblind
-  indicators and FPS monitor on Graphics; Master, Music, Effects, Mute and Mute
-  in background on Audio.
+- **Settings input bindings.** Input groups actions by where they apply. In the
+  menu, expand a group to edit its bindings. A narrow card stacks the keyboard
+  and controller cells. Reset follows the list.
+- **Settings sheet.** The menu card has one scrolling list with Gameplay,
+  Graphics, Accessibility, Audio, Language & Privacy and Input. A checkbox turns
+  Full Screen on or off. Dropdowns choose discrete values such as Resolution and
+  Reduce Motion. Sliders adjust audio levels. During play the sheet retains its
+  Gameplay, Graphics, Audio and Input tabs. Both presentations use the same
+  saved settings. The recordings do not show Arena's Graphics, Audio or Account
+  screens.
 - **Shadow in combat.** When a creature with shadow attacks, the blocker prompt
   highlights eligible creatures with shadow. Inspecting a creature with shadow
   shows its reminder text in the card inspector. Arena shows the Shadow reminder
@@ -1988,17 +1979,17 @@ recordings do not show them.
   or "Decline". The random order of the rest asks nothing. The recordings show
   Thassa's Oracle only when it wins at once, with no look on screen (XQi0k3X_Zu0
   15:08.0, Qrd11-wXZrk 26:57.5).
-- **The Analytics prompt.** Before the opening hand of the first match an
-  install plays, a panel over the shaded table asks "Is it ok if we collect
+- **The Analytics prompt.** Before the first new match on an installation with a
+  reporting destination, the Analytics card asks "Is it ok if we collect
   anonymized crash reports and gameplay logs in order to help with debugging?
-  You can change this at any time in the Settings." under the title "Analytics",
-  with No and Yes side by side. The opening hand and mulligan controls appear
-  after either answer, and the panel never opens again. The words are the
-  owner's. It is built from the settings panel and its buttons.
-- **The build at the Settings sheet's foot.** The foot of the Settings sheet
-  ends with one line of small, dim text holding the first seven characters of
-  the commit the app was built from, with no label. A build whose commit is
-  unknown shows nothing.
+  You can change this at any time in the Settings." The first button, “No”, has
+  initial focus. “Yes” is below it. The hand, life totals and mulligan controls
+  wait for an explicit answer. Either answer saves both reporting choices. A
+  resumed game skips this question.
+- **The build at the Settings sheet's foot.** About shows the running version
+  and, when available, the first seven characters of the build commit. The
+  in-game Settings sheet shows the short commit at its foot and omits the line
+  if the commit is unknown.
 - **The companion action button.** The player's companion line shows the
   three-mana cost. Press the line to inspect the card and open the action when
   the player can pay. The card flies from the line into the hand, then the line
