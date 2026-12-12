@@ -11,7 +11,6 @@ use std::cell::Cell;
 use glam::{Affine3A, Vec2};
 
 use super::edit::Marks;
-use super::geometry::corners;
 use super::panel::{Chain, Panel, box_shadows, ink, look_of, panel, write_box};
 use super::shadows::write_icon_shadows;
 use super::{Layer, Node, text_top};
@@ -23,8 +22,7 @@ use kit_base::geometry::plane::{ScreenPlane, Zoom};
 use kit_base::tokens::color;
 use kit_frame::frame::text::{BlockLook, faded, write_block};
 use kit_frame::frame::{
-    Anchored, Band, Draw, ElementId, FrameBuilder, Missing, NameRef, Place, Resolved, Role,
-    ScreenClip, Show, StateBits,
+    Anchored, Band, Draw, ElementId, FrameBuilder, Missing, Role, ScreenClip, StateBits,
 };
 pub(super) use layer::above_floats;
 
@@ -85,6 +83,7 @@ fn children(node: &Node, departing: bool) -> impl Iterator<Item = (&Node, bool)>
 
 #[derive(Clone, Copy)]
 struct Drawing<'camera, 'node, Preview> {
+    menu: bool,
     camera: &'camera ScreenPlane,
     preview: Preview,
     tip: &'node Cell<Option<TipDraw<'node>>>,
@@ -99,18 +98,9 @@ struct TipDraw<'a> {
     look: Look<'a>,
 }
 
-/// Whether `element`, drawn as `look` in `rect`, takes a press. An element scrolled out of its
-/// clip cannot be pressed, and one wholly transparent, as at the first frame it fades in, cannot
-/// be seen to be. A text field takes a press, which gives it the focus, though it has no `Press`.
-fn takes_press(element: &Element, look: &Look<'_>, rect: Rect) -> bool {
-    !look.departing
-        && (element.press.is_some() || element.focus)
-        && look.opacity > 0.0
-        && rect.width > 0.0
-        && rect.height > 0.0
-        && look
-            .clip
-            .is_none_or(|(clip, _)| overlaps(clip.bounds, rect))
+/// A visible field can receive focus even though it has no press action.
+fn takes_press(element: &Element, look: &Look<'_>) -> bool {
+    !look.departing && (element.press.is_some() || element.focus) && look.opacity > 0.0
 }
 
 impl Layer {
@@ -192,31 +182,7 @@ impl Layer {
         if panel.is_some() || !element.style.backdrop_filter.is_empty() {
             state.0 |= StateBits::PAINTED;
         }
-        let index = builder.resolved(
-            &element.name,
-            Resolved {
-                id: node.id,
-                parent,
-                role: element.role,
-                name: NameRef::default(),
-                place: Place::Layer,
-                pose: None,
-                corners: corners(painted, element.show.map_or(0.0, Show::turn)),
-                depth: 0.0,
-                opacity: look.opacity,
-                clip: look.clip.map(|(clip, _)| clip.bounds),
-                interactive: takes_press(element, &look, painted),
-                state,
-                face: None,
-                count: 1,
-                annotations: Default::default(),
-            },
-        );
-        if !look.departing
-            && let Some(show) = element.show
-        {
-            builder.shows(index, show.object_id());
-        }
+        let (index, visible) = node.resolve(parent, painted, state, &look, builder);
         let panel = panel.as_ref();
         if builder.looking() {
             let ink = ink(node, state, look.tint, self.focus_shown);
@@ -229,13 +195,18 @@ impl Layer {
                 builder,
             );
         }
-        let bounds = (rect, self.focus_shown);
-        write_box(node, shadows, panel, bounds, &look, builder, camera);
-        let shown = Look {
-            point: look.point + node.offset() + geometry.sink,
-            ..look
-        };
-        self.write_content(node, (index, state), shown, builder, camera);
+        // Keep clipped rows in the focus order. A child can escape the
+        // viewport (a dropdown does), so cull only the node's own paint.
+        let menu = drawing.menu || element.style.surface.is_some();
+        if !menu || visible {
+            let bounds = (rect, self.focus_shown);
+            write_box(node, shadows, panel, bounds, &look, builder, camera);
+            let shown = Look {
+                point: look.point + node.offset() + geometry.sink,
+                ..look
+            };
+            self.write_content(node, (index, state), shown, builder, camera);
+        }
         let mut inside = look.inside(geometry.inside(node), node, state);
         if masked.is_none() && element.style.overflow != Overflow::Visible {
             inside.clip = geometry.inside_clip(node, masked, inherited).map(|clip| {
@@ -250,7 +221,11 @@ impl Layer {
             (index, top),
             inside,
             builder,
-            Drawing { camera, ..drawing },
+            Drawing {
+                menu,
+                camera,
+                ..drawing
+            },
         );
         Some(index)
     }
@@ -746,11 +721,6 @@ pub(super) fn intersection(a: Rect, b: Rect) -> Option<Rect> {
         width: right - left,
         height: bottom - top,
     })
-}
-
-/// Whether `a` and `b` cover any of the window in common.
-fn overlaps(a: Rect, b: Rect) -> bool {
-    intersection(a, b).is_some()
 }
 
 /// A rectangle in logical points as physical pixels, at `scale` pixels to the point.

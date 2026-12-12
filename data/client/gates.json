@@ -1,5 +1,21 @@
 {
   "materials": {
+    "menu": {
+      "samples": 0,
+      "expressions": 407
+    },
+    "menu_emission": {
+      "samples": 0,
+      "expressions": 205
+    },
+    "menu_lit": {
+      "samples": 15,
+      "expressions": 690
+    },
+    "menu_shadow": {
+      "samples": 0,
+      "expressions": 43
+    },
     "downsample": {
       "samples": 1,
       "expressions": 48

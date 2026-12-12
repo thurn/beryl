@@ -276,3 +276,55 @@ fn an_announced_resume_never_shows_home_while_waiting_for_the_board() {
     assert!(client.frame(1).menu_faces.is_empty());
     assert!(client.game_in_progress());
 }
+
+// The GPU tier can change between presses. Compare actual target positions
+// and the surfaces handed to the renderer, including the scrolled-out rows
+// which are still needed by the inspector and focus navigation.
+#[test]
+fn the_settings_viewport_limits_paint_and_preserves_targets_across_tiers() {
+    use kit_ui::input::{Nav, Tier};
+
+    let mut page = super::amethyst::home();
+    page.press("button \"Settings\"");
+    page.still();
+    page.key(KeyCode::Tab);
+    for _ in 0..3 {
+        page.nav(Nav::Down);
+    }
+    page.still();
+    assert_eq!(page.client_mut().handoff()["focus"], "Resolution");
+    page.nav(Nav::Confirm);
+    page.still();
+    page.find("menuitem \"85%\"");
+    let mut previous = None;
+    for tier in [Tier::Baseline, Tier::Enhanced] {
+        page.give_input(Input::Device(DeviceInput::Tier(tier)));
+        page.still();
+        let frame = page.frame();
+        let targets = frame
+            .resolved
+            .iter()
+            .filter(|item| item.interactive)
+            .map(|item| (item.id, item.corners, item.clip))
+            .collect::<Vec<_>>();
+        assert!(!targets.is_empty());
+        if let Some(expected) = previous.replace(targets.clone()) {
+            assert_eq!(targets, expected);
+        }
+        let mut outside = 0;
+        for item in &frame.resolved {
+            let Some(clip) = item.clip else { continue };
+            if item.corners.iter().all(|p| p.y <= clip.y)
+                || item.corners.iter().all(|p| p.y >= clip.y + clip.height)
+            {
+                outside += 1;
+                assert!(
+                    !frame.menu_faces.iter().any(|face| face.id == item.id),
+                    "a fully clipped {} still has a surface",
+                    frame.name(item.name)
+                );
+            }
+        }
+        assert!(outside > 0, "the list must extend past the viewport");
+    }
+}

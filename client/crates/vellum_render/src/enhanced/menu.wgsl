@@ -134,7 +134,10 @@ fn shade(s: Surface) -> @location(0) vec4<f32> {
     let key = normalize(vec3<f32>(-fall, 1));
     let z = s.shape.y + s.light.w;
     let grain = fract(52.982 * fract(dot(s.position.xy, vec2<f32>(0.06711, 0.00584))));
-    let light = visibility(s, z, grain);
+    // The bevel and the floor share one shadow lookup. Outside the
+    // panel only the floor receives the shadow.
+    let floor = panel && inside < 0.5;
+    let light = visibility(s, select(z, -8.0, floor), grain);
     let local = contact(s);
     let uv = 0.5 * (s.point / s.extent + 1.0);
     let diagonal = uv.x + 0.68 * uv.y;
@@ -166,10 +169,7 @@ fn shade(s: Surface) -> @location(0) vec4<f32> {
     let glow = violet * (0.20 * s.state.x + 0.04 * local) * exp2(-abs(d) / reach)
         + spread * min(1.0, s.state.x + local + spark) + vec3<f32>(spark * 0.64);
     let color = srgb(ink + glow) + 0.011 * (grain - 0.5);
-    var floor_shadow = 0.0;
-    if panel && inside < 1.0 {
-        floor_shadow = 0.30 * (1.0 - visibility(s, -8.0, grain));
-    }
+    let floor_shadow = select(0.0, 0.30 * (1.0 - light), floor);
     let contact_shadow = 0.32 * exp2(-max(0.0, d) / select(2.2, 14.0, panel));
     let shadow = min(0.74, floor_shadow + contact_shadow);
     let fade = 1.0 - smoothstep(10.0, select(20.0, 45.0, panel), d);

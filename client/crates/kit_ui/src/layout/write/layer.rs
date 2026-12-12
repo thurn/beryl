@@ -4,11 +4,14 @@ use std::cell::Cell;
 
 use glam::Vec2;
 
-use super::super::{Layer, Node, float::Float, panel::Chain};
-use super::{Drawing, FaceLayers, Look, children, own_filter};
+use super::super::{Layer, Node, float::Float, geometry::corners, panel::Chain};
+use super::{Drawing, FaceLayers, Look, children, intersection, own_filter, takes_press};
 use crate::element::LayerDepth;
+use crate::input::Rect;
 use kit_base::geometry::plane::{ScreenPlane, Zoom};
-use kit_frame::frame::{Anchored, Band, ElementId, FrameBuilder, StateBits};
+use kit_frame::frame::{
+    Anchored, Band, ElementId, FrameBuilder, NameRef, Place, Resolved, Show, StateBits,
+};
 
 impl Layer {
     /// Writes a flat subtree in its declared paint band.
@@ -73,9 +76,9 @@ impl Layer {
         preview: impl Fn(ElementId) -> StateBits + Copy,
         decorate: impl FnOnce(&mut FrameBuilder<'_>),
     ) {
-        let tip = Cell::new(None);
-        let dropdown = Cell::new(None);
+        let (tip, dropdown) = (Cell::new(None), Cell::new(None));
         let drawing = Drawing {
+            menu: false,
             camera,
             preview,
             tip: &tip,
@@ -242,4 +245,49 @@ pub(in crate::layout) fn above_floats(node: &Node) -> bool {
 fn over_floats(node: &Node) -> bool {
     let style = &node.element.style;
     node.element.anchor.is_some() && style.backdrop && !style.filter.is_empty()
+}
+
+impl Node {
+    /// Resolve even a row outside its viewport so navigation can reveal it.
+    pub(super) fn resolve(
+        &self,
+        parent: u32,
+        painted: Rect,
+        state: StateBits,
+        look: &Look<'_>,
+        builder: &mut FrameBuilder,
+    ) -> (u32, bool) {
+        let element = &self.element;
+        let visible = painted.width > 0.0
+            && painted.height > 0.0
+            && look
+                .clip
+                .is_none_or(|(clip, _)| intersection(clip.bounds, painted).is_some());
+        let index = builder.resolved(
+            &element.name,
+            Resolved {
+                id: self.id,
+                parent,
+                role: element.role,
+                name: NameRef::default(),
+                place: Place::Layer,
+                pose: None,
+                corners: corners(painted, element.show.map_or(0.0, Show::turn)),
+                depth: 0.0,
+                opacity: look.opacity,
+                clip: look.clip.map(|(clip, _)| clip.bounds),
+                interactive: visible && takes_press(element, look),
+                state,
+                face: None,
+                count: 1,
+                annotations: Default::default(),
+            },
+        );
+        if !look.departing
+            && let Some(show) = element.show
+        {
+            builder.shows(index, show.object_id());
+        }
+        (index, visible)
+    }
 }

@@ -311,8 +311,46 @@ fn vfx_costs(source: &str) -> BTreeMap<String, Cost> {
         .collect()
 }
 
+/// The lit pass samples bloom once. A shadow lookup reads two depths
+/// before filtering the shadow map with twelve comparison taps.
+const MENU_PASSES: [(&str, &str, u64); 4] = [
+    ("fs", "menu", 0),
+    ("cast_shadow", "menu_shadow", 0),
+    ("emit", "menu_emission", 0),
+    ("shade", "menu_lit", 15),
+];
+
+fn menu_costs() -> BTreeMap<String, Cost> {
+    let source = concat!(
+        include_str!("../../src/menu.wgsl"),
+        include_str!("../../src/enhanced/menu.wgsl"),
+    );
+    let module = naga::front::wgsl::parse_str(source).expect("the menu shader parses");
+    MENU_PASSES
+        .into_iter()
+        .map(|(entry, name, _)| {
+            let fragment = module
+                .entry_points
+                .iter()
+                .find(|f| f.name == entry)
+                .expect("the menu pass has a fragment entry point");
+            let mut cost = transitive(&module, &fragment.function, &|_| false);
+            if entry == "shade" {
+                // Naga counts the loop body once. Count the other eleven taps.
+                assert!(source.contains("i < 12;"));
+                assert_eq!(source.matches("visibility(s,").count(), 1);
+                cost.samples += 11;
+            }
+            (name.to_owned(), cost)
+        })
+        .collect()
+}
+
 /// The most texture samples the material counted under `name` may take per fragment.
 fn most_samples(name: &str) -> u64 {
+    if let Some((_, _, samples)) = MENU_PASSES.iter().find(|(_, pass, _)| *pass == name) {
+        return *samples;
+    }
     if let Some((_, samples)) = BACKDROP_PASSES.iter().find(|(pass, _)| *pass == name) {
         return *samples;
     }
@@ -336,6 +374,7 @@ fn each_material_is_within_its_limits() {
     costs.extend(enhanced_costs(ENHANCED));
     costs.extend(vfx_costs(VFX));
     costs.extend(backdrop_costs());
+    costs.extend(menu_costs());
     assert!(!costs.is_empty(), "the shader has no `shade_` functions");
     let printed: BTreeMap<_, _> = costs
         .iter()
