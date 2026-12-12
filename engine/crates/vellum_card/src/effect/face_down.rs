@@ -38,6 +38,15 @@ impl FaceDownWay {
         }
     }
 
+    /// The other way: manifest for cloak, and cloak for manifest.
+    #[must_use]
+    pub const fn other(self) -> FaceDownWay {
+        match self {
+            FaceDownWay::Manifest => FaceDownWay::Cloak,
+            FaceDownWay::Cloak => FaceDownWay::Manifest,
+        }
+    }
+
     /// The verb as rules text says it, and its third-person form: ("manifest", "manifests")
     /// or ("cloak", "cloaks").
     pub const fn verbs(self) -> (&'static str, &'static str) {

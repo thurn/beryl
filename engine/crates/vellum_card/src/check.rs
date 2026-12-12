@@ -5,8 +5,7 @@
 //! a target its ability does not have, or asks whether a cost was paid that its face does not
 //! offer. The interpreter would do nothing with it, silently, or fail when the card is first
 //! played. [`CardDef::check`] walks a definition for each such mistake ([`Malformed`]), and
-//! [`card`](crate::card) runs it, so in a card's `static` one is a compile error in the
-//! card's own file.
+//! [`card`](crate::card) runs it, so in a card's `static` one is a compile error in its file.
 //!
 //! The check walks a definition on its own instead of through [`CardDef::walk`], whose
 //! visitor is a closure that a `const fn` cannot call. Both read an instruction's
@@ -734,11 +733,8 @@ impl Scope<'_> {
             | Condition::Monstrous(objects)
             | Condition::Paired(objects)
             | Condition::Renowned(objects) => both(self.unmoved(objects), self.objects(objects)),
-            // What a resolution moved is read where it went (CR 701.17c), and its controller from
-            // its last known information (CR 608.2h).
-            Condition::HasChosenName(objects) | Condition::WasControlledBy(objects, _) => {
-                self.objects(objects)
-            }
+            // A moved object is read where it went (CR 701.17c) or as it last was (CR 608.2h).
+            Condition::HasChosenName(o) | Condition::WasControlledBy(o, _) => self.objects(o),
             Condition::MeldPair(partner) => self.filter(partner),
             Condition::Not(condition) => self.condition(condition),
             Condition::All(conditions) | Condition::Any(conditions) => self.conditions(conditions),
