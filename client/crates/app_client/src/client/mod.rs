@@ -326,6 +326,10 @@ impl Client {
                     | DeviceInput::Lifecycle(Lifecycle::Focused(false) | Lifecycle::Suspended)
             )
         {
+            if let Some(menu) = &mut self.features.menu {
+                menu.motion.pause();
+                menu.pointer = None;
+            }
             self.cancel_menu_press();
             self.cancel_interaction();
         }
@@ -363,7 +367,13 @@ impl Client {
             DeviceInput::Tier(tier) => self.set_tier(tier),
             DeviceInput::Lifecycle(Lifecycle::LowMemory) => self.low_memory(),
             DeviceInput::Lifecycle(Lifecycle::Focused(focused)) => self.window_focused(focused),
-            DeviceInput::FileDropped { .. } | DeviceInput::Lifecycle(_) => {}
+            DeviceInput::Lifecycle(Lifecycle::Suspended) => {
+                self.features.background.suspended = true;
+            }
+            DeviceInput::Lifecycle(Lifecycle::Resumed) => {
+                self.features.background.suspended = false;
+            }
+            DeviceInput::FileDropped { .. } => {}
             DeviceInput::ReduceMotion(reduced) => self.system_motion(reduced),
             DeviceInput::Language(tag) => {
                 let before = self.locale();

@@ -34,6 +34,7 @@ impl<'a> FrameBuilder<'a> {
         frame.names.clear();
         frame.draws.clear();
         frame.menu_faces.clear();
+        frame.menu_light = None;
         frame.tier_only.clear();
         frame.opaque = 0;
         frame.layer = 0;

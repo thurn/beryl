@@ -167,3 +167,57 @@ fn accessors_report_lobby_and_connected_table() {
     assert_eq!(client.screen(), Screen::Table);
     assert!(!client.table_connected());
 }
+
+#[test]
+fn menu_dust_uses_display_ticks_and_freezes_across_suspension() {
+    use app_client::driver::Duration;
+    use kit_frame::frame::{Frame, Material, Wake};
+    use kit_ui::input::{Lifecycle, Tier};
+
+    let dust = |frame: &Frame| {
+        frame
+            .draws
+            .iter()
+            .copied()
+            .filter(|draw| draw.material == Material::Panel as u8 && draw.params[0] < 4.0)
+            .collect::<Vec<_>>()
+    };
+    for tier in [Tier::Baseline, Tier::Enhanced] {
+        let mut page = super::amethyst::home();
+        page.give_input(Input::Device(DeviceInput::Tier(tier)));
+        page.still();
+        assert_eq!(page.client_mut().wake(), Wake::Never);
+        assert_eq!(page.client_mut().display_wake(), Wake::Now);
+        let first = dust(page.frame());
+        let expected = if tier == Tier::Enhanced {
+            12..=24
+        } else {
+            1..=8
+        };
+        assert!(
+            expected.contains(&first.len()),
+            "found {} motes",
+            first.len()
+        );
+        page.step(Duration::from_millis(4_000));
+        let later = dust(page.frame());
+        assert_ne!(first, later);
+        let mut other = super::amethyst::home();
+        other.give_input(Input::Device(DeviceInput::Tier(tier)));
+        other.still();
+        for _ in 0..40 {
+            other.step(Duration::from_millis(100));
+        }
+        assert_eq!(later, dust(other.frame()));
+        page.give_input(Input::Device(DeviceInput::Lifecycle(Lifecycle::Suspended)));
+        page.still();
+        assert_eq!(page.client_mut().display_wake(), Wake::Never);
+        assert!(page.frame().menu_light.is_none() && dust(page.frame()).is_empty());
+        page.step(Duration::from_millis(60_000));
+        page.give_input(Input::Device(DeviceInput::Lifecycle(Lifecycle::Resumed)));
+        assert_eq!(later, dust(page.frame()));
+        page.give_input(Input::Update(Box::new(game_view(Status::Playing))));
+        assert!(page.frame().menu_faces.is_empty());
+        assert!(page.frame().menu_light.is_none());
+    }
+}

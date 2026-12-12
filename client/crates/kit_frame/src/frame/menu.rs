@@ -4,11 +4,21 @@
 
 use std::ops::Range;
 
+use glam::Vec2;
 use kit_base::geometry::Rect;
 use kit_base::paint::MenuSurface;
 use kit_base::tokens::size;
 
 use super::{Band, ElementId, Frame, FrameBuilder, StateBits, index};
+
+/// Light cast by the active pointer, touch or navigation focus.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MenuLight {
+    /// Logical window points, with the origin at the top left.
+    pub position: Vec2,
+    /// From zero to one. Contact gives the strongest light.
+    pub intensity: f32,
+}
 
 /// A material on the front-facing menu plane. Distances are in logical points.
 /// The resolved element keeps the hit rectangle independently of elevation.
@@ -23,6 +33,8 @@ pub struct MenuFace {
     pub scale: f32,
     pub opacity: f32,
     pub elevation: f32,
+    /// Progress along the rim from zero to one, or -1 between glints.
+    pub glint: f32,
     pub state: StateBits,
     pub focus_visible: bool,
     pub band: Band,
@@ -70,6 +82,24 @@ impl Frame {
 }
 
 impl FrameBuilder<'_> {
+    /// Sample depth and reflections after layout has written the menu.
+    pub fn menu_faces_mut(&mut self) -> &mut [MenuFace] {
+        &mut self.frame.menu_faces
+    }
+
+    /// Navigation follows the current layout even when a control has no
+    /// raised material of its own, for instance a row containing a checkbox.
+    #[must_use]
+    pub fn menu_center(&self, id: ElementId) -> Option<Vec2> {
+        let node = self.frame.resolved.iter().find(|node| node.id == id)?;
+        Some(node.corners.iter().copied().sum::<Vec2>() / 4.0)
+    }
+
+    /// Set the local light once for all surfaces in this frame.
+    pub fn menu_light(&mut self, light: MenuLight) {
+        self.frame.menu_light = Some(light);
+    }
+
     /// Record an opted-in box while retaining the existing fallback paint.
     /// The following text and child records are written outside this call.
     pub fn menu_face(
@@ -106,6 +136,7 @@ impl FrameBuilder<'_> {
             scale,
             opacity: node.opacity,
             elevation,
+            glint: -1.0,
             state: node.state,
             focus_visible: focus_visible && node.state.has(StateBits::FOCUSED),
             band: self.layer_band,

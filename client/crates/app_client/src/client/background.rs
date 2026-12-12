@@ -9,7 +9,8 @@ use vellum_protocol::protocol::DecisionId;
 pub(super) struct Background {
     /// Whether the host has said the window lost focus (`Lifecycle::Focused(false)`). False
     /// before it has, and always on a phone, which never says it.
-    unfocused: bool,
+    pub(super) unfocused: bool,
+    pub(super) suspended: bool,
     /// The pointer's shape the host was last asked for.
     cursor: Cursor,
     /// The decision that was waiting for an answer when the window lost focus, or that the host

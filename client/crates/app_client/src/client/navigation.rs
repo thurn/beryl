@@ -244,6 +244,13 @@ impl Client {
             }
             self.hide_focus();
         }
+        if menu && let Some(state) = &mut self.features.menu {
+            state.pointer = match pointer.phase {
+                PointerPhase::Leave | PointerPhase::Cancel => None,
+                PointerPhase::Up if pointer.kind != PointerKind::Mouse => None,
+                _ => Some(pointer.position),
+            };
+        }
         if pointer.kind == PointerKind::Mouse {
             let over_field = !matches!(pointer.phase, PointerPhase::Leave | PointerPhase::Cancel)
                 && self

@@ -397,6 +397,50 @@ fn timing(style: &Style, property: Property, anchored: bool) -> Option<Timing> {
 }
 
 impl Layer {
+    /// Exchange the contents of a menu without moving the common panel.
+    /// Departing children retain only their last layout for paint. The hit
+    /// tester and focus search walk the new children from the first tick.
+    pub fn exchange_menu(&mut self, screen: crate::element::Element) {
+        fn panel(root: &mut Node) -> Option<&mut Node> {
+            if root.element.style.surface == Some(kit_base::paint::MenuSurface::Panel) {
+                Some(root)
+            } else {
+                root.children.iter_mut().find_map(panel)
+            }
+        }
+
+        if self.reduce_motion || self.ticks.is_none() {
+            self.show(Some(screen));
+            return;
+        }
+        let mut old = self.screen.take();
+        if let Some(node) = old.as_mut().and_then(panel) {
+            let fade = Presence::fade(crate::widgets::screen::screen_timing(100.0));
+            for mut child in std::mem::take(&mut node.children) {
+                self.remove_layout(&child);
+                // Only the current viewport owns the scroll locator. The old
+                // one still clips the departing rows at their last positions.
+                if child.is_scroller() {
+                    child.element.name.clear();
+                }
+                child.element.style.leave = Some(fade);
+                child.presence(fade, false);
+                if child.leaving() {
+                    node.departing.push(child);
+                }
+            }
+        }
+        self.screen = old;
+        self.show(Some(screen));
+        if let Some(node) = self.screen.as_mut().and_then(panel) {
+            // Delay the new lettering until the old lettering has almost faded.
+            let fade = Presence::fade(Timing::new(140.0, 60.0, kit_base::pose::Curve::EASE_OUT));
+            for child in &mut node.children {
+                child.presence(fade, true);
+            }
+        }
+    }
+
     /// Cuts active style tracks to their destinations and makes subsequent changes instant.
     pub fn set_reduced_motion(&mut self, enabled: bool) {
         self.reduce_motion = enabled;

@@ -7,7 +7,8 @@ use game_hud::hud::{counts, notices, piles};
 use game_manual::features::table::RefusalSound;
 use game_play::play::Show;
 use game_table::faces::CARD_BACK;
-use kit_frame::frame::{Frame, FrameBuilder, Wake};
+use kit_base::geometry::plane::ScreenPlane;
+use kit_frame::frame::{ElementId, Frame, FrameBuilder, Wake};
 use kit_scene::Tree;
 use kit_ui::input::{FaceSize, Tier};
 use kit_ui::layout::{self, Layer};
@@ -54,6 +55,7 @@ impl Client {
         // Tideglass Observatory is the third image in the shipped table array.
         // A session's own table always takes precedence over this menu background.
         let floor = self.menu_page().map(|_| 2);
+        let focus = self.focus_shown().then(|| self.layer.focused()).flatten();
         let mut builder = FrameBuilder::new(&mut self.frame, self.tier, card);
         // The flat layer is placed for the table's camera, so the frame takes it even when no
         // game view writes the table, as on the start screen (the "layer drawn" check).
@@ -122,6 +124,8 @@ impl Client {
                     );
                 }
             });
+        self.features
+            .draw_menu(focus, now, reporting, &plane, &mut builder);
         builder.finish();
         self.follow_entry();
         self.finish_frame(table_now, transitioning);
@@ -270,6 +274,29 @@ fn update_hud_features(
         tuning: table.data().hud,
         hangs_from: table.combat_banner_point(),
     });
+}
+
+impl features::Features {
+    fn draw_menu(
+        &mut self,
+        focus: Option<ElementId>,
+        now: u64,
+        reporting: bool,
+        plane: &ScreenPlane,
+        builder: &mut FrameBuilder<'_>,
+    ) {
+        if let Some(menu) = &mut self.menu {
+            if self.screen == Screen::Start
+                && !self.background.unfocused
+                && !self.background.suspended
+                && !reporting
+            {
+                menu.motion.write(now, menu.pointer, focus, plane, builder);
+            } else {
+                menu.motion.pause();
+            }
+        }
+    }
 }
 
 /// The bug report freezes the screen. Keep hidden prompts hidden until play resumes.

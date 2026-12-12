@@ -3,7 +3,7 @@
 //! position after the opener has been removed and mounted again.
 
 use app_client::Input;
-use app_client::driver::{OPEN, Page, Recording};
+use app_client::driver::{Duration, OPEN, Page, Recording};
 use app_client::settings::Settings;
 use glam::Vec2;
 use kit_frame::frame::{Role, StateBits};
@@ -16,7 +16,7 @@ use vellum_protocol::AgentView;
 use vellum_protocol::ipc::{FixtureMessage, LIST_AGENTS};
 use vellum_protocol::protocol::Side;
 
-fn home() -> Page {
+pub(super) fn home() -> Page {
     let messages = vec![
         FixtureMessage::response(
             LIST_AGENTS,
@@ -514,4 +514,118 @@ fn reflow_preserves_the_active_seed_edit_and_reveals_the_field() {
     page.still();
     assert_eq!(page.field("seed").text, "13");
     assert_eq!(page.client_mut().handoff()["start"]["seed"], "13");
+}
+
+#[test]
+fn interrupted_pressure_keeps_the_velocity_and_hit_rectangle() {
+    let mut page = home();
+    let first = page.focus().0.unwrap();
+    let initial = page
+        .frame()
+        .menu_faces
+        .iter()
+        .find(|face| face.id == first.id)
+        .unwrap()
+        .rect;
+    let elevation = |page: &mut Page| {
+        assert_eq!(page.focus().0.unwrap().rect, first.rect);
+        let face = page
+            .frame()
+            .menu_faces
+            .iter()
+            .find(|face| face.id == first.id)
+            .unwrap();
+        assert_eq!(face.rect, initial);
+        face.elevation
+    };
+    page.move_to(first.press);
+    page.step(Duration::from_millis(150));
+    let high = elevation(&mut page);
+    pointer(
+        &mut page,
+        PointerKind::Mouse,
+        PointerPhase::Down,
+        first.press,
+    );
+    assert_eq!(elevation(&mut page).to_bits(), high.to_bits());
+    page.step(Duration::from_millis(15));
+    let descending = elevation(&mut page);
+    assert!(descending < high && descending > high - 2.0);
+    page.move_to(Vec2::ZERO);
+    assert_eq!(elevation(&mut page).to_bits(), descending.to_bits());
+    page.step(Duration::from_millis(1));
+    assert!(
+        elevation(&mut page) < descending,
+        "carried the downward velocity"
+    );
+    pointer(&mut page, PointerKind::Mouse, PointerPhase::Up, Vec2::ZERO);
+    pointer(
+        &mut page,
+        PointerKind::Mouse,
+        PointerPhase::Down,
+        first.press,
+    );
+    page.step(Duration::from_millis(80));
+    assert!((elevation(&mut page) - (high - 2.0)).abs() < 0.01);
+    pointer(&mut page, PointerKind::Mouse, PointerPhase::Up, first.press);
+    page.still();
+    page.find("button \"Start\"");
+}
+
+#[test]
+fn the_light_follows_the_pointer_then_centers_on_the_keyboard_target() {
+    let mut page = home();
+    let first = page.focus().0.unwrap();
+    page.move_to(first.press);
+    page.step(Duration::from_millis(150));
+    let end = first.press + Vec2::X * 100.0;
+    page.move_to(end);
+    page.step(Duration::from_millis(12));
+    let moving = page.frame().menu_light.unwrap();
+    assert!(moving.position.x > first.press.x && moving.position.x < end.x);
+    page.step(Duration::from_millis(40));
+    assert_eq!(page.frame().menu_light.unwrap().position, end);
+    page.nav(Nav::Down);
+    page.step(Duration::from_millis(100));
+    let next = page.focus().0.unwrap();
+    assert_ne!(next.id, first.id);
+    assert!(
+        page.frame()
+            .menu_light
+            .unwrap()
+            .position
+            .distance(next.press)
+            < 1.0
+    );
+}
+
+#[test]
+fn a_page_exchange_keeps_one_panel_and_only_the_incoming_page_takes_input() {
+    let mut page = home();
+    let panel = page.frame().menu_faces[0].clone();
+    page.press("button \"About\"");
+    page.step(Duration::from_millis(75));
+    let frame = page.frame();
+    assert_eq!(frame.menu_faces[0].id, panel.id);
+    assert_eq!(frame.menu_faces[0].rect, panel.rect);
+    assert_eq!(
+        frame.menu_faces[0].opacity.to_bits(),
+        panel.opacity.to_bits()
+    );
+    let old = frame
+        .resolved
+        .iter()
+        .find(|node| frame.name(node.name) == "Single Player")
+        .unwrap();
+    assert!(!old.interactive && old.opacity > 0.0 && old.opacity < 1.0);
+    let new = frame
+        .resolved
+        .iter()
+        .find(|node| frame.name(node.name) == "Developer Tools")
+        .unwrap();
+    assert!(new.interactive && new.opacity > 0.0 && new.opacity < 1.0);
+    page.nav(Nav::Cancel);
+    page.step(Duration::from_millis(201));
+    assert!(page.try_find("button \"Developer Tools\"").is_err());
+    focused(&mut page, "About");
 }

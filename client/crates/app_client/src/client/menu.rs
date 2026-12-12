@@ -21,6 +21,8 @@ pub(super) struct Menu {
     popup: Option<Position>,
     stops: Vec<FocusStop>,
     press: Option<input::Press>,
+    pub motion: kit_fx::effects::menu::Motion,
+    pub pointer: Option<Vec2>,
 }
 
 /// Retained IDs survive a resize. A remount can replace them and changing
@@ -112,6 +114,9 @@ impl Client {
                 return false;
             }
             self.features.screen = Screen::Start;
+            if self.mouse().is_none() {
+                self.show_focus();
+            }
             self.features.menu = Some(Menu {
                 page: Page::Home,
                 parents: Vec::new(),
@@ -120,6 +125,8 @@ impl Client {
                 popup: None,
                 stops: Vec::new(),
                 press: None,
+                motion: kit_fx::effects::menu::Motion::default(),
+                pointer: None,
             });
             return true;
         }

@@ -67,7 +67,18 @@ pub(super) fn menu_frames_allocate_nothing() {
     .expect("a menu before the first game");
     page.still();
     let client = page.client_mut();
-    for now in [1_000_000_000, 1_016_000_000] {
+    for ms in [0, 16, 32, 48, 104, 120, 136, 200, 250, 320] {
+        use kit_ui::input::{Input, PadButton, PadEvent};
+        let event = match ms {
+            16 => Some(Input::Tier(Tier::Enhanced)),
+            32 => Some(Input::Pad(PadEvent::Down(PadButton::South))),
+            120 => Some(Input::Pad(PadEvent::Up(PadButton::South))),
+            _ => None,
+        };
+        if let Some(event) = event {
+            client.handle(app_client::Input::Device(event));
+        }
+        let now = 1_000_000_000 + ms * 1_000_000;
         client.prepare(now);
         let before = ALLOCATIONS.load(Ordering::Relaxed);
         let frame = client.frame(now);
@@ -75,7 +86,10 @@ pub(super) fn menu_frames_allocate_nothing() {
             .menu_paint(frame.layer..frame.bands[kit_frame::frame::Band::LayerCards as usize])
             .count();
         let after = ALLOCATIONS.load(Ordering::Relaxed);
-        assert!(frame.menu_faces.len() >= 5 && count >= 5);
+        assert!(frame.ambient_motion && count > 0);
+        if ms < 120 {
+            assert!(frame.menu_faces.len() >= 5);
+        }
         assert_eq!(before, after, "writing and reading the menu allocated");
     }
 }

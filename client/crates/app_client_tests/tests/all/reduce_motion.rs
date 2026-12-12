@@ -162,3 +162,43 @@ fn refitting_the_table_camera_uses_the_new_projection_on_the_next_frame() {
         assert_eq!(client.frame(1_001 * MS).view_projection, destination);
     }
 }
+
+#[test]
+fn reducing_motion_mid_exchange_finishes_the_page_and_preserves_focus_and_press() {
+    use app_client::driver::Duration;
+    use kit_frame::frame::{StateBits, Wake};
+    use kit_ui::input::{Nav, PadButton, PadEvent};
+
+    let mut page = super::amethyst::home();
+    page.nav(Nav::Down);
+    page.nav(Nav::Down);
+    page.nav(Nav::Down);
+    page.nav(Nav::Confirm);
+    page.step(Duration::from_millis(80));
+    page.give_input(Input::Device(DeviceInput::ReduceMotion(true)));
+    assert!(page.try_find("button \"Single Player\"").is_err());
+    page.find("button \"Developer Tools\"");
+    assert!(!page.frame().ambient_motion);
+    assert!(page.frame().menu_faces.iter().all(|face| face.glint < 0.0));
+    assert_eq!(page.client_mut().display_wake(), Wake::Never);
+    let focused = page
+        .frame()
+        .menu_faces
+        .iter()
+        .find(|face| face.focus_visible)
+        .unwrap()
+        .clone();
+    page.pad(PadEvent::Down(PadButton::South));
+    let held = page
+        .frame()
+        .menu_faces
+        .iter()
+        .find(|face| face.state.has(StateBits::HELD))
+        .unwrap();
+    assert_eq!(held.id, focused.id);
+    assert!(held.elevation < focused.elevation);
+    page.pad(PadEvent::Disconnected);
+    page.give_input(Input::Device(DeviceInput::ReduceMotion(false)));
+    assert!(page.frame().ambient_motion);
+    assert_eq!(page.client_mut().display_wake(), Wake::Now);
+}

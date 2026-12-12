@@ -40,6 +40,12 @@ impl Client {
         // The element a gesture began on is gone with the screen or sheet it was on.
         let sheet = self.features.sheet;
         let shown = (self.features.screen, sheet, self.menu_page());
+        let previous = self.features.shown;
+        let exchange = shown != previous
+            && shown.2.is_some()
+            && previous.2.is_some()
+            && shown.1.is_none()
+            && previous.1.is_none();
         let menu_position = self.leaving_menu();
         if self.features.shown != shown {
             self.features.shown = shown;
@@ -119,14 +125,7 @@ impl Client {
         self.frame.clearances = placement_scene
             .map(PlacementScene::into_clearances)
             .unwrap_or_default();
-        let duration = self.data().flat.transition_ms;
-        let transitions = if self.probe.is_some() {
-            kit_ui::widgets::screen::with_recorded_transitions
-        } else {
-            kit_ui::widgets::screen::with_transitions
-        };
-        self.layer
-            .show(shown.map(|screen| transitions(screen, duration)));
+        self.mount_screen(shown, exchange);
         self.features.opening.coin_element = (opening || self.bug_open())
             .then(|| {
                 self.layer
@@ -145,6 +144,21 @@ impl Client {
             .show_full(full.into_iter().chain(read_whole));
         self.show_gear();
         self.refresh_music();
+    }
+
+    fn mount_screen(&mut self, shown: Option<Element>, exchange: bool) {
+        let duration = self.data().flat.transition_ms;
+        let transitions = if self.probe.is_some() {
+            kit_ui::widgets::screen::with_recorded_transitions
+        } else {
+            kit_ui::widgets::screen::with_transitions
+        };
+        match shown {
+            Some(screen) if exchange => self.layer.exchange_menu(screen),
+            _ => self
+                .layer
+                .show(shown.map(|screen| transitions(screen, duration))),
+        }
     }
 
     /// Asks the host for the music the screen calls for, if it has changed. The result music

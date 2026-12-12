@@ -6,6 +6,7 @@ pub mod edge;
 pub mod fade;
 pub mod light;
 pub mod line_vfx;
+pub mod menu;
 pub mod particles;
 mod player;
 pub mod preview;
