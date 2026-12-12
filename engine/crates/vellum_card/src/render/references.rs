@@ -2,7 +2,6 @@
 //! ([`Objects`]), how many ([`Amount`]).
 
 use super::filters::{Kind, zone_name, zone_of};
-use super::paid::paid_object;
 use super::words::{counted, list};
 use super::{Attached, Ctx};
 use crate::characteristics::Types;
@@ -214,7 +213,7 @@ impl Ctx {
                 let names: Vec<String> = zones.iter().map(|&z| zone_name(z).to_owned()).collect();
                 format!("{owner} {}", list(&names, "and"))
             }
-            Objects::Paid(action) => paid_object(action).to_owned(),
+            Objects::Paid(action) => self.paid_noun(action),
             // "Each nonland card in your graveyard": an effect on the cards of one zone.
             Objects::Everywhere(filter) if zone_of(filter).is_some() => {
                 let card = Kind::Card(zone_of(filter));
@@ -427,7 +426,8 @@ impl Ctx {
             {
                 "that creature's".to_owned()
             }
-            Objects::TriggeredOn | Objects::TriggeredOnIn(_) | Objects::Paid(_) => "its".to_owned(),
+            Objects::Paid(action) => format!("{}'s", self.paid_noun(action)),
+            Objects::TriggeredOn | Objects::TriggeredOnIn(_) => "its".to_owned(),
             Objects::This if self.this_is_it => "its".to_owned(),
             Objects::Target(n) => match self.target(n) {
                 Some(phrase) => format!("{phrase}'s"),
