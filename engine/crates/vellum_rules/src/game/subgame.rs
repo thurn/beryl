@@ -105,7 +105,7 @@ pub(crate) fn enter<L: Layout>(
     instruction: &State<L>,
     table: &GameTable,
     sink: &mut Sink<L>,
-    record: L::Queue<L::Index, 32>,
+    (record, random): (L::Queue<L::Index, 32>, u32),
     question: Decision<L>,
 ) -> Result<(), Full> {
     if state.budgets().decisions >= state.profile().limits.decisions_per_turn {
@@ -115,7 +115,7 @@ pub(crate) fn enter<L: Layout>(
     let inner = instruction.deal_subgame(table.format())?;
     resolve::keep_what_was_seen(state, instruction, chance::replaying(sink));
     state.reset_passes();
-    state.pause_resolution(record, question, false);
+    state.pause_resolution(record, random, question, false);
     state.enter_subgame(inner)?;
     let starter = chance::subgame_starter(state, sink);
     start::set_starting_player(state, table, sink, starter)

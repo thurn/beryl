@@ -208,9 +208,13 @@ impl<L: Layout> State<L> {
     ///
     /// A slot keeps its identity through the moves of a run, so a card seen there is the
     /// card this state holds in that slot, unless something random dealt identities anew (a
-    /// shuffle, a random order: `random`); then only a slot that is still the same object
-    /// counts.
-    pub fn keep_seen(&mut self, run: &State<L>, random: bool) {
+    /// shuffle, a random order); then only a slot that is still the same object counts.
+    /// Identities are dealt only from the shuffle stream ([`State::rebind_at_random`]). A card
+    /// picked at random or a coin flip deals none, and a paused resolution replays them from
+    /// its record ([`crate::state::Resolving`], "Random outcomes"), so the card a random pick
+    /// showed stays known.
+    pub fn keep_seen(&mut self, run: &State<L>) {
+        let random = run.rng.shuffle != self.rng.shuffle;
         for p in self.seated().in_seat_order() {
             let gained = run.knowledge[p.index()] & !self.knowledge[p.index()];
             for slot in gained.iter() {

@@ -29,7 +29,7 @@ use crate::event::Sink;
 use crate::fixed::Full;
 use crate::ids::{CardId, LargeCardIx, Seat};
 use crate::layout::{Layout, Queue};
-use crate::state::{Flag, State, TurnStep, Zone, ZoneKey};
+use crate::state::{Flag, State, TurnStep, Zone, ZoneKey, hidden_pick_answer, hidden_pick_of};
 use crate::table::GameTable;
 
 #[cfg(test)]
@@ -307,8 +307,21 @@ pub(crate) fn starting_player_chooser<L: Layout>(s: &mut State<L>) -> Seat {
 
 /// Flips a coin for `player` and returns whether they won the flip: one draw from the game's
 /// randomness, or while replaying, the recorded result.
-pub fn flip<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, player: Seat) -> bool {
+///
+/// A paused body run again flips as its earlier runs flipped, from its record
+/// ([`crate::asking`]): chance took its course there, once.
+pub fn flip<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, player: Seat) -> Result<bool, Full> {
     let drawn = s.rng.other.below(2) == 0;
+    if let Some(outcome) = sink.asking.random_outcome() {
+        return Ok(Into::<usize>::into(outcome) != 0);
+    }
+    let won = chance_flip(s, sink, player, drawn);
+    sink.asking.note_random(index::<L>(usize::from(won)))?;
+    Ok(won)
+}
+
+/// [`flip`]'s result as chance records it, or as a save being replayed dictates it.
+fn chance_flip<L: Layout>(s: &State<L>, sink: &mut Sink<L>, player: Seat, drawn: bool) -> bool {
     let Some(chance) = sink.chance.as_deref_mut() else {
         return drawn;
     };
@@ -326,6 +339,13 @@ pub fn flip<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, player: Seat) -> bo
     }
     chance.happened.push(Random::Flip { player, won });
     won
+}
+
+/// `n` as a record entry.
+fn index<L: Layout>(n: usize) -> L::Index {
+    L::Index::try_from(n)
+        .ok()
+        .expect("a slot's index and one more fit an index")
 }
 
 /// Chooses who starts a subgame, honoring the recorded choice during replay.
@@ -396,8 +416,31 @@ pub fn pick_at_random<L: Layout>(
         .as_slice()
         .get(index)
         .expect("candidates is non-empty");
+    // A paused body run again picks what its earlier runs picked, from its record
+    // ([`crate::asking`]): chance took its course there, once.
+    if let Some(picked) = sink
+        .asking
+        .random_outcome()
+        .and_then(hidden_pick_of::<L>)
+        .filter(|&slot| candidates.contains(slot))
+    {
+        return Ok(picked);
+    }
+    let chosen = chance_pick(s, sink, candidates, drawn);
+    sink.asking
+        .note_random(hidden_pick_answer::<L>(Some(chosen)))?;
+    Ok(chosen)
+}
+
+/// [`pick_at_random`]'s pick as chance records it, or as a save being replayed dictates it.
+fn chance_pick<L: Layout>(
+    s: &State<L>,
+    sink: &mut Sink<L>,
+    candidates: Bitboard<L::Slot>,
+    drawn: L::Slot,
+) -> L::Slot {
     let Some(chance) = sink.chance.as_deref_mut() else {
-        return Ok(drawn);
+        return drawn;
     };
     let mut chosen = drawn;
     if let Some(r) = &mut chance.replaying {
@@ -433,7 +476,7 @@ pub fn pick_at_random<L: Layout>(
         owner: o.pile_seat(),
         card: o.card.wide(),
     });
-    Ok(chosen)
+    chosen
 }
 
 /// Whether the sink holds a chance that is replaying a record, which may have bound

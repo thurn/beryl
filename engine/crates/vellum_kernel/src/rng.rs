@@ -54,9 +54,10 @@ impl SplitMix64 {
 /// differ.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Rng {
-    /// Shuffles and the deck slot assignment.
+    /// Every deal of identities among slots: shuffles, random bottom orders and the deck slot
+    /// assignment.
     pub shuffle: SplitMix64,
-    /// Everything else: coin flips, random discards, random bottom orders.
+    /// Everything else: coin flips and cards picked at random, such as random discards.
     pub other: SplitMix64,
 }
 

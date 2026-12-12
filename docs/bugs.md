@@ -6,6 +6,26 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Search answered a paused random pick as if it were another card.** A
+  four-seat Commander game aborted with "entered unreachable code: mode" in
+  `modal::answer` inside the hidden-information search. Crabomination's trigger
+  had exiled a card at random from an opponent's hand (Lightning Bolt in the
+  real game), its controller cast it, and the resolution paused at the spell's
+  target question. A paused resolution runs its body again from the start for
+  each answer, and the search's sampled game draws from random streams dealt
+  anew, so the run there picked Mystic Confluence from the hand instead and read
+  the recorded target answer as a mode answer. Separately, `keep_what_was_seen`
+  treated any change to the random streams as identities being dealt anew, so a
+  random pick made the picked card unknown to the searcher. A paused resolution
+  now records each card picked at random and each coin flip before its question
+  among its answers (`Resolving::random`), and later runs replay them through
+  `Asking::random_outcome`. Random bottom orders now draw from the shuffle
+  stream, so `State::keep_seen` treats only a change of that stream as
+  identities dealt anew. The guard is
+  `random_pick_replay::a_paused_resolution_replays_its_random_pick_in_every_determinization`.
+  More generally, a run of a paused body must take every random outcome from its
+  record, never from the state's streams.
+
 - **Necrotic Ooze entering with other permanents ended the game with a panic.**
   A four-seat Commander game aborted with "the layers read the amounts of a part
   that has some" when an effect returned several permanents of one player to the

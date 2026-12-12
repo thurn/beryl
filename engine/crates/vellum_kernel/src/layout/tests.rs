@@ -195,6 +195,7 @@ fn large_stack_x_memo_x_and_opt_number_exceed_32_bit_and_reject_small_relayout()
         question,
         knowledge: Default::default(),
         hidden: 0,
+        random: 0,
         asks_hidden: false,
         asks_payment: None,
     });

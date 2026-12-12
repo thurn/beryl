@@ -42,6 +42,7 @@ mod omni_aluren_positions;
 mod outgrow;
 mod overlay;
 mod random_discard;
+mod random_pick_replay;
 mod rollout;
 mod sacrifice;
 mod search_zones;

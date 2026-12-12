@@ -13,6 +13,13 @@
 //! whoever opened the run tells the two apart with [`Asking::paused`]. The copy is then
 //! discarded and the question waits in the committed state's `pending` with the record.
 //!
+//! A run also replays the random outcomes its earlier runs produced before their questions:
+//! a card picked at random or a coin flip ([`crate::chance`]) is recorded in the record, in
+//! the order it came among the answers, and a later run reads it back instead of the game's
+//! randomness. A state determinized for search draws from other random streams, so a run
+//! there would otherwise pick another card than the run that asked the question did, and
+//! the recorded answers would answer another card's questions.
+//!
 //! [CR 616.1]: https://yawgatog.com/resources/magic-rules/#R6161
 //!
 //! Implements: none. Records answers and the question that paused a run.
@@ -26,6 +33,11 @@ use crate::layout::{Layout, Queue, Small};
 pub struct Asking<L: Layout = Small> {
     record: L::Queue<L::Index, 32>,
     used: usize,
+    /// The record's entries, by position, that hold a random outcome rather than an answer
+    /// (bit `i` for entry `i`; [`crate::state::Resolving`], "Random outcomes").
+    random: u32,
+    /// The record and random entries of the run that ended last, for [`Asking::take_record`].
+    ended: (L::Queue<L::Index, 32>, u32),
     /// Whether a question the record cannot answer stops the run: the run is on a copy of the
     /// state, which the caller discards. Outside such a run a question takes its first
     /// candidate.
@@ -48,10 +60,25 @@ impl<L: Layout> Asking<L> {
     /// answer if `open`.
     #[inline]
     pub fn begin(&mut self, record: &[L::Index], open: bool) -> Result<(), Full> {
+        self.begin_replaying(record, 0, open)
+    }
+
+    /// [`Asking::begin`] with the entries of `record` that `random` marks (bit `i` for entry
+    /// `i`) read as the random outcomes of earlier runs ([`Asking::random_outcome`]).
+    #[inline]
+    pub fn begin_replaying(
+        &mut self,
+        record: &[L::Index],
+        random: u32,
+        open: bool,
+    ) -> Result<(), Full> {
         self.record.clear();
         for &answer in record {
             self.record.push(answer)?;
         }
+        self.random = random;
+        self.ended.0.clear();
+        self.ended.1 = 0;
         self.used = 0;
         self.open = open;
         self.question = None;
@@ -60,13 +87,58 @@ impl<L: Layout> Asking<L> {
         Ok(())
     }
 
-    /// Ends the run, forgetting its record. Returns the question it stopped at, if it did.
+    /// Ends the run. Returns the question it stopped at, if it did. The record, with the
+    /// random outcomes the run added to it, is kept for [`Asking::take_record`] until the
+    /// next run begins.
     #[inline]
     pub fn end(&mut self) -> Option<Decision<L>> {
+        core::mem::swap(&mut self.ended.0, &mut self.record);
+        self.ended.1 = core::mem::take(&mut self.random);
         self.record.clear();
         self.used = 0;
         self.open = false;
         self.question.take()
+    }
+
+    /// The record the last run ended with, and the entries of it that hold random outcomes:
+    /// the record it began with, and each random outcome it produced past that record before
+    /// its question. A paused resolution keeps both for its next run.
+    #[inline]
+    pub fn take_record(&mut self) -> (L::Queue<L::Index, 32>, u32) {
+        core::mem::take(&mut self.ended)
+    }
+
+    /// The outcome an earlier run of the body recorded for the random event the run has come
+    /// to, if the record's next entry holds one.
+    #[inline]
+    pub fn random_outcome(&mut self) -> Option<L::Index> {
+        let marked = u32::try_from(self.used)
+            .ok()
+            .and_then(|i| self.random.checked_shr(i))
+            .is_some_and(|bits| bits & 1 != 0);
+        if !marked {
+            return None;
+        }
+        let &outcome = self.record.as_slice().get(self.used)?;
+        self.used += 1;
+        Some(outcome)
+    }
+
+    /// Records `outcome`, the result of a random event the record holds none for, so that a
+    /// later run of a body that pauses replays it. Only an open run that has used its whole
+    /// record adds to it: a run that cannot pause is never run again, and a random event met
+    /// before the record's end is one the earlier runs did not meet. A record too long for
+    /// `random` to mark is refused as a full record is.
+    #[inline]
+    pub fn note_random(&mut self, outcome: L::Index) -> Result<(), Full> {
+        if !self.open || self.used != self.record.len() {
+            return Ok(());
+        }
+        let position = u32::try_from(self.used).map_err(|_| Full::here())?;
+        self.random |= 1u32.checked_shl(position).ok_or(Full::here())?;
+        self.record.push(outcome)?;
+        self.used += 1;
+        Ok(())
     }
 
     /// The next recorded answer, if the record has one left.

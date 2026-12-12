@@ -108,8 +108,8 @@ fn resolve_top<L: Layout>(
 ) -> Result<(), Full> {
     let entry = s.stack().last().expect("a stack entry to resolve");
     let ability = entry.ability_in(t);
-    let record = match s.pending() {
-        Pending::Resolving(r) => r.record.clone(),
+    let (record, random) = match s.pending() {
+        Pending::Resolving(r) => (r.record.clone(), r.random),
         Pending::None
         | Pending::PlayOrDraw { .. }
         | Pending::Mulligans
@@ -136,7 +136,7 @@ fn resolve_top<L: Layout>(
         | Pending::CompanionPayment { .. }
         | Pending::PayingToAttack { .. }
         | Pending::ArrangePiles { .. }
-        | Pending::CommandZone { .. } => Default::default(),
+        | Pending::CommandZone { .. } => (Default::default(), 0),
     };
     let may_ask = replacement::resolution_may_ask(s, t, entry, ability);
     // The source is asked first: whether an ability written as data asks is read from its
@@ -169,6 +169,7 @@ fn resolve_top<L: Layout>(
             Some(a),
             Run {
                 record: record.as_slice(),
+                random,
                 open: false,
             },
             ability,
@@ -181,7 +182,7 @@ fn resolve_top<L: Layout>(
         );
         return Ok(());
     }
-    resolve_on_copy(s, t, x, a, ability, record)
+    resolve_on_copy(s, t, x, a, ability, record, random)
 }
 
 /// [`resolve`] on the scratch copy: for a body that may ask while its source pauses, and for
@@ -194,6 +195,7 @@ fn resolve_on_copy<L: Layout>(
     a: &mut dyn Answers<L>,
     ability: Option<&'static Ability>,
     mut record: L::Queue<L::Index, 32>,
+    mut random: u32,
 ) -> Result<(), Full> {
     let inline = a.inline();
     loop {
@@ -207,10 +209,14 @@ fn resolve_on_copy<L: Layout>(
         let answers = (!inline).then_some(&mut *a as &mut dyn Answers<L>);
         let open = Run {
             record: record.as_slice(),
+            random,
             open: true,
         };
         let paused = run(s, t, sink, answers, open, ability);
         unwind(s, sink, payment);
+        // The record goes on with the random outcomes the run met before its question, for
+        // the next run to replay (`State::pause_resolution`).
+        (record, random) = sink.asking.take_record();
         let question = match paused {
             Ok(None) => return Ok(()),
             Ok(Some(question)) => question,
@@ -226,7 +232,7 @@ fn resolve_on_copy<L: Layout>(
         let hidden = sink.asking.take_hidden();
         // Only an instruction that plays a subgame pauses with an engine-only question.
         if State::<L>::SUPPORTS_SUBGAMES && question.is_empty() {
-            return crate::game::subgame::enter(s, spare, t, sink, record, question);
+            return crate::game::subgame::enter(s, spare, t, sink, (record, random), question);
         }
         if inline {
             match answer_inline(s, spare, a, &question) {
@@ -239,7 +245,7 @@ fn resolve_on_copy<L: Layout>(
         // While the question is open no one holds priority; the finished resolution gives
         // it to the active player (see CR 117.3b).
         s.reset_passes();
-        s.pause_resolution(record, question, hidden);
+        s.pause_resolution(record, random, question, hidden);
         return Ok(());
     }
 }
@@ -300,6 +306,9 @@ pub(crate) fn answer_controlled<L: Layout>(
 #[derive(Clone, Copy)]
 struct Run<'a, L: Layout> {
     record: &'a [L::Index],
+    /// The entries of `record` that hold random outcomes ([`crate::state::Resolving`],
+    /// "Random outcomes").
+    random: u32,
     open: bool,
 }
 
@@ -346,7 +355,9 @@ fn unwind<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, payment: Option<Seat>
 ///
 /// A slot keeps its identity through the moves of a run, so a card seen there is the card the
 /// committed state holds in that slot, unless something random dealt identities anew (a
-/// shuffle, a random order); then only a slot that is still the same object counts.
+/// shuffle, a random order); then only a slot that is still the same object counts. A card
+/// picked at random deals none: every run picks the same one ([`crate::state::Resolving`],
+/// "Random outcomes").
 ///
 /// A run that replayed a save's record (`settled`) may have bound recorded cards to the slots
 /// it revealed, trading identities among the cards no player knew ([`chance`]). With nothing
@@ -354,11 +365,10 @@ fn unwind<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, payment: Option<Seat>
 /// player there, so the cards seen are the cards it holds and the run replays to the same
 /// question.
 pub(crate) fn keep_what_was_seen<L: Layout>(s: &mut State<L>, run: &State<L>, settled: bool) {
-    let random = run.rng() != s.rng();
-    if settled && !random {
+    if settled && run.rng().shuffle == s.rng().shuffle {
         chance::adopt_unknown(s, run);
     }
-    s.keep_seen(run, random);
+    s.keep_seen(run);
 }
 
 /// Replays a paused resolution into the scratch state up to its question, so a viewer sees
@@ -380,6 +390,7 @@ pub(crate) fn replay_to_question<'a, L: Layout>(
     let mark = sink.len();
     let open = Run {
         record: r.record.as_slice(),
+        random: r.random,
         open: true,
     };
     let paused = run(spare, t, sink, None, open, ability);
@@ -498,7 +509,8 @@ fn run_answered<L: Layout>(
     answered: Run<'_, L>,
     ability: Option<&'static Ability>,
 ) -> Result<Option<Decision<L>>, Full> {
-    sink.asking.begin(answered.record, answered.open)?;
+    sink.asking
+        .begin_replaying(answered.record, answered.random, answered.open)?;
     let (entry, shares, popped) = batch::pop_or_peel(s, t, sink, ability)?;
     sink.enter_resolution(|| s.stack().len() - usize::from(!popped));
     let scopes = sink.save_scopes();

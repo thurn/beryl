@@ -25,7 +25,7 @@ pub fn flip<L: Layout>(
     player: Seat,
     source: ObjectRef<L>,
 ) -> Result<bool, Full> {
-    let won = chance::flip(game.state, game.sink, player);
+    let won = chance::flip(game.state, game.sink, player)?;
     game.settle(Event::CoinFlip {
         player,
         won,

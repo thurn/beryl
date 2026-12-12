@@ -366,6 +366,7 @@ impl<L: Layout> Relayout for Resolving<L> {
             question: self.question.relayout(),
             knowledge: per_player(&self.knowledge, |&k| bits(k), || Bitboard::EMPTY),
             hidden: self.hidden,
+            random: self.random,
             asks_hidden: self.asks_hidden,
             asks_payment: self.asks_payment,
         }

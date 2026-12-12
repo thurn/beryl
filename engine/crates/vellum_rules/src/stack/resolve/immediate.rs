@@ -33,6 +33,7 @@ pub(crate) fn carry_out_top<L: Layout>(
         None,
         Run {
             record: &[],
+            random: 0,
             open: false,
         },
         ability,

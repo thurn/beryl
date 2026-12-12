@@ -5,7 +5,7 @@ use super::*;
 use crate::decision::{Candidates, DecisionKind};
 use crate::event::Sink;
 use crate::fixed::Fixed;
-use crate::ids::Slot;
+use crate::ids::{Slot, SlotId};
 use crate::profile::Profile;
 
 /// A paused resolution keeps what each player knew at its first pause through every
@@ -28,9 +28,9 @@ fn resuming_gives_back_what_was_known_at_the_first_pause() {
     let began = s.knowledge();
 
     // Two runs pause, each after a card was shown that the one before had not shown.
-    s.pause_resolution(Fixed::default(), question, false);
+    s.pause_resolution(Fixed::default(), 0, question, false);
     s.look(&mut Sink::default(), Seat::P0, Bitboard::single(first));
-    s.pause_resolution(Fixed::default(), question, false);
+    s.pause_resolution(Fixed::default(), 0, question, false);
     s.look(&mut Sink::default(), Seat::P1, Bitboard::single(second));
     assert!(s.knows(Seat::P0, first) && s.knows(Seat::P1, second));
 

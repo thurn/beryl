@@ -155,7 +155,7 @@ fn mana_selection<L: Layout>(table: &Table<'_, L>) -> Option<ManaSelection> {
     {
         // A resolving combination asks consecutive questions with the same choices in the
         // same order. Only the last total - left answers belong to this player's combination.
-        let records = paused.record.as_slice();
+        let records: Vec<_> = paused.answers().collect();
         let used = usize::from(total.saturating_sub(left));
         picked.extend(
             records[records.len().saturating_sub(used)..]

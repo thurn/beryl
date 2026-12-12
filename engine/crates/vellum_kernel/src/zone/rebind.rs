@@ -11,12 +11,14 @@ use crate::state::State;
 
 impl<L: Layout> State<L> {
     /// Deals the identities of the cards in `slots`, all in one library, anew among those slots
-    /// at random, as cards put there in a random order are: `rebind` with the game's stream
-    /// for everything but shuffles.
+    /// at random, as cards put there in a random order are: `rebind` with the shuffle stream,
+    /// which draws every deal of identities. So a change of that stream alone says whether
+    /// identities were dealt anew ([`State::keep_seen`]): the other stream also draws picks
+    /// and coin flips, which a paused resolution replays from its record.
     pub fn rebind_at_random(&mut self, slots: &[L::Slot]) -> Result<(), Full> {
-        let mut rng = self.rng.other;
+        let mut rng = self.rng.shuffle;
         self.rebind(slots, &mut rng)?;
-        self.rng.other = rng;
+        self.rng.shuffle = rng;
         Ok(())
     }
 
