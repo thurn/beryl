@@ -1,8 +1,7 @@
 //! What a face makes as a mana source, found once per game for the mana solver, and the mana
 //! of a face's basic land types.
 //!
-//! Implements: none. Classifies faces as mana sources for the mana solver; see CR 305.6 for
-//! the basic land types' abilities.
+//! Implements: none. Classifies faces as mana sources for the mana solver.
 
 use vellum_card::{BasicLandTypes, Face, Words};
 
