@@ -1372,5 +1372,17 @@
     "card": "Pestermite",
     "scenario": "generated 18: cast from hand with filter partners",
     "gap": "Forge asks tap or untap as its own choice after the optional trigger and the harness has no answer to it, so it takes tap even for a tapped permanent. Vellum folds that choice into the optional trigger, because tapping a tapped permanent or untapping an untapped one does nothing."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Power Artifact",
+    "scenario": "Power Artifact makes the enchanted artifact's mana ability cost less",
+    "gap": "XMage asks which color Celestial Prism's \"one mana of any color\" makes when Vellum's solver activates it to pay for a spell, and the exporter scripts no color choice for a priced mana ability that the payment activates. XMage reaches the same board, with every Island and the Prism tapped."
+  },
+  {
+    "oracle": "forge",
+    "card": "Power Artifact",
+    "scenario": "Power Artifact makes the enchanted artifact's mana ability cost less",
+    "gap": "The Forge harness pays a priced mana ability that the payment activates through CostPayment of the ability's printed cost, without Forge's cost adjustments, so it asks {2} for Celestial Prism where Power Artifact makes it {1}, and finds only the one Island Vellum tapped for it."
   }
 ]

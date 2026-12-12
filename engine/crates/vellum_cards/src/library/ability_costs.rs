@@ -4,7 +4,6 @@
 //! mana cost or alternative cost (as determined in rule 601.2b), plus all additional costs and
 //! cost increases, and minus all cost reductions."
 
-use vellum_engine::card::{Colors, ManaColor};
 use vellum_engine::{TurnStep, Zone};
 use vellum_scenario::{P0, P1, Scenario};
 use vellum_scenario_types::{ME, Resolve, THEM, advance_to};
@@ -68,9 +67,8 @@ pub const SCENARIOS: &[Scenario] = &[
             ME.tapped(names::ISLAND, 1),
         ]),
     // A mana ability costs less too: Celestial Prism's "{2}, {T}: Add one mana of any color."
-    // costs {1} under Power Artifact, so once Power Artifact's {U}{U} is paid, one of P0's two
-    // other Islands pays for the Prism's {G} and the other the {1} of a green creature's
-    // {1}{G}. Without the reduction, the Prism's {2} would take both.
+    // costs {1} under Power Artifact, so P0's last two Islands pay for the Prism's {G} and the
+    // {1} of a green creature's {1}{G}. Without the reduction, the Prism's {2} would take both.
     Scenario::new("Power Artifact makes the enchanted artifact's mana ability cost less")
         .interaction(&[PRISM])
         .battlefield(
@@ -88,13 +86,10 @@ pub const SCENARIOS: &[Scenario] = &[
         .actions(&[
             ME.casts(POWER),
             Resolve,
-            ME.activates(PRISM, 0),
-            ME.chooses_color(Colors::GREEN),
-            ME.mana(ManaColor::Green, 1),
-            ME.tapped(names::ISLAND, 3),
             ME.casts(BEARS),
             Resolve,
             ME.has(Zone::Battlefield, BEARS, 1),
             ME.tapped(names::ISLAND, 4),
+            ME.tapped(PRISM, 1),
         ]),
 ];
