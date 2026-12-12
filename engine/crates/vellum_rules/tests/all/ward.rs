@@ -6,7 +6,7 @@
 use vellum_card::effect::build::{counter, destroy, gain_life, sequence, target};
 use vellum_card::{
     Ability, Amount, CardDef, Cost, CostPart, Effect, Face, Filter, Governed, LayerSpec, ManaCost,
-    Modification, ObjectAbility, Objects, Players, Purpose, RuleChange, Subtype, Subtypes,
+    Modification, ObjectAbility, Objects, Part, Players, Purpose, RuleChange, Subtype, Subtypes,
     TargetKind, TargetSpec, Types, When,
 };
 
@@ -528,7 +528,13 @@ fn ward_of_a_sacrifice_takes_one_or_two_permanents() {
     let kill = g.give(me, KILL.name, Zone::Hand);
     cast_at(&mut g, kill, &[warded]);
     resolve_top(&mut g);
+    let d = g.current();
+    assert_eq!(
+        (d.prompt.purpose, d.prompt.part),
+        (Purpose::Sacrifice, Part::Whether)
+    );
     g.pick(Opt::Yes);
+    aim(&mut g, &[mine]);
     assert_eq!(zone(&g, mine), Zone::Graveyard);
     resolve_top(&mut g);
     assert_eq!(zone(&g, warded), Zone::Graveyard);
@@ -552,8 +558,11 @@ fn ward_of_a_sacrifice_takes_one_or_two_permanents() {
     cast_at(&mut g, kill, &[warded]);
     resolve_top(&mut g);
     let d = g.current();
-    assert_eq!(d.prompt.purpose, Purpose::UnlessPays);
-    assert_eq!(d.prompt.count, 2);
+    assert_eq!(
+        (d.prompt.purpose, d.prompt.part),
+        (Purpose::Sacrifice, Part::Whether)
+    );
+    assert_eq!(d.prompt.most, 2);
     g.pick(Opt::Yes);
     aim(&mut g, &[first, second]);
     assert_eq!(zone(&g, first), Zone::Graveyard);

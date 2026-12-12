@@ -335,7 +335,8 @@ prompt-return-to-hand-cost =
 # Arena: IT6nwh6HtYk 14:59.5 ("Sacrifice a nontoken creature."); FGsR_FGChOU 39:33.0
 # ("Sacrifice 6 permanents." for annihilator 6, a digit, not a word). Composed: the single
 # permanent. Arena: XYkigNjhINU 33:11.0 ("Sacrifice a creature?" over Decline and Submit 0,
-# Grist's "you may sacrifice a creature"): `.whether`; `.whether-unnamed` is composed.
+# Grist's "you may sacrifice a creature"): `.whether`; also kQSea5k5YQs 9:56.0 ("Sacrifice two
+# permanents?" over Decline and Submit 0, a ward sacrifice paid). `.whether-unnamed` is composed.
 # Composed from `.whether`: `.up-to-one`, exploit's pick of at most one creature, and
 # `.any-number`, devour's picks, each ended by Submit 0. `$kind` is the card type the prompt's
 # count names: 1 for creatures, 2 for artifacts, 0 for any other.
@@ -494,6 +495,13 @@ prompt-own-target =
     .unnamed = Are You Sure?
     .yes = Yes
     .no = No
+
+# Arena: kQSea5k5YQs 9:41.5 and 9:52.0 ("Are You Sure?" over "This target has Ward. Your spell will
+# be countered unless you pay the Ward cost.", answered "Yes" or "No", as Ulamog, the Defiler is
+# chosen as Sink into Stupor's target). Arena says "spell" for an ability's target too.
+prompt-ward-warning =
+    .title = Are You Sure?
+    .subtitle = This target has Ward. Your spell will be countered unless you pay the Ward cost.
 
 # Arena: jD7VqaT8VC8 17:54.5, SN9QFe2kM4Y 26:54.0 ("Target a spell.", Arena's browser of the stack
 # with nothing picked, `.unnamed`). Composed: `.title`, the spell picked while it waits to be

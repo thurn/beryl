@@ -89,9 +89,13 @@ impl Holes<'_> {
                 no: Msg::prompt_explore_no(),
                 ..Said::default()
             },
-            // Paying a counterspell's tax uses the suggested mana (G-0349Izc0U 12:04.5).
+            // Paying a counterspell's tax uses the suggested mana (G-0349Izc0U 12:04.5). Mana
+            // and life paid together, as "Ward—{2}, Pay 2 life." asks, name both.
             Purpose::UnlessPays => Said {
-                title: pay_title(),
+                title: match self.cost {
+                    Some(cost) if count > 0 => Msg::prompt_pay_cost_and_life(cost, count),
+                    _ => pay_title(),
+                },
                 yes: Msg::prompt_auto_pay(),
                 no: Msg::prompt_decline(),
                 ..Said::default()

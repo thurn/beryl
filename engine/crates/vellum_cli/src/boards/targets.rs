@@ -2,8 +2,8 @@
 
 use vellum_card_names::names::{
     ANIMATE_DEAD, COUNTERSPELL, FORK, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY,
-    JACE_WIELDER_OF_MYSTERIES, LIGHTNING_BOLT, MANA_CRYPT, MOUNTAIN, OUST, PLAINS, REPRIEVE,
-    SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP, SWAMP, TEFERI_HERO_OF_DOMINARIA,
+    JACE_WIELDER_OF_MYSTERIES, KAPPA_CANNONEER, LIGHTNING_BOLT, MANA_CRYPT, MOUNTAIN, OUST, PLAINS,
+    REPRIEVE, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP, SWAMP, TEFERI_HERO_OF_DOMINARIA,
     TEFERI_TIME_RAVELER, THE_ONE_RING, THIRST_FOR_DISCOVERY, TORMODS_CRYPT, TRINKET_MAGE,
 };
 use vellum_engine::{DecisionKind, TurnStep};
@@ -169,6 +169,23 @@ pub(super) const TARGETS: &[Scenario] = &[
         .hand(P0, &[OUST])
         .library(P0, LANDS)
         .permanents(P1, &[ISLAND_, PLAINS_])
+        .library(P1, LANDS)
+        .actions(&[Action::cast(P0, OUST)]),
+    // Oust with the opponent's Kappa Cannoneer, which has ward, beside a creature without:
+    // the human is asked "Are You Sure?" before Oust is aimed at the Cannoneer.
+    Scenario::new("target-ward")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(P0, &[PLAINS_, ISLAND_])
+        .hand(P0, &[OUST])
+        .library(P0, LANDS)
+        .permanents(
+            P1,
+            &[
+                Permanent::new(KAPPA_CANNONEER),
+                Permanent::new(TRINKET_MAGE),
+                ISLAND_,
+            ],
+        )
         .library(P1, LANDS)
         .actions(&[Action::cast(P0, OUST)]),
     // Snapcaster Mage's trigger targets an instant or sorcery card in the human's graveyard,

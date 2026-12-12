@@ -9,8 +9,8 @@ use crate::play;
 use play::{Casts, Play, SESSION, cards};
 use vellum_cards::CARDS;
 use vellum_cards::names::{
-    COUNTERSPELL, ELITE_SPELLBINDER, GET_LOST, ISLAND, LLANOWAR_ELVES, MANA_CRYPT, MANA_TITHE,
-    OUST, PLAINS, REPRIEVE, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP,
+    COUNTERSPELL, ELITE_SPELLBINDER, GET_LOST, ISLAND, KAPPA_CANNONEER, LLANOWAR_ELVES, MANA_CRYPT,
+    MANA_TITHE, OUST, PLAINS, REPRIEVE, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP,
     TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, THUNDERTRAP_TRAINER, TIME_SPIRAL, TUNDRA,
     WIREWOOD_SYMBIOTE,
 };
@@ -180,6 +180,61 @@ fn a_target_is_picked_by_a_click_and_an_own_permanent_is_asked_about() {
             .is_empty()
     );
     assert_eq!(spellbinders(&own), 1);
+}
+
+/// P0 casts Oust with two of the opponent's creatures to aim it at, one with ward.
+const OUST_WARD: Scenario = Scenario::new("ward target")
+    .at(3, P0, TurnStep::PrecombatMain)
+    .hand(P0, &[OUST])
+    .permanents(P0, &[Permanent::new(PLAINS)])
+    .permanents(
+        P1,
+        &[
+            Permanent::new(ELITE_SPELLBINDER),
+            Permanent::new(KAPPA_CANNONEER),
+        ],
+    )
+    .library(P0, &[PLAINS; 6])
+    .library(P1, &[PLAINS; 6]);
+
+/// A target with ward is asked about before the click answers, as Arena asks "Are You
+/// Sure?" over "This target has Ward. Your spell will be countered unless you pay the Ward
+/// cost." (`kQSea5k5YQs 9:41.5`): No takes the pick back, and Yes aims the spell at it.
+#[test]
+fn a_target_with_ward_is_asked_about() {
+    let mut play = Play::scenario(&OUST_WARD);
+    let oust = play.named(OUST, ZoneName::Hand, Side::YOU)[0];
+    let kappa = play.named(KAPPA_CANNONEER, ZoneName::Battlefield, Side::OPPONENT)[0];
+    let other = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::OPPONENT)[0];
+    assert_eq!(play.on(oust), None, "casting Oust is a priority's click");
+    let open = play.prompt();
+    assert!(open.contains(&format!("warned #{kappa}\n")), "{open}");
+    let asked = play.on(kappa).expect("the ward target is asked about");
+    assert!(asked.starts_with("pick target: Are You Sure?\n"), "{asked}");
+    assert!(asked.ends_with("confirm[Yes] decline[No]*\n"), "{asked}");
+    let prompt = &play.decision().prompt;
+    assert_eq!(
+        crate::common::english(&prompt.subtitle),
+        "This target has Ward. Your spell will be countered unless you pay the Ward cost."
+    );
+    assert_eq!(
+        play.press(ButtonId::Decline).as_deref(),
+        Some(open.as_str())
+    );
+    // A target without ward answers at once.
+    let mut picked = Play::scenario(&OUST_WARD);
+    picked.on(oust);
+    assert_eq!(picked.on(other), None);
+    // Yes aims Oust at the ward creature. Its caster cannot pay {4}, so ward counters Oust.
+    play.on(kappa);
+    assert_eq!(play.press(ButtonId::Confirm), None);
+    while play.named(OUST, ZoneName::Graveyard, Side::YOU).is_empty() {
+        play.choose(|c| *c == Candidate::Pass);
+    }
+    assert_eq!(
+        play.named(KAPPA_CANNONEER, ZoneName::Battlefield, Side::OPPONENT),
+        [kappa]
+    );
 }
 
 /// P0 holds Get Lost, with three creatures of their own and the Plains for it and for a Map.

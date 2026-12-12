@@ -148,6 +148,7 @@ impl Objects {
             pile,
             friendly: None,
             warned: Vec::new(),
+            ward_targets: Vec::new(),
             aimed: Vec::new(),
             confirm: prompt.words.confirm.clone(),
             several: prompt.words.counted.clone(),

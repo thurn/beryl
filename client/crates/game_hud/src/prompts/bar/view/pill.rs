@@ -42,6 +42,17 @@ pub(super) fn split_gap(input: &crate::hud::HudIn, bar: Rect, gap: f32) -> Optio
     (right > left).then(|| rect(left, top, right - left, second.y - top))
 }
 
+/// How many lines `subtitle`, if any, at `size` takes in a pill `width` wide. A
+/// long subtitle, such as ward's warning, wraps, and the pill is placed clear of the cards at
+/// the height of all its lines.
+fn lines(subtitle: Option<&str>, size: f32, width: f32, slots: &PromptSlots<'_>) -> f32 {
+    subtitle.map_or(0.0, |subtitle| {
+        let room = (width - 2.0 * slots.metrics.pill_padding).max(1.0);
+        let wide = slots.metrics.text_width(subtitle, size * slots.font_scale);
+        (wide / room).ceil().max(1.0)
+    })
+}
+
 /// Where the pill with what a prompt asks stands on the phone.
 #[derive(Clone, Copy)]
 enum PillPlace {
@@ -108,9 +119,9 @@ fn pill(
         (type_style::BODY.size * style.size / type_style::TITLE.size).max(slots.text_points);
     let below_text = (!prompt.subtitle.is_empty()).then(|| slots.words.format(&prompt.subtitle));
     let below = super::subtitle(prompt, slots.words, below_size);
-    let below_line = below_size * type_style::BODY.line_height;
-    let mut height = line + below.as_ref().map_or(0.0, |_| below_line);
     let (x, end) = pill_span(asks, place, slots);
+    let below_line = below_size * type_style::BODY.line_height;
+    let mut height = line + below_line * lines(below_text.as_deref(), below_size, end - x, slots);
     let between = matches!(place, PillPlace::Over(_))
         .then(|| {
             let subtitle = below_text

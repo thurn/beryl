@@ -529,6 +529,20 @@
       "at": "step:4.0.7",
       "still": false,
       "shows": "card library.theirs face-down moving covered(4%) faded(25%)"
+    },
+    "A target with ward": {
+      "recording": "target-ward-asks",
+      "at": "prompt:2",
+      "do": [
+        "press card \"Kappa Cannoneer\""
+      ],
+      "shows": "text \"Are You Sure?\""
+    },
+    "A ward trigger and its payment": {
+      "recording": "hexing-squelcher/paying-2-life-to-hexing-squelchers-ward-lets-the-removal-resolve-ask-2",
+      "seat": "opponent",
+      "at": "prompt:1",
+      "shows": "ability \"Hexing Squelcher\""
     }
   }
 }

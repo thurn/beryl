@@ -1429,6 +1429,12 @@
       "clicks": ["Jace, Vryn's Prodigy"]
     },
     {
+      "name": "target-ward-asks",
+      "board": "target-ward",
+      "until": "first target decision for seat 0",
+      "clicks": ["Kappa Cannoneer"]
+    },
+    {
       "name": "attack-past-walker",
       "board": "attack-past-walker",
       "until": "first attackTarget decision for seat 0",

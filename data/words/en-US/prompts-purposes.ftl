@@ -95,8 +95,11 @@ prompt-explore =
 # Composed: `.yes`, and `.unnamed`, the title of a cost with no mana.
 # Counter payment is composed: 3SEgIYXJgdQ 10:57.0 shows the opponent's ability.
 # The optional mana payment is composed from the same buttons and the life payment's question.
+# Composed: `.and-life`, mana and life paid together so that an effect does not happen, as
+# "Ward—{2}, Pay 2 life." asks.
 prompt-pay-cost =
     .title = Pay { $cost }.
+    .and-life = Pay { $cost } and { $count } life?
     .unnamed = Pay { "{0}" }.
     .optional = Pay { $cost }?
     .yes = Pay { $cost }

@@ -455,6 +455,17 @@ restore the old behavior.
   can be read and legal targets have an outline. A click on the one target
   closes the chooser and an arrow connects the stack entry to its graveyard
   (WQiYBv23buw 35:54.3, WQiYBv23buw 35:55.5, 2VW6ZzmS8U4 6:13.7).
+- **A target with ward.** Choosing an opponent's permanent with ward as the
+  target of the player's spell or ability asks first, as the own-target warning
+  does: "Are You Sure?" over "This target has Ward. Your spell will be countered
+  unless you pay the Ward cost.", answered Yes or No. No takes the pick back and
+  the target prompt returns; Yes aims the spell at it. The question waits for
+  the answer, with no timer. On the phone, its two lines stand in the pill clear
+  of the cards. Sink into Stupor's target prompt is replaced by "Are You Sure?"
+  with the ward sentence under it and Yes and No, as Ulamog, the Defiler is
+  clicked. No brings back "Target a spell or nonland permanent an opponent
+  controls."; the second time, Yes puts the spell on the stack and the ward
+  trigger follows (kQSea5k5YQs 9:41.5, kQSea5k5YQs 9:52.0).
 - **A Vehicle.** A Vehicle on the battlefield uses the noncreature row while it
   is not a creature. The battlefield power and toughness plaque appears as it
   joins the creature row and disappears as it returns. An attack chevron
@@ -463,6 +474,22 @@ restore the old behavior.
   creature that paid for crew and shows 3/3. The red chevron first appears when
   the Vehicle attacks (UrGalw_f35w 57:13.5, UrGalw_f35w 57:14.5, 5UHzpVvUkfI
   17:53.0).
+- **A ward trigger and its payment.** The ward trigger goes on the stack over
+  the spell it threatens as the source's ability card, its text the ward line
+  ("Ward—Pay 2 life.", "Ward {4}"), with no arrow or link between the trigger
+  and the spell. The targeting player is asked to pay as it resolves: mana as a
+  counterspell's tax ("Pay {4}." with Auto Pay and Decline), life as "Pay 2
+  life?" with Pay 2 Life and Decline, a discard as "Discard a card?", and a
+  sacrifice as "Sacrifice two permanents?" over the battlefield with the
+  permanents that qualify outlined, Decline over Submit 0. The ward's controller
+  watches the trigger on the stack while the other player decides, and sees
+  their life drop when they pay. Ulamog's "Ward—Sacrifice two permanents." sits
+  over Sink into Stupor, then "Sacrifice two permanents?" outlines the caster's
+  permanents with Decline and Submit 0, Submit 1 once one is picked. Hexing
+  Squelcher's "Ward—Pay 2 life." sits over Galvanic Discharge for two to three
+  seconds from the ward controller's seat, and the opponent's life drops from 18
+  to 16 when they pay (kQSea5k5YQs 9:53.5, kQSea5k5YQs 9:56.0, FGsR_FGChOU
+  28:46.5, wF9V0THz2Ms 23:40.5).
 - **Additional costs.** A chooser that lowers the mana to pay (Delve) opens
   before mana taps, over every card of the graveyard, titled "Delve" with "Each
   card you exile from your graveyard pays for {1}" under it, and with "Submit"
@@ -2172,10 +2199,12 @@ recordings do not show them.
   library{from}?", "Put that card on the bottom of your library{from}?", "Move
   that card{from}?". A cost of no mana: "Pay {0}." A companion: "Put {name} into
   your hand". Optional energy: "Pay {cost}." with "Pay {cost}" and "Decline".
-  Life paid so that an effect does not happen, as cumulative upkeep asks: the
-  land's question with Decline for its no, "Pay {count} life?" answered "Pay
-  {count} Life". Where the no puts the card the question is about on an end of
-  its library, as Sylvan Library's does, the no says so as the land's "Enters
+  Mana and life paid together so that an effect does not happen, as a ward of
+  both asks: "Pay {cost} and {count} life?" answered Auto Pay or Decline. Life
+  paid so that an effect does not happen, as cumulative upkeep asks: the land's
+  question with Decline for its no, "Pay {count} life?" answered "Pay {count}
+  Life". Where the no puts the card the question is about on an end of its
+  library, as Sylvan Library's does, the no says so as the land's "Enters
   Tapped" does: "Put on Top", "Put on Bottom". The opening choices: "Play or
   draw?", answered Play or Draw, and "Keep or mulligan?" over Arena's own
   buttons. Catalogs: "Choose Creature Type", "Choose Word to Replace", "Choose

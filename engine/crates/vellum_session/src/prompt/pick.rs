@@ -7,6 +7,7 @@
 //! takes. A division of combat damage is a pick of the blockers that die ([`Damage`]).
 
 mod damage;
+mod offered;
 mod priority;
 mod tabs;
 mod target_words;
@@ -20,13 +21,14 @@ use vellum_engine::{Layout, SlotId as _, target_takes};
 use vellum_messages::Msg;
 
 use self::damage::Damage;
+use self::offered::{offered_targets, with_stand_ins};
 use self::priority::Priority;
 use self::tabs::Tabs;
 use super::held::{Clicked, Run, Step, Table, Want, labelled, offered};
 use super::wording::counted;
 use super::{ButtonId, Click, Lies, Marked, PartName, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
-use crate::protocol::{Candidate, DecisionView, ObjectView, Side, TargetRef, ZoneName};
+use crate::protocol::{Candidate, DecisionView, ObjectView, Side, ZoneName};
 use crate::script::{Mark, Subject};
 
 /// The state of a prompt of the pick shape.
@@ -163,6 +165,8 @@ pub(crate) struct Objects {
     friendly: Option<Vec<Subject>>,
     /// Those the prompt asks about before it answers with them, each with its question.
     warned: Vec<(Subject, Msg)>,
+    /// Those of `warned` whose question is ward's, which explains itself in the subtitle.
+    ward_targets: Vec<Subject>,
     /// The pick waits for the prompt's button, which confirms it: what the prompt says of
     /// each while it is the one picked. Empty where a click on one answers.
     aimed: Vec<(Subject, Msg)>,
@@ -265,9 +269,15 @@ impl Objects {
                 .is_some_and(|slot| target_takes(table.shown, table.t, slot)),
             _ => false,
         };
+        let ward_targets = target_words::ward_targets(table, &eligible, &friendly);
         let warned = (friendly.iter().copied())
             .filter(taken)
             .map(|on| says(on, target_words::own_target))
+            .chain(
+                ward_targets
+                    .iter()
+                    .map(|&on| (on, Msg::prompt_ward_warning_title())),
+            )
             .collect();
         // Among two or more spells on the stack, the pick waits for the button, as in Arena's
         // browser of the stack, and none opens picked (UI Conventions, "Targeting a spell"):
@@ -320,6 +330,7 @@ impl Objects {
             pile: None,
             friendly: Some(friendly),
             warned,
+            ward_targets,
             aimed,
             confirm: prompt.words.confirm.clone(),
             several: prompt.words.counted.clone(),
@@ -404,6 +415,7 @@ impl Objects {
             pile: None,
             friendly: None,
             warned: Vec::new(),
+            ward_targets: Vec::new(),
             aimed: Vec::new(),
             confirm: prompt.words.confirm.clone(),
             several: prompt.words.counted.clone(),
@@ -658,6 +670,14 @@ impl Objects {
         view.title = (asking.or(confirming))
             .or_else(|| self.says(&self.aimed))
             .map_or_else(|| self.title.clone(), Msg::clone);
+        if asking.is_some()
+            && self
+                .picked
+                .first()
+                .is_some_and(|on| self.ward_targets.contains(on))
+        {
+            view.subtitle = Msg::prompt_ward_warning_subtitle();
+        }
         // Past the most, a click picks nothing more; with one to pick, it picks another.
         let open = self.most == 1 || self.picked.len() < usize::from(self.most);
         let tray = (self.tabs.as_ref()).map_or(self.tray.as_slice(), Tabs::cards);
@@ -758,43 +778,4 @@ impl Objects {
         }
         buttons
     }
-}
-
-/// What `decision`, a choice of targets, offers to target, in its order, and the numbers of
-/// targets it offers to announce: at a count, what each count lets the first target be.
-fn offered_targets(decision: &DecisionView) -> (Vec<Subject>, Vec<u8>) {
-    let (mut offered, mut counts) = (Vec::new(), Vec::new());
-    let mut offer = |on: Subject| {
-        if !offered.contains(&on) {
-            offered.push(on);
-        }
-    };
-    for candidate in &decision.candidates {
-        match candidate.option {
-            Candidate::Object { slot } => offer(card(slot)),
-            Candidate::Player { player } => offer(Subject::Player { player }),
-            Candidate::Number { n } => counts.push(u8::try_from(n).unwrap_or(u8::MAX)),
-            _ => {}
-        }
-        for target in &candidate.targets {
-            offer(match *target {
-                TargetRef::Object { slot } => card(slot),
-                TargetRef::Player { player } => Subject::Player { player },
-                TargetRef::Ability { .. } => continue,
-            });
-        }
-    }
-    (offered, counts)
-}
-
-/// Adds to `eligible`, what a decision offers, the cards that stand for one of its objects
-/// ([`Table::stand_ins`]).
-fn with_stand_ins<L: Layout>(table: &Table<'_, L>, eligible: &mut Vec<Subject>) {
-    let offered: Vec<ObjectId> = (eligible.iter())
-        .filter_map(|on| match *on {
-            Subject::Object { slot } => Some(slot),
-            _ => None,
-        })
-        .collect();
-    eligible.extend((table.stand_ins(&offered).into_iter()).map(|(stand_in, _)| card(stand_in)));
 }

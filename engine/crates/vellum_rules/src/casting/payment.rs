@@ -395,10 +395,7 @@ pub(crate) fn unless_instruction<L: Layout>(
                     },
                 ),
             ],
-        ) if cost.mana.is_zero() && *n > 0 => {
-            let about = unless_about(run, effect);
-            unless_sacrifices(run, player, *filter, *n, about)?
-        }
+        ) if cost.mana.is_zero() && *n > 0 => unless_sacrifices(run, player, *filter, *n)?,
         _ => no_primitive(&cost),
     };
     run.carry_out_or_nothing((!paid).then_some(effect))
@@ -477,7 +474,9 @@ fn unless_discards<L: Layout>(
 }
 
 /// Offers a sacrifice only if the player can pay ([CR 118.3]): "A player can't pay
-/// a cost without having the necessary resources to pay it fully."
+/// a cost without having the necessary resources to pay it fully." The question is the
+/// sacrifice's own, a yes or no ([`Part::Whether`]) about the permanents a yes picks among, as
+/// Arena asks "Sacrifice two permanents?" over Decline and a count of those picked.
 ///
 /// [CR 118.3]: https://yawgatog.com/resources/magic-rules/#R1183
 #[cold]
@@ -487,7 +486,6 @@ fn unless_sacrifices<L: Layout>(
     player: Seat,
     filter: crate::filter::Filter,
     n: u8,
-    about: Bitboard<L::Slot>,
 ) -> Result<bool, Stop> {
     let (game, resolution) = run.resolving();
     let controlled = game
@@ -497,22 +495,16 @@ fn unless_sacrifices<L: Layout>(
     let words = resolution.words(game);
     let candidates = filter.select(game.state, game.table, controlled, player, &words);
     if n > 1 {
-        return unless_sacrifices_several(game, resolution, player, candidates, n, about);
+        return unless_sacrifices_several(game, resolution, player, candidates, n);
     }
-    if candidates.is_empty() || !choices::yes_no(game, resolution, player, UNLESS, candidates)? {
+    let prompt = Prompt::new(Purpose::Sacrifice).most(1);
+    let Some(slot) = choices::may_pick(game, resolution, player, candidates, prompt)? else {
         return Ok(false);
-    }
+    };
     let slot = if candidates.count() == 1 {
-        let slot = candidates.sole().expect("one candidate");
         crate::zones::tokens::stack::split_one(game.state, slot)?
     } else {
-        choices::pick(
-            game,
-            resolution,
-            player,
-            candidates,
-            Prompt::new(Purpose::Sacrifice).most(1),
-        )?
+        slot
     };
     let permanent = game
         .state
@@ -524,7 +516,7 @@ fn unless_sacrifices<L: Layout>(
 
 /// The sacrifice of `n` of `candidates`, more than one, all at once as one cost
 /// (see CR 701.21a): asked only when `player` has that many (CR 118.3), as a yes or no about
-/// what a no would lose (`about`), then a pick of each.
+/// the candidates, then a pick of each.
 #[cold]
 #[inline(never)]
 fn unless_sacrifices_several<L: Layout>(
@@ -533,14 +525,14 @@ fn unless_sacrifices_several<L: Layout>(
     player: Seat,
     candidates: Bitboard<L::Slot>,
     n: u8,
-    about: Bitboard<L::Slot>,
 ) -> Result<bool, Stop> {
+    let prompt = Prompt::new(Purpose::Sacrifice).most(n.into());
+    let whether = prompt.part(Part::Whether);
     if candidates.count() < u32::from(n)
-        || !choices::yes_no(game, resolution, player, UNLESS.count(n.into()), about)?
+        || !choices::yes_no(game, resolution, player, whether, candidates)?
     {
         return Ok(false);
     }
-    let prompt = Prompt::new(Purpose::Sacrifice).most(n.into());
     let n = u32::from(n);
     let chosen = choices::pick_up_to(game, resolution, player, candidates, n, n, prompt)?;
     crate::zones::move_all(

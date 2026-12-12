@@ -470,6 +470,15 @@ fn decision_what<L: Layout>(
             )
         });
     }
+    // Ward's sacrifice names the permanents its cost does: "Sacrifice two permanents?"
+    // (Arena, `kQSea5k5YQs 9:56.0`).
+    if d.prompt.purpose == Purpose::Sacrifice
+        && let Some(e) = resolving
+        && let Some(cost) = e.ability_in(t).and_then(vellum_card::Ability::ward_cost)
+        && let [vellum_card::CostPart::Chosen(CostAction::Sacrifice, chosen)] = cost.parts()
+    {
+        return render_cost_permanents(*chosen, &obs.shown().entry_words(e));
+    }
     // The cost a permanent spell asks as it enters, such as "discard a land card", names its
     // cards by the filter of the cost.
     if d.prompt.purpose == Purpose::Discard
