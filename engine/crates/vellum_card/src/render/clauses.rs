@@ -376,6 +376,7 @@ impl Ctx {
             if let Some(clause) = effects.peek().and_then(|&next| {
                 self.hidden_put(effect, next)
                     .or_else(|| self.chosen_put(previous, effect, next))
+                    .or_else(|| self.chosen_hand_from_among(previous, effect, next))
                     .or_else(|| self.chosen_exile(effect, next))
                     .or_else(|| self.chosen_return_to_hand(effect, next))
                     .or_else(|| self.chosen_at_random(effect, next))

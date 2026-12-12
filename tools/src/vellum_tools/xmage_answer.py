@@ -629,13 +629,19 @@ def optional_pick(exporter: Exporter, card: str) -> tuple[bool, str] | None:
     """Whether XMage asks a yes or no before picking a card, and which queue it uses."""
     for ability in exporter.cards.abilities(card):
         instructions = cast(list[Json], ability.get("instructions", []))
+        previous: Json | None = None
         for choose, move in pairwise(instructions):
+            before, previous = previous, choose
             if (
                 choose["kind"] == "Choose"
                 and choose.get("optional")
                 and move["kind"] == "ReturnToHand"
                 and move.get("objects") == "Those"
             ):
+                if before is not None and before["kind"] == "Mill":
+                    # "Mill three cards. You may put a land card from among them into your
+                    # hand": one optional choice among the milled cards, no yes or no.
+                    return (False, "setChoice")
                 if choose.get("objects") == "InZoneOf Graveyard":
                     # XMage asks for up to one graveyard card in a single choice.
                     return (False, "setChoice")

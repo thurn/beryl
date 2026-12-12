@@ -1,0 +1,14 @@
+# Cards that are cast from a graveyard, and so exercise where a spell goes when it leaves the
+# stack: Six grants retrace to the permanent cards in its controller's graveyard during their
+# turn, Lunarch Veteran // Luminous Phantom is cast transformed from a graveyard with disturb,
+# and Cut // Ribbons casts its second half from a graveyard with aftermath. The partners are a
+# creature to retrace (Grizzly Bears), a creature that makes mana for the costs (Llanowar
+# Elves) and an instant to kill or counter with (Lightning Bolt).
+cards = [
+    "Six",
+    "Lunarch Veteran // Luminous Phantom",
+    "Cut // Ribbons",
+    "Llanowar Elves",
+    "Grizzly Bears",
+    "Lightning Bolt",
+]

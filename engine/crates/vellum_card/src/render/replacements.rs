@@ -177,7 +177,12 @@ impl Ctx {
                         ]
                     )
             );
-        let what = if objects == Filter::Any {
+        // The face's own move: "If Luminous Phantom would be put into a graveyard from anywhere,
+        // exile it instead." Its filter is its own name, which Oracle says as the card's name.
+        let this_card = matches!(objects, Filter::Named(name) if name == self.name);
+        let what = if this_card {
+            self.this.clone()
+        } else if objects == Filter::Any {
             "a card or token".to_owned()
         } else if opponents_graveyard {
             "a card".to_owned()

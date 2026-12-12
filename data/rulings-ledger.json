@@ -2259,6 +2259,66 @@
       ]
     }
   ],
+  "Cut // Ribbons": [
+    {
+      "published_at": "2017-04-18",
+      "hash": "caae753a57db",
+      "untestable": "Needs a card that counts or discards split cards by card; the single-card layout of a split card is the same for every split card."
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "d4aa595bdf86",
+      "untestable": "Needs an effect that reads a split card's combined characteristics, such as a mana value restriction on casting; none is implemented."
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "442e3d0ea8a8",
+      "untestable": "Needs a card name choice that a split card could answer with either name; the scenario harness names a card by its whole name."
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "3efb584c0ec7",
+      "untestable": "Needs a card that lets its controller cast a split card from a graveyard other than flashback or escape, and none that lets either half be cast is implemented."
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "69554c13d02c",
+      "untestable": "Needs an effect that restricts spells by color, which no implemented card applies to a split half on the stack."
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "b0e14fe1cede",
+      "untestable": "Needs an effect that lets a player cast a card from exile or another zone that is not a graveyard; no implemented card does so for a split card."
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "ff6d9d169e80",
+      "scenario": [
+        "Ribbons from the graveyard makes each opponent lose X life and is exiled",
+        "Ribbons countered from the graveyard is exiled"
+      ]
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "8b112fd88d46",
+      "untestable": "The active player gets priority after any spell resolves; no rule specific to aftermath is involved."
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "e839d741a384",
+      "untestable": "Two-Headed Giant is not implemented."
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "fe480cca38c1",
+      "untestable": "A frame treatment with no rules significance."
+    },
+    {
+      "published_at": "2017-07-14",
+      "hash": "540d217a9259",
+      "untestable": "Needs a card that exiles a card from a graveyard in response, such as Crook of Condemnation, which is not implemented."
+    }
+  ],
   "Dalkovan Packbeasts": [
     {
       "published_at": "2025-04-04",
@@ -5409,6 +5469,52 @@
       "covered": "Effect::Venture"
     }
   ],
+  "Lunarch Veteran // Luminous Phantom": [
+    {
+      "published_at": "2021-09-24",
+      "hash": "8fb28eebf115",
+      "covered": "Face::uses_front_mana_value"
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "1aeb16493ba4",
+      "scenario": [
+        "Disturb casts Luminous Phantom from the graveyard with flying"
+      ]
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "73da7f6bc219",
+      "untestable": "Needs a card that copies a permanent spell, such as Double Major, which no card file implements."
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "7f42db55d5c7",
+      "untestable": "A fact about which printed faces list disturb; nothing in play depends on it."
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "a5431226d684",
+      "scenario": [
+        "Disturb casts Luminous Phantom from the graveyard with flying"
+      ]
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "db21a5bfcee6",
+      "scenario": [
+        "Disturb casts Luminous Phantom from the graveyard with flying"
+      ]
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "f3be002116fd",
+      "scenario": [
+        "Luminous Phantom that dies is exiled",
+        "Luminous Phantom countered is exiled"
+      ]
+    }
+  ],
   "Lure": [
     {
       "published_at": "2017-11-17",
@@ -8233,6 +8339,15 @@
       "hash": "e95d2d465c45",
       "scenario": [
         "returned to hand as a cost it cannot pay for the same activation"
+      ]
+    }
+  ],
+  "Six": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "4565ec259dc4",
+      "scenario": [
+        "A retraced spell that is countered returns to the graveyard and can be retraced again"
       ]
     }
   ],

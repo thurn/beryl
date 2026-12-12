@@ -93,4 +93,45 @@ impl Ctx {
         };
         Some(format!("{reveal} and {discards} all {cards}"))
     }
+
+    /// "Mill three cards. You may put a land card from among them into your hand": a pick among
+    /// the cards the instruction before milled, revealed or exiled ([`Objects::Matching`] of
+    /// [`Objects::Those`]), then the card picked returned to its owner's hand, said as one
+    /// instruction. `None` for any other pair.
+    pub(super) fn chosen_hand_from_among(
+        &mut self,
+        previous: Option<&Effect>,
+        choose: &Effect,
+        next: &Effect,
+    ) -> Option<String> {
+        let (
+            &Effect::Choose {
+                player,
+                among: Objects::Matching(&Objects::Those, filter),
+                optional,
+                hidden: false,
+                ..
+            },
+            &Effect::ReturnToHand(Objects::Those),
+        ) = (choose, next)
+        else {
+            return None;
+        };
+        if !matches!(
+            previous,
+            Some(Effect::Mill { .. } | Effect::Reveal(_) | Effect::Exile(_))
+        ) {
+            return None;
+        }
+        self.may |= optional;
+        let kind = Kind::of_matching(Objects::Those);
+        let clause = self.clause(player, ("put", "puts"), |c| {
+            let noun = c.noun(filter, kind).indefinite(kind);
+            format!("{noun} from among them into {} hand", c.possessive(player))
+        });
+        self.discarded = None;
+        self.those_named = None;
+        self.plural = false;
+        Some(clause)
+    }
 }

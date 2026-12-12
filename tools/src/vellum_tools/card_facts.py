@@ -557,8 +557,14 @@ class Cards:
             return (True, "setChoice")
         if self.puts_chosen_hand_card_onto_battlefield(card):
             return (True, "setChoice")
+        previous: Json | None = None
         for i in self.instructions(card):
+            before, previous = previous, i
             if i["kind"] == "Choose" and i.get("optional"):
+                # "Mill three cards. You may put a land card from among them into your hand":
+                # XMage asks for up to one of the milled cards from the choice queue, no yes or no.
+                if before is not None and before["kind"] == "Mill":
+                    return (False, "setChoice")
                 return (False, "setChoice")
             if i["kind"] == "Dig" and i.get("take") in ("MayReveal", "MayTakeRevealed"):
                 return (True, "addTarget")
