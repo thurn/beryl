@@ -116,19 +116,16 @@ impl Ctx {
                 vec![format!("exchange control of {first} and {second}")]
             }
             Effect::Fight(first, second) => {
-                let first = self.objects(first);
-                // A target an earlier "choose" clause named: "fight that creature".
-                let named_before = matches!(second, Objects::Target(n)
-                    if self.mentioned.get(n.index()) == Some(&true));
-                let second = if named_before {
+                // A target an earlier "choose" clause named is "that creature"; inside a "may",
+                // "[player] may have" goes before the bare verb.
+                let named = matches!(second, Objects::Target(n) if self.mentioned.get(n.index()) == Some(&true));
+                let second = if named {
                     "that creature".to_owned()
                 } else {
                     self.objects(second)
                 };
-                // Inside a "may", "[player] may have" goes before the bare verb: "you may have
-                // this creature fight that creature".
                 let verb = if self.may { "fight" } else { "fights" };
-                vec![format!("{first} {verb} {second}")]
+                vec![format!("{} {verb} {second}", self.objects(first))]
             }
             Effect::Transform(objects) => vec![self.acts(("transform", "transforms"), objects, "")],
             // "Them" are this object and its partner, which the ability's condition named.
