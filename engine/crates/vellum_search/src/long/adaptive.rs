@@ -164,6 +164,13 @@ impl Account {
     }
 }
 
+/// What a response's pilot found: why it would escalate, if it would, and whether it did.
+pub(super) type Pilot = (Option<Escalation>, bool);
+
+/// What growing a decision's trees returns: [`LongSearch::grow`]'s iterations, work and
+/// checked challenger, and what a pilot found, if one ran.
+pub(super) type Grown = (u64, u64, Option<Choice>, Option<Pilot>);
+
 /// One decision's allowance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Allowance {
@@ -185,7 +192,7 @@ pub struct Adaptive {
     /// The decision being answered.
     current: Option<Allowance>,
     /// What the decision's pilot found: why it escalated, and whether it did.
-    pilot: Option<(Option<Escalation>, bool)>,
+    pilot: Option<Pilot>,
     /// The leader after each of the pilot's last two rounds (`usize::MAX` for none), and
     /// whether the last round left it settled: recorded only while `recording`.
     recording: AtomicBool,
@@ -247,7 +254,7 @@ impl Adaptive {
         }
     }
 
-    pub(super) fn record_pilot(&mut self, found: Option<(Option<Escalation>, bool)>) {
+    pub(super) fn record_pilot(&mut self, found: Option<Pilot>) {
         self.pilot = found;
     }
 
@@ -406,7 +413,7 @@ impl<L: Layout> LongSearch<L> {
         anchor: Option<Choice>,
         guards: impl Fn(Choice) -> bool,
         d: &Decision<L>,
-    ) -> (u64, u64, Option<Choice>, Option<(Option<Escalation>, bool)>) {
+    ) -> Grown {
         if let Some(allowance) = self.adaptive.as_ref().and_then(Adaptive::piloting) {
             let (i, w, c, found) = self.grow_piloted(trees, anchor, guards, d, allowance);
             (i, w, c, Some(found))
@@ -426,7 +433,7 @@ impl<L: Layout> LongSearch<L> {
         guards: impl Fn(Choice) -> bool,
         d: &Decision<L>,
         allowance: Allowance,
-    ) -> (u64, u64, Option<Choice>, (Option<Escalation>, bool)) {
+    ) -> (u64, u64, Option<Choice>, Pilot) {
         let adaptive = self.adaptive.as_ref().expect("the agent is adaptive");
         for leader in &adaptive.leaders {
             leader.store(usize::MAX, Ordering::Relaxed);
