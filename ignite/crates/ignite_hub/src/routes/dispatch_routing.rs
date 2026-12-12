@@ -95,8 +95,16 @@ impl Routing {
     }
 
     /// The ticket `id`'s effective needs: its own and its nearest ancestors' `needs:` labels,
-    /// then the capabilities `[capabilities.paths]` derives from `files`.
-    pub fn needs(&self, conn: &Connection, id: &TicketId, files: &[String]) -> Result<Vec<Need>> {
+    /// then the capabilities `[capabilities.paths]` derives from `files`, then the capability a
+    /// hub command named in `text`, its body and acceptance, needs
+    /// ([`ignite_core::hub_commands`]).
+    pub fn needs(
+        &self,
+        conn: &Connection,
+        id: &TicketId,
+        files: &[String],
+        text: &str,
+    ) -> Result<Vec<Need>> {
         if self.capabilities.names.is_empty() {
             return Ok(Vec::new());
         }
@@ -105,6 +113,7 @@ impl Routing {
             id,
             |ticket| chain.get(ticket).cloned(),
             files,
+            text,
             &self.capabilities,
         ))
     }

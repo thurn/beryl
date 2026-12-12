@@ -38,7 +38,7 @@ fn needs_of(hub: &FakeHub, id: &str, files: &[&str]) -> Vec<Need> {
             .ok()
             .map(|detail| (detail.ticket.parent, detail.ticket.labels))
     };
-    effective_needs(&id.parse().unwrap(), lookup, &files, &capabilities())
+    effective_needs(&id.parse().unwrap(), lookup, &files, "", &capabilities())
 }
 
 fn need(capability: &str, source: NeedSource) -> Need {
@@ -112,7 +112,7 @@ fn needs_serialize_with_their_source() {
 /// The needs that changing only `file` gives a ticket with no labels under `capabilities`.
 fn needs_for_file(capabilities: &Capabilities, file: &str) -> Vec<Need> {
     let id: TicketId = "T".parse().unwrap();
-    effective_needs(&id, |_| None, &[file.to_owned()], capabilities)
+    effective_needs(&id, |_| None, &[file.to_owned()], "", capabilities)
 }
 
 /// `release-source` makes a change to the released executable's source need its capability,
@@ -170,4 +170,33 @@ fn the_repository_lets_the_cloud_change_ignite_source() {
     for file in ["ignite.toml", "tools/cloud/setup.sh"] {
         assert!(fleet(file), "{file}");
     }
+}
+
+/// A ticket whose text names a command only a fleet machine can run needs `fleet`, as a cloud
+/// session's release with `--needs fleet` would have recorded; one that names none needs
+/// nothing, and the need is left out when no `fleet` capability is declared.
+#[test]
+fn a_ticket_naming_a_hub_command_needs_fleet() {
+    let id: TicketId = "T1".parse().unwrap();
+    let text = "Read `ignite ledger --hours 24`, then close the stale ones.";
+    assert_eq!(
+        effective_needs(&id, |_| None, &[], text, &capabilities()),
+        [need(
+            "fleet",
+            NeedSource::Command {
+                command: "ignite ledger".to_owned()
+            }
+        )]
+    );
+    let cloud_only = "Run `ignite check`, then `ignite close -m done`.";
+    assert_eq!(
+        effective_needs(&id, |_| None, &[], cloud_only, &capabilities()),
+        []
+    );
+    let mut without_fleet = capabilities();
+    without_fleet.names.remove("fleet");
+    assert_eq!(
+        effective_needs(&id, |_| None, &[], text, &without_fleet),
+        []
+    );
 }

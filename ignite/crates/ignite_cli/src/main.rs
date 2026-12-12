@@ -119,6 +119,11 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
     if let Some(reply) = client::not_built(verb) {
         return reply;
     }
+    if let Ok(Some(_)) = cloud::session()
+        && let Some(reply) = cloud::hub_command_refusal(raw.get(1..).unwrap_or_default())
+    {
+        return reply;
+    }
     match &cli.command {
         Command::Ticket { command } => ticket::run(command),
         Command::Show { .. } | Command::List { .. } => ticket::run(&ticket_shorthand(&cli.command)),

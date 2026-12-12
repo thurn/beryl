@@ -5,7 +5,9 @@
 //! - its own `needs:<capability>` labels and the `maintenance` role;
 //! - the `needs:` labels of its ancestors, each from the nearest ancestor that has it, so a label
 //!   on an epic covers its children, as pins are inherited (see [`crate::pins`]);
-//! - the files it changes, through `[capabilities.paths]`.
+//! - the files it changes, through `[capabilities.paths]`;
+//! - an `ignite` command in its text that only a fleet machine can run
+//!   ([`crate::hub_commands`]), which needs [`HUB_CAPABILITY`].
 //!
 //! A `needs:` label whose value is not a declared capability is not a capability need, so a
 //! label left from before a capability was declared, or removed, constrains nothing.
@@ -16,6 +18,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::config::Capabilities;
+use crate::hub_commands::{self, HUB_CAPABILITY};
 use crate::ids::TicketId;
 use crate::protocol::tickets::MAINTENANCE_LABEL;
 
@@ -58,6 +61,8 @@ pub enum NeedSource {
     Inherited { ticket: TicketId },
     /// The ticket's change touches `file`, which matches `pattern` in `[capabilities.paths]`.
     Path { pattern: String, file: String },
+    /// The ticket's text names `command`, which a cloud session is refused.
+    Command { command: String },
 }
 
 impl fmt::Display for NeedSource {
@@ -66,6 +71,7 @@ impl fmt::Display for NeedSource {
             Self::Label => f.write_str("label"),
             Self::Inherited { ticket } => write!(f, "inherited from {ticket}"),
             Self::Path { pattern, file } => write!(f, "path {file} matches {pattern}"),
+            Self::Command { command } => write!(f, "names {command}, a hub command"),
         }
     }
 }
@@ -78,13 +84,15 @@ pub struct Need {
 }
 
 /// The ticket `id`'s effective needs, one per capability, in the order they were found: its own
-/// labels first, then each ancestor's nearest first, then the paths of `files`. `lookup` gives a
+/// labels first, then each ancestor's nearest first, then the paths of `files`, then a hub
+/// command that `text` (the ticket's body and acceptance) names. `lookup` gives a
 /// ticket's parent and labels, or `None` for a ticket it does not know, which ends the chain.
 /// A chain that loops ends at the first ticket seen twice.
 pub fn effective_needs(
     id: &TicketId,
     lookup: impl Fn(&TicketId) -> Option<(Option<TicketId>, Vec<String>)>,
     files: &[String],
+    text: &str,
     capabilities: &Capabilities,
 ) -> Vec<Need> {
     let mut needs: Vec<Need> = Vec::new();
@@ -112,7 +120,7 @@ pub fn effective_needs(
         // shared playbook notes. Scheduled copies carry the same role label as manually filed rounds.
         let own_labels = &ticket == id;
         let role_need = (own_labels && labels.iter().any(|label| label == MAINTENANCE_LABEL))
-            .then_some("fleet");
+            .then_some(HUB_CAPABILITY);
         for capability in labels
             .iter()
             .filter_map(|label| label.strip_prefix(NEEDS_PREFIX))
@@ -136,6 +144,14 @@ pub fn effective_needs(
             file: file.to_owned(),
         };
         add(&mut needs, capability, source);
+    }
+    if capabilities.declares(HUB_CAPABILITY)
+        && let Some(command) = hub_commands::named_in(text)
+    {
+        let source = NeedSource::Command {
+            command: command.text(),
+        };
+        add(&mut needs, HUB_CAPABILITY, source);
     }
     needs
 }

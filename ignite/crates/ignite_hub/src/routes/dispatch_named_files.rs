@@ -242,7 +242,8 @@ pub(super) fn areas(files: &[String]) -> Vec<String> {
 mod named_file_tests;
 
 /// The capabilities the ticket `id` needs, each with its source, worked out as dispatch does:
-/// from its labels, its ancestors' labels and the files its body or acceptance names.
+/// from its labels, its ancestors' labels, and the files and hub commands its body or acceptance
+/// names.
 pub fn ticket_needs(conn: &Connection, id: &TicketId) -> Result<Vec<ignite_core::needs::Need>> {
     let routing = super::super::families::routing::Routing::load(conn)?;
     if routing.capabilities.names.is_empty() {
@@ -254,7 +255,8 @@ pub fn ticket_needs(conn: &Connection, id: &TicketId) -> Result<Vec<ignite_core:
         |row| row.get(0),
     ))?;
     let landed = landed_files(conn)?;
-    let files = named_implementation_files(&text.unwrap_or_default(), &landed);
+    let text = text.unwrap_or_default();
+    let files = named_implementation_files(&text, &landed);
     let resolved = resolved_files(&files, &landed);
-    routing.needs(conn, id, &resolved)
+    routing.needs(conn, id, &resolved, &text)
 }

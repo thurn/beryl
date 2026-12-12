@@ -19,6 +19,7 @@ pub mod gate;
 pub mod guide;
 pub mod hash;
 pub mod host;
+pub mod hub_commands;
 pub mod ids;
 pub mod inputs;
 pub mod machine_speed;

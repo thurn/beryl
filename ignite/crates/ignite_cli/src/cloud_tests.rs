@@ -314,3 +314,20 @@ fn a_long_verb_piped_through_a_filter_is_refused_with_what_to_run() {
 fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap()
 }
+
+#[test]
+fn a_hub_command_is_refused_with_how_to_hand_the_ticket_on() {
+    let refused = super::hub_command_refusal(&["ledger", "--hours", "24"]).unwrap();
+    assert_eq!(refused.exit, Exit::Usage);
+    assert!(refused.text.contains("ignite ledger"), "{}", refused.text);
+    assert!(refused.text.contains("--needs fleet"), "{}", refused.text);
+    // The session's own ticket and the ticket verbs the cloud listener serves still run.
+    for args in [
+        &["ticket", "update", "TX1", "--estimate", "30"][..],
+        &["ticket", "show", "TX1"],
+        &["close", "-m", "done"],
+        &["check"],
+    ] {
+        assert!(super::hub_command_refusal(args).is_none(), "{args:?}");
+    }
+}

@@ -111,6 +111,27 @@ pub(crate) fn piped_refusal(
     })
 }
 
+/// Why `args` (the words after the program name) is refused in a cloud session, or `None` to
+/// run it: the command reads or changes only the hub's private data
+/// ([`ignite_core::hub_commands`]), which the session's token does not reach. Refused here,
+/// the worker is told to hand the ticket to a fleet machine instead of a bare "not available".
+/// Dispatch reads the same table to keep tickets that name these commands off the cloud.
+pub(crate) fn hub_command_refusal<S: AsRef<str>>(args: &[S]) -> Option<Reply> {
+    use ignite_core::hub_commands::{HUB_CAPABILITY, refused_whole};
+    refused_whole(args).map(|command| {
+        let command = command.text();
+        Reply::text(
+            Exit::Usage,
+            format!(
+                "refused  {command} reads the hub's private data, which a cloud session cannot \
+                 reach\n\
+                 next     finish what you can, then `ignite release --needs {HUB_CAPABILITY} -m \
+                 <note>` so that a fleet machine runs it"
+            ),
+        )
+    })
+}
+
 /// Whether this process's standard output is a pipe rather than a file or a terminal.
 #[cfg(target_os = "linux")]
 fn stdout_is_pipe() -> bool {

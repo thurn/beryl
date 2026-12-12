@@ -603,10 +603,11 @@ impl Snapshot {
             }
             let mut pins = pins::effective(conn, &ticket, &self.heard, now)?;
             pins::free_finished_landing(&mut pins, saved, &self.landers);
+            let text = format!("{}\n{}", ticket.body, ticket.acceptance);
             let mut candidate = self.ready_ticket(ticket, pins, history, landed, &mut memo, now);
             candidate.saved_work = saved;
             let resolved = resolved_files(&candidate.files, landed);
-            candidate.needs = self.requirements.needs(conn, id, &resolved)?;
+            candidate.needs = self.requirements.needs(conn, id, &resolved, &text)?;
             if fallback.is_some_and(|fallback| !fallback.allows(&candidate)) {
                 continue;
             }

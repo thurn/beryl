@@ -118,7 +118,8 @@ impl Placement {
             self.snapshot
                 .ready_ticket(ticket.clone(), pins, &[], &self.landed, &mut memo, now);
         let resolved = resolved_files(&ready.files, &self.landed);
-        ready.needs = self.snapshot.requirements.needs(conn, id, &resolved)?;
+        let text = format!("{}\n{}", ticket.body, ticket.acceptance);
+        ready.needs = self.snapshot.requirements.needs(conn, id, &resolved, &text)?;
         let machines: Vec<DeclaredMachine<'_>> = self
             .machines
             .iter()
