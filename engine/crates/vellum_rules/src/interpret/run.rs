@@ -150,6 +150,7 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
                 StackItem::Activated { .. } | StackItem::Triggered { .. } => entry.words,
             },
             direct_words: self.resolving.direct_words,
+            paid: entry.paid(),
         }
     }
 

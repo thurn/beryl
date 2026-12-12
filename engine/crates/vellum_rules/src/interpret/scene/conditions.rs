@@ -3,7 +3,7 @@
 //!
 //! Implements: none. Reads conditions under the rules the modules they cite declare.
 
-use vellum_card::{ColorWords, Condition, Objects, Players};
+use vellum_card::{ColorWords, Condition, Filter, Objects, Players};
 use vellum_kernel::Number as _;
 use vellum_kernel::memos::ObjectMarks;
 
@@ -78,6 +78,17 @@ impl<L: Layout> Scene<'_, L> {
             Condition::Paired(names) => {
                 let objects = self.objects(names);
                 !objects.is_empty() && objects.all(|slot| self.s.paired_with(slot).is_some())
+            // See CR 608.2h: a source that has left the battlefield is asked whether it was
+            // saddled from the row kept as it left (`look_back::keep_saddled_sources`), and one
+            // with no row was not.
+            Condition::Is(
+                Objects::This,
+                filter @ (Filter::Saddled | Filter::Not(&Filter::Saddled)),
+            ) if self.source().is_none() => {
+                let saddled = (self.subject.of.source)
+                    .and_then(|source| self.s.last_known(source))
+                    .is_some_and(vellum_kernel::state::LastKnown::is_saddled);
+                saddled == (filter == Filter::Saddled)
             }
             Condition::Is(names, filter) => {
                 // What a target was is not kept once the effect has moved it (`Known` holds

@@ -81,6 +81,9 @@ impl Ctx {
         if let Some(text) = self.level_symbol_paragraph(ability) {
             return text;
         }
+        if let Some(text) = self.station_symbol_paragraph(ability) {
+            return text;
+        }
         if let Some(keyword) =
             (self.protection_line(ability)).or_else(|| self.keyword_line(ability, true))
         {

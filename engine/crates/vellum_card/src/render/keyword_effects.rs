@@ -41,6 +41,15 @@ impl Ctx {
                 };
                 vec![format!("{what} {verb} renowned")]
             }
+            KeywordEffect::BecomeSaddled(objects) => {
+                let what = self.objects(objects);
+                let verb = if self.is_plural(objects) {
+                    "become"
+                } else {
+                    "becomes"
+                };
+                vec![format!("{what} {verb} saddled until end of turn")]
+            }
             KeywordEffect::ExiledIfItLeaves(objects) => {
                 let them = self.objects(objects);
                 vec![format!(

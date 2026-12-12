@@ -381,6 +381,14 @@ pub(crate) fn pay_with_all<L: Layout>(
     player: Seat,
     objects: Bitboard<L::Slot>,
 ) -> Result<(), Full> {
+    if (action, chosen.zone) == (CostAction::Tap, Zone::Battlefield) {
+        // Station's "Tap another untapped creature you control" (see CR 702.184a).
+        let mut permanents = s.permanents_in(objects);
+        while let Some(permanent) = s.next_permanent(&mut permanents) {
+            crate::replacement::event::set_tapped(s, t, sink, permanent, true)?;
+        }
+        return Ok(());
+    }
     let mut game = Game::new(s, t, sink);
     match (action, chosen.zone) {
         (CostAction::Sacrifice, Zone::Battlefield) => {

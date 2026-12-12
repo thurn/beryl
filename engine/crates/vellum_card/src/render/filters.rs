@@ -329,6 +329,7 @@ impl Ctx {
                 noun.suffix(self.controls(*players, true));
             }
             Filter::FaceDown => noun.adjectives.push("face-down".to_owned()),
+            Filter::Saddled => noun.adjectives.push("saddled".to_owned()),
             Filter::PowerAtLeast(n) => noun.suffix(format!("with power {n} or greater")),
             Filter::ToughnessAtMost(n) => noun.suffix(format!("with toughness {n} or less")),
             // "With mana cost {0} or {1}", as Urza's Saga says.
@@ -458,6 +459,7 @@ impl Ctx {
             | Filter::Unpaired
             | Filter::RingBearer(_)
             | Filter::FaceDown
+            | Filter::Saddled
             | Filter::ManaValueIs(_)
             | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)

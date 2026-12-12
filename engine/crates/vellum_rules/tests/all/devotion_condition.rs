@@ -98,6 +98,7 @@ fn resolve(g: &mut Game, source: Slot, effect: &'static Effect, targets: &[Slot]
             controller: g.s.controller(source.slot).into(),
         },
         modes: vellum_card::ModePicks::default(),
+        paid: None,
     });
     for &slot in targets {
         let target = Target::object(vellum_card::SpecIx::new(0), g.s.object_ref(slot));

@@ -189,6 +189,9 @@ pub struct Scene<'s, L: Layout> {
     /// Read only where a word is.
     pub(crate) words: u8,
     pub(crate) direct_words: Option<Words>,
+    /// The object the activated ability's cost chose, where its effect reads what the cost
+    /// took ([`vellum_card::Objects::Paid`]); `None` for anything else.
+    pub(crate) paid: Option<ObjectRef<L>>,
 }
 
 impl<L: Layout> Scene<'_, L> {
@@ -474,9 +477,14 @@ impl<L: Layout> Scene<'_, L> {
                 }
                 drawn
             }
-            Objects::Paid(_) => {
-                unreachable!("the card table refuses an effect that names what a cost took")
-            }
+            // See CR 608.2k: what the cost took, while it is the object it was (see CR 400.7).
+            // One that has left is read from its last-known row ([`Scene::departed_paid`]).
+            Objects::Paid(_) => self
+                .paid
+                .and_then(|paid| s.current(paid))
+                .map_or(Bitboard::EMPTY, |paid| {
+                    Bitboard::single(paid.reference().slot)
+                }),
             // "The cards in your library": a zone each player has one of holds its owner's
             // cards, which is the whole of what the filter asks.
             Objects::All {

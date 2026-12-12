@@ -790,6 +790,7 @@ impl Scope<'_> {
             | Filter::Unpaired
             | Filter::RingBearer(_)
             | Filter::FaceDown
+            | Filter::Saddled
             | Filter::InZone(_) => Ok(()),
         }
     }

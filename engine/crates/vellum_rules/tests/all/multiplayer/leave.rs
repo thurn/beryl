@@ -165,6 +165,7 @@ impl Pod {
                 controller: self.s.object(source.slot).owner().unwrap().into(),
             },
             modes: vellum_card::ModePicks::default(),
+            paid: None,
         });
         let target: ObjectRef<Large> = self.s.object_ref(target);
         entry.targets.push(Target::object(SpecIx::new(0), target));

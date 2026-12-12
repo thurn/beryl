@@ -38,6 +38,9 @@ pub(super) enum OfKind {
     None,
     /// Activated abilities: the cycling keyword, including typecycling.
     Cycling,
+    /// Activated abilities: saddle or station, whose costs alone do not say which keyword
+    /// they are ([`Ability::saddle`], [`Ability::station`]).
+    Keyword(super::mounts::ActivatedKeyword),
     /// Activated abilities: how much generic mana their cost is reduced by.
     CostLessBy(&'static Amount),
     /// A Channel ability, with its optional reduction.
@@ -135,6 +138,7 @@ impl OfKind {
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
             | OfKind::Cycling
+            | OfKind::Keyword(_)
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::Replacement(_)
@@ -201,6 +205,7 @@ impl Ability {
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
             | OfKind::Cycling
+            | OfKind::Keyword(_)
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
@@ -267,6 +272,7 @@ impl Ability {
             OfKind::Channel(amount) => amount,
             OfKind::None
             | OfKind::Cycling
+            | OfKind::Keyword(_)
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
@@ -341,6 +347,7 @@ impl Ability {
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
             | OfKind::Cycling
+            | OfKind::Keyword(_)
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
@@ -420,6 +427,7 @@ impl Ability {
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
             | OfKind::Cycling
+            | OfKind::Keyword(_)
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
@@ -473,6 +481,7 @@ impl Ability {
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
             | OfKind::Cycling
+            | OfKind::Keyword(_)
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
@@ -534,6 +543,7 @@ impl Ability {
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
             | OfKind::Cycling
+            | OfKind::Keyword(_)
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
@@ -630,6 +640,7 @@ impl Ability {
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
             | OfKind::Cycling
+            | OfKind::Keyword(_)
             | OfKind::Layer(_)
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
@@ -666,6 +677,7 @@ impl Ability {
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
             | OfKind::Cycling
+            | OfKind::Keyword(_)
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::ManaChange(_)
@@ -705,6 +717,7 @@ impl Ability {
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
             | OfKind::Cycling
+            | OfKind::Keyword(_)
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::Replacement(_)
@@ -744,6 +757,7 @@ impl Ability {
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
             | OfKind::Cycling
+            | OfKind::Keyword(_)
             | OfKind::Trigger(_)
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)

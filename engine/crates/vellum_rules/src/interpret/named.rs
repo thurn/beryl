@@ -167,6 +167,7 @@ impl<L: Layout> Scene<'_, L> {
             | Filter::Unpaired
             | Filter::RingBearer(_)
             | Filter::FaceDown
+            | Filter::Saddled
             | Filter::ManaValueIs(_)
             | Filter::ManaValueGreaterThan(_)
             | Filter::InZone(_)

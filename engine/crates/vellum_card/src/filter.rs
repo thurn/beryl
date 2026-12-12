@@ -215,6 +215,14 @@ pub enum Filter {
     /// `Filter::Not(&Filter::FaceDown)` is Whisperwood Elemental's "face-up". A card in any
     /// other zone than the battlefield never passes.
     FaceDown,
+    /// Is saddled ([CR 702.171b]): "Saddled is a designation that has no rules meaning other
+    /// than to act as a marker that spells and abilities can identify." Only a permanent can
+    /// be, until end of turn, as Caustic Bronco's "if this creature isn't saddled", Guardian
+    /// Sunmare's "attacks while saddled" and District Mascot's ask; a card in any other zone
+    /// never passes.
+    ///
+    /// [CR 702.171b]: https://yawgatog.com/resources/magic-rules/#R702171b
+    Saddled,
 }
 
 impl Filter {
@@ -284,6 +292,7 @@ impl Filter {
             | Filter::Unpaired
             | Filter::RingBearer(_)
             | Filter::FaceDown
+            | Filter::Saddled
             | Filter::InZone(_) => false,
         }
     }
@@ -340,6 +349,7 @@ impl Filter {
             | Filter::Unpaired
             | Filter::RingBearer(_)
             | Filter::FaceDown
+            | Filter::Saddled
             | Filter::InZone(_) => false,
         }
     }
@@ -404,6 +414,7 @@ impl Filter {
             | Filter::Unpaired
             | Filter::RingBearer(_)
             | Filter::FaceDown
+            | Filter::Saddled
             | Filter::InZone(_) => None,
         }
     }
@@ -450,6 +461,7 @@ impl Filter {
             | Filter::Unpaired
             | Filter::RingBearer(_)
             | Filter::FaceDown
+            | Filter::Saddled
             | Filter::InZone(_) => None,
         }
     }
@@ -504,6 +516,7 @@ impl Filter {
             | Filter::Unpaired
             | Filter::RingBearer(_)
             | Filter::FaceDown
+            | Filter::Saddled
             | Filter::InZone(_) => false,
         }
     }
@@ -554,6 +567,7 @@ impl Filter {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::FaceDown
+            | Filter::Saddled
             | Filter::InZone(_) => false,
             Filter::ManaValueAtMostX | Filter::HasChosenName => true,
             Filter::SameNameAs(objects) => objects.needs_a_resolution(),

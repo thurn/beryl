@@ -222,10 +222,12 @@ impl Holes<'_> {
                 auto: Msg::prompt_auto_pay(),
                 ..Said::default()
             },
-            Purpose::Crew => Said {
+            // Saddle's cost is crew's, in the same words (see CR 702.171a).
+            Purpose::Crew | Purpose::Saddle => Said {
                 auto: Msg::prompt_auto_pay(),
                 ..Said::picks(Msg::prompt_crew_title(count))
             },
+            Purpose::Station => Said::picks(Msg::prompt_station_title()),
             Purpose::Waterbend => Said {
                 title: Msg::prompt_waterbend_title(),
                 auto: Msg::prompt_auto_pay(),

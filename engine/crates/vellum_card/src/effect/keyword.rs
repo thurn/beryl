@@ -125,6 +125,15 @@ pub enum KeywordEffect {
     ///
     /// [CR 701.68a]: https://yawgatog.com/resources/magic-rules/#R70168a
     Blight { player: Players, count: Amount },
+    /// "[Permanents] become saddled until end of turn" ([CR 702.171b]): "Saddled is a
+    /// designation that has no rules meaning other than to act as a marker that spells and
+    /// abilities can identify. Only permanents can be or become saddled. Once a permanent has
+    /// become saddled, it stays saddled until the end of the turn or it leaves the battlefield.
+    /// Being saddled is not a part of the permanent's copiable values." Saddle's effect
+    /// ([`crate::Ability::saddle`]): Caustic Bronco, Guardian Sunmare, District Mascot.
+    ///
+    /// [CR 702.171b]: https://yawgatog.com/resources/magic-rules/#R702171b
+    BecomeSaddled(Objects),
 }
 
 impl KeywordEffect {
@@ -151,7 +160,8 @@ impl KeywordEffect {
             KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Incubate { .. }
-            | KeywordEffect::BecomeRenowned(_) => false,
+            | KeywordEffect::BecomeRenowned(_)
+            | KeywordEffect::BecomeSaddled(_) => false,
         }
     }
 
@@ -172,7 +182,8 @@ impl KeywordEffect {
             KeywordEffect::ExileFaceDown(objects)
             | KeywordEffect::ExiledIfItLeaves(objects)
             | KeywordEffect::BecomeRenowned(objects)
-            | KeywordEffect::Pair { with: objects } => Operands {
+            | KeywordEffect::Pair { with: objects }
+            | KeywordEffect::BecomeSaddled(objects) => Operands {
                 objects: Some(objects),
                 ..Operands::NONE
             },
@@ -213,7 +224,8 @@ impl KeywordEffect {
             | KeywordEffect::CreateAttached { .. }
             | KeywordEffect::Echo
             | KeywordEffect::BecomeRenowned(_)
-            | KeywordEffect::Pair { .. } => false,
+            | KeywordEffect::Pair { .. }
+            | KeywordEffect::BecomeSaddled(_) => false,
         }
     }
 
@@ -233,7 +245,8 @@ impl KeywordEffect {
             | KeywordEffect::CreateAttached { .. }
             | KeywordEffect::Echo
             | KeywordEffect::BecomeRenowned(_)
-            | KeywordEffect::Pair { .. } => false,
+            | KeywordEffect::Pair { .. }
+            | KeywordEffect::BecomeSaddled(_) => false,
         }
     }
 
@@ -254,7 +267,8 @@ impl KeywordEffect {
             | KeywordEffect::Exploit
             | KeywordEffect::Echo
             | KeywordEffect::BecomeRenowned(_)
-            | KeywordEffect::Pair { .. } => None,
+            | KeywordEffect::Pair { .. }
+            | KeywordEffect::BecomeSaddled(_) => None,
         }
     }
 
@@ -278,7 +292,8 @@ impl KeywordEffect {
             | KeywordEffect::CreateAttached { .. }
             | KeywordEffect::Echo
             | KeywordEffect::BecomeRenowned(_)
-            | KeywordEffect::Pair { .. } => Ok(()),
+            | KeywordEffect::Pair { .. }
+            | KeywordEffect::BecomeSaddled(_) => Ok(()),
         }
     }
 
@@ -299,7 +314,8 @@ impl KeywordEffect {
             | KeywordEffect::CreateAttached { .. }
             | KeywordEffect::Echo
             | KeywordEffect::BecomeRenowned(_)
-            | KeywordEffect::Pair { .. } => None,
+            | KeywordEffect::Pair { .. }
+            | KeywordEffect::BecomeSaddled(_) => None,
         }
     }
 
@@ -321,7 +337,8 @@ impl KeywordEffect {
             | KeywordEffect::Populate { .. }
             | KeywordEffect::Echo
             | KeywordEffect::BecomeRenowned(_)
-            | KeywordEffect::Pair { .. } => None,
+            | KeywordEffect::Pair { .. }
+            | KeywordEffect::BecomeSaddled(_) => None,
         }
     }
 }

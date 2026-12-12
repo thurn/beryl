@@ -248,6 +248,11 @@ prompt-submit-alone = Submit
 prompt-crew =
     .title = Tap any number of other creatures you control with total power { $count } or more.
 
+# Composed: a placeholder in the crew prompt's wording for station's cost, "Tap another untapped
+# creature you control". A saddle cost uses `prompt-crew`, whose words are saddle's too.
+prompt-station =
+    .title = Tap another creature you control.
+
 # Arena: 0VsYGs88NXA 20:46.0, SswBO8aOOgc 23:48.5 ("Auto Pay", under a cost being paid).
 prompt-auto-pay = Auto Pay
 

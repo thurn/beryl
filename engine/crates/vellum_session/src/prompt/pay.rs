@@ -132,7 +132,7 @@ impl Pay {
             } else {
                 prompt.words.auto.clone()
             },
-            cancel: ((purpose == Purpose::Crew || manual_convoke) && decision.cancellable)
+            cancel: ((pays_power(purpose) || manual_convoke) && decision.cancellable)
                 .then(|| prompt.words.cancel.clone()),
             base: (**prompt).clone(),
             choosing: None,
@@ -247,7 +247,7 @@ impl Pay {
             return Clicked::Same;
         };
         let adds = picked.len() > self.picked.len();
-        if d.prompt.purpose == Purpose::Crew {
+        if pays_power(d.prompt.purpose) {
             self.picked_power = picked
                 .iter()
                 .filter_map(|pick| L::Slot::from_num(pick.slot.0))
@@ -299,7 +299,7 @@ impl Pay {
         let auto = (!self.auto.is_empty())
             .then(|| labelled(ButtonId::Auto, self.auto.clone(), ready, ready && !paid));
         let confirm = confirms.then(|| {
-            let selected = if view.is(Purpose::Crew) {
+            let selected = if view.is(Purpose::Crew) || view.is(Purpose::Saddle) {
                 usize::try_from(self.picked_power).unwrap_or(usize::MAX)
             } else {
                 self.picked.len()
@@ -392,4 +392,9 @@ impl Plans {
             run: Some(Run::new(self.purpose, [plan]).continuing()),
         })
     }
+}
+
+/// Whether a payment asks for creatures with a total power, as crew's and saddle's do.
+fn pays_power(purpose: Purpose) -> bool {
+    matches!(purpose, Purpose::Crew | Purpose::Saddle)
 }

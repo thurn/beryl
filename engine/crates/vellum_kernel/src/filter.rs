@@ -192,7 +192,8 @@ impl Evaluate for Filter {
             | Filter::Unpaired
             | Filter::Renowned
             | Filter::RingBearer(_)
-            | Filter::FaceDown => combined(self, s, t, slot, you, words, x),
+            | Filter::FaceDown
+            | Filter::Saddled => combined(self, s, t, slot, you, words, x),
         }
     }
 }
@@ -254,6 +255,9 @@ fn combined<L: Layout>(
             }
         }
         Filter::FaceDown => s.object(slot).on_battlefield() && s.object(slot).face().is_face_down(),
+        // See CR 702.171b: "Once a permanent has become saddled, it stays saddled until the end
+        // of the turn or it leaves the battlefield." The mark ends with its permanent.
+        Filter::Saddled => s.marks(slot).contains(crate::memos::ObjectMarks::SADDLED),
         Filter::Any
         | Filter::Types(_)
         | Filter::Supertypes(_)
@@ -340,6 +344,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::Unpaired
         | Filter::RingBearer(_)
         | Filter::FaceDown
+        | Filter::Saddled
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
@@ -491,6 +496,7 @@ fn matches_printed(
         | Filter::Unpaired
         | Filter::RingBearer(_)
         | Filter::FaceDown
+        | Filter::Saddled
         | Filter::InZone(_) => false,
     }
 }
@@ -608,6 +614,7 @@ fn direct_mana_value_is(filter: &Filter) -> usize {
         | Filter::Unpaired
         | Filter::RingBearer(_)
         | Filter::FaceDown
+        | Filter::Saddled
         | Filter::ManaValueAtMostOf(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::InZone(_) => 0,
