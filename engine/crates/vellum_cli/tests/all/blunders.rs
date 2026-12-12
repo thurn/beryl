@@ -167,6 +167,12 @@ fn paired_search_keeps_the_default_at_reported_blunders() {
         let mut default = build(&at.t, &format!("greedy+{rules}"), seed).unwrap();
         if name == "subtlety-main-phase-empty-stack" {
             check_recorded_challenger(&e, &at, default.as_mut(), settings, seed);
+            // A search's pass of the precombat main phase now also passes the postcombat one
+            // (`Turn::quiet_main`), so passing no longer leaves a later main phase for casting
+            // Jace, and a search may rightly cast Jace now instead of passing. The incident
+            // (docs/incidents) already accepts that answer: only casting Subtlety is the mistake.
+            assert!(passes(&e, &choice), "{name}: {choice:?}");
+            continue;
         }
         assert_eq!(choice, play(&e, &at, default.as_mut()), "{name}");
         assert!(passes(&e, &choice), "{name}: {choice:?}");
