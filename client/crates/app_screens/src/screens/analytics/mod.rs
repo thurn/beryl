@@ -56,17 +56,24 @@ pub struct Inputs {
 
 /// The prompt's geometry for this window: the panel takes the settings sheet's slot width.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Layout {
-    slot: Slot,
+pub enum Layout {
+    Panel(Slot),
+    Card { compact: bool },
 }
 
 impl Layout {
     #[must_use]
-    pub fn new(profile: Profile<'_>) -> Self {
-        Self {
-            slot: profile
-                .slot(SlotName::SettingsSheet)
-                .expect("validated settings slot"),
+    pub fn new(profile: Profile<'_>, menu: bool) -> Self {
+        if menu {
+            Self::Card {
+                compact: profile.screen_column().is_some(),
+            }
+        } else {
+            Self::Panel(
+                profile
+                    .slot(SlotName::SettingsSheet)
+                    .expect("validated settings slot"),
+            )
         }
     }
 }

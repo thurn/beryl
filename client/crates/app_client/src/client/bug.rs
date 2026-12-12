@@ -15,13 +15,10 @@ impl Client {
     }
 
     /// Whether the table's floats (life totals, pile counts, notices and the gear) show.
-    /// The report keeps drawing the frozen table, and its modal overlay paints over the floats,
-    /// as the Analytics prompt's shade does.
+    /// The report captures the frozen table. Consent comes before play,
+    /// so the life totals and gear must wait with the opening hand.
     pub(super) fn table_shown(&self) -> bool {
-        matches!(
-            self.features.sheet,
-            None | Some(Sheet::BugReport | Sheet::Analytics)
-        )
+        matches!(self.features.sheet, None | Some(Sheet::BugReport))
     }
 
     /// Whether the prompt's marks and the screen show as the table stands: as they stood when
@@ -61,6 +58,7 @@ impl Client {
             return false;
         }
         if was {
+            self.cancel_menu_press();
             self.update_bug(&Message::Closed(self.now));
             self.layer.focus(None);
             self.features.bug_inspected = None;
@@ -78,6 +76,7 @@ impl Client {
             self.update_bug(&Message::Opened {
                 now: self.now,
                 screen_open: self.features.layer_open,
+                menu: self.menu_location().is_some(),
             });
         }
         true
@@ -171,6 +170,14 @@ impl Client {
         true
     }
 
+    pub(super) fn cancel_report(&mut self) {
+        if self.update_bug(&Message::Options) {
+            self.show_screen();
+        } else {
+            self.set_sheet(None);
+        }
+    }
+
     /// A key while the report is open. Escape closes it. While the picture is taken or a region
     /// chosen, Space or Return takes the whole window and every other key is swallowed. While
     /// the bug is described, Cmd+Return submits, Tab and Return move the focus and press as
@@ -184,11 +191,15 @@ impl Client {
         let first = key.phase == KeyPhase::Down;
         if key.code == KeyCode::Escape {
             if first {
-                self.set_sheet(None);
+                self.cancel_report();
             }
             return true;
         }
+        if self.features.bug().card() {
+            return false;
+        }
         match self.features.bug().stage {
+            BugStage::Options => false,
             BugStage::Capturing { .. } | BugStage::Select { .. } => {
                 let plain = key.modifiers == Modifiers::default();
                 if first

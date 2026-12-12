@@ -202,6 +202,7 @@ fn cancelling_replacement_requires_a_new_confirmation_before_conceding() {
         page.press("button \"New Game\"");
         page.still();
         page.find("button \"Concede & Start\"");
+        assert_eq!(page.client_mut().handoff()["focus"], "Return to Game");
         if let Some(nav) = back {
             page.nav(nav);
         } else {

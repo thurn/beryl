@@ -234,6 +234,7 @@ pub enum Command {
 }
 
 pub enum Request {
+    ConfirmReplacement,
     Menu(menu::MenuAction),
     Open(Screen),
     /// Show the start screen until a session view arrives.
@@ -523,6 +524,7 @@ fn start(
     if let Some(session) = going_on {
         if state.confirming != Some(session) {
             state.confirming = Some(session);
+            context.request(Request::ConfirmReplacement);
             return true;
         }
         context.command(Command::Concede(session));

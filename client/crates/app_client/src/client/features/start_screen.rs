@@ -13,6 +13,7 @@ impl Client {
     /// start screen stops waiting for one and comes back, if the player had already been taken
     /// to the game screen, and the failure notice says the game could not start.
     pub(crate) fn start_refused(&mut self) {
+        self.update_analytics(AnalyticsMessage::MatchChosen(false));
         self.update_start(&start::Message::StartRefused);
         self.features.screen = Screen::Start;
         self.show_failure(Failure::GameNotStarted);
@@ -82,6 +83,10 @@ impl Mounted for StartScreen {
 
     fn request(client: &mut Client, request: Self::Request) -> bool {
         match request {
+            start::Request::ConfirmReplacement => {
+                client.enter_dialog();
+                true
+            }
             start::Request::Menu(action) => client.navigate_menu(action),
             start::Request::Open(screen) => {
                 client.features.screen = screen;

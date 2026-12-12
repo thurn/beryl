@@ -32,6 +32,16 @@ struct MountedViews {
 }
 
 impl Client {
+    /// A new screen or sheet invalidates the previous gesture and inspection.
+    fn clear_screen_input(&mut self) {
+        self.cancel_gesture();
+        self.routes.scrolling.cancel();
+        self.routes.row_focus = None;
+        self.cancel_touch();
+        self.features.inspect(&Inspect::Pin(None));
+        self.features.companion_inspected = None;
+    }
+
     /// Rebuilds the flat layer's screen, or the sheet open over it, from what the client holds
     /// now, and asks the host for the music it calls for if that has changed.
     pub(super) fn show_screen(&mut self) {
@@ -50,16 +60,13 @@ impl Client {
         if self.features.shown != shown {
             self.features.shown = shown;
             self.refresh_frame_rates();
-            self.cancel_gesture();
-            self.routes.scrolling.cancel();
-            self.routes.row_focus = None;
-            self.cancel_touch();
-            self.features.inspect(&Inspect::Pin(None));
-            self.features.companion_inspected = None;
+            self.clear_screen_input();
         }
         self.features.inspect(&Inspect::Invalidate);
         self.refresh_screen_state();
-        let under_visible = !matches!(sheet, Some(Sheet::Settings | Sheet::Analytics));
+        let card = (self.bug_open() && self.features.bug().card())
+            || (sheet == Some(Sheet::Analytics) && self.features.menu.is_some());
+        let under_visible = !card && !matches!(sheet, Some(Sheet::Settings | Sheet::Analytics));
         let mut furniture = self.game_furniture(under_visible);
         let placement_scene = self.placement_scene();
         let MountedViews {
@@ -104,6 +111,7 @@ impl Client {
         let opening = under.is_some() && game_opening;
         let mulligan = Mulligan::of(&input.hud(), opening);
         let shown = match sheet {
+            Some(_) if card => sheet_view,
             Some(Sheet::Settings) => sheet_view,
             Some(_) => Some(bug_report::compose(under, sheet_view)),
             None => under,

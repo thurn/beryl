@@ -11,7 +11,7 @@ use kit_ui::widgets::{hover_tip, icon_button, icons};
 use vellum_messages::Msg;
 
 use super::super::menu::{MenuAction, Page};
-use super::{Chosen, Inputs, Message, SettingsMessage, State};
+use super::{Chosen, Inputs, Message, Screen, SettingsMessage, State};
 
 pub(super) fn view(page: Page, state: &State, input: &Inputs) -> Element {
     let words = input.words;
@@ -21,6 +21,21 @@ pub(super) fn view(page: Page, state: &State, input: &Inputs) -> Element {
             .on_press(Message::Menu(MenuAction::Visit(page)))
     };
     let title = words.format(&page.title());
+    if page == Page::SinglePlayer {
+        if state.dealing() {
+            return card.progress(&title, &words.format(&Msg::screen_dealing()));
+        }
+        if let Some(session) = state.confirming.filter(|id| Some(*id) == input.session) {
+            return card.question(
+                &words.format(&Msg::screen_new_game()),
+                &words.format(&Msg::screen_concede_confirm()),
+                card.action(&words.format(&Msg::screen_return_to_game()))
+                    .on_press(Message::Open(Screen::Game)),
+                card.action(&words.format(&Msg::screen_concede_and_start()))
+                    .on_press(Message::Start(Some(session))),
+            );
+        }
+    }
     let body = match page {
         Page::Home => {
             let home = card.home(

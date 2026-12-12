@@ -91,6 +91,15 @@ impl Client {
             self.release_menu_press(source);
             return;
         }
+        if self.bug_open()
+            && self.features.bug().card()
+            && let Some(response) = self.feature_shortcut(super::super::features::BUG_REPORT, key)
+        {
+            if let KeyResponse::Action(action) = response {
+                self.begin_menu_press(source, None, action);
+            }
+            return;
+        }
         if self.input_tab_key(key) || self.bug_key(key) {
             return;
         }
@@ -219,6 +228,20 @@ impl Client {
         if repeat && !matches!(nav, Nav::Up | Nav::Down | Nav::Left | Nav::Right) {
             return;
         }
+        // While the host captures the frame the underlying page stays
+        // visible. Its focused action must not receive the next Confirm.
+        if self.bug_open() && !self.features.bug().card() {
+            match nav {
+                Nav::Cancel => self.cancel_report(),
+                Nav::Confirm | Nav::Primary => {
+                    use app_screens::screens::bug_report::{Message, whole_window};
+                    let action = Action::new(Message::Whole(whole_window(self.window.size)));
+                    self.begin_menu_press(source, None, action);
+                }
+                _ => {}
+            }
+            return;
+        }
         // While a binding conflict is visible, Confirm takes the binding
         // and Back discards the proposal without leaving Settings.
         if self.binding_conflict() && nav != Nav::Confirm {
@@ -230,6 +253,9 @@ impl Client {
             return;
         }
         match nav {
+            Nav::Cancel if self.features.sheet == Some(app_screens::screens::Sheet::Analytics) => {
+                self.cancel_menu_press();
+            }
             Nav::Confirm => {
                 self.reveal_layer_focus();
                 if let Some(action) = self.layer.focused_press(self.features.layer_open) {

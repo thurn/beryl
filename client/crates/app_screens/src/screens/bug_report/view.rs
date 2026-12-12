@@ -96,9 +96,15 @@ pub fn compose(under: Option<Element>, overlay: Option<Element>) -> Element {
 }
 
 pub(super) fn overlay(state: &State, input: Inputs) -> Element {
+    if state.card() {
+        return super::menu::view(state, input);
+    }
     let window = whole_window(input.window.size);
     let children = match &state.stage {
-        BugStage::Capturing { .. } => Vec::new(),
+        BugStage::Capturing { .. } | BugStage::Options => Vec::new(),
+        BugStage::Select { drag } if state.menu => drag
+            .map(|region| framed(region, window, SHADE_DRAG))
+            .unwrap_or_default(),
         BugStage::Select { drag } => select(&input.words, *drag, window, input.layout),
         BugStage::Describe {
             region,

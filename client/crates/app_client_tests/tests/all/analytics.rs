@@ -168,3 +168,55 @@ fn a_build_with_no_destination_never_asks() {
     start_match(&mut client);
     assert!(shown(client.frame(1)).is_none());
 }
+
+// A story cannot see duplicate persistence requests or the next hand.
+#[test]
+fn the_menu_waits_for_an_explicit_answer_before_showing_the_hand() {
+    use app_screens::screens::analytics::Message;
+    use kit_ui::input::{Nav, NavEvent, NavPhase};
+
+    for (collect, fair) in [(true, true), (false, false)] {
+        let mut client = on_start(Settings::default());
+        client.dispatch(&Action::new(start::Message::Menu(
+            start::menu::MenuAction::Preview,
+        )));
+        if !fair {
+            client.dispatch(&Action::new(start::Message::FairDeal));
+        }
+        start_match(&mut client);
+        client.frame(1);
+        client.frame(500_000_000);
+        assert!(shown(client.last_frame()).is_some());
+        assert_eq!(hand_cards(client.last_frame()), 0);
+        let frame = client.last_frame();
+        assert!(!frame.menu_faces.is_empty());
+        assert!(
+            frame
+                .resolved
+                .iter()
+                .all(|item| item.role != Role::Player && frame.name(item.name) != "corner")
+        );
+        assert_eq!(client.handoff()["focus"], "No");
+        saved(&mut client);
+        let nav = |client: &mut Client, action| {
+            for phase in [NavPhase::Down, NavPhase::Up] {
+                client.handle(Input::Device(DeviceInput::Nav(NavEvent { action, phase })));
+            }
+        };
+        nav(&mut client, Nav::Cancel);
+        assert!(saved(&mut client).is_empty());
+        assert!(shown(client.frame(550_000_000)).is_some());
+        if collect {
+            nav(&mut client, Nav::Down);
+        }
+        nav(&mut client, Nav::Confirm);
+        client.dispatch(&Action::new(Message::Answer(!collect)));
+        let saves = saved(&mut client);
+        assert_eq!(saves.len(), 1);
+        assert_eq!(saves[0].collect_crash_reports, collect);
+        assert_eq!(saves[0].collect_gameplay_logs, collect);
+        assert!(saves[0].analytics_answered);
+        client.frame(600_000_000);
+        assert_opening(client.frame(1_100_000_000));
+    }
+}

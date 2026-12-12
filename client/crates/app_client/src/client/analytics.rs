@@ -33,6 +33,9 @@ impl Client {
     /// The player answered the prompt: `yes` sets both collection switches, which the host's
     /// telemetry follows once the settings are saved, and the prompt closes.
     pub(super) fn answer_analytics(&mut self, yes: bool) -> bool {
+        if self.features.sheet != Some(Sheet::Analytics) {
+            return false;
+        }
         self.settings.collect_crash_reports = yes;
         self.settings.collect_gameplay_logs = yes;
         self.settings.analytics_answered = true;

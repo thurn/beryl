@@ -142,7 +142,10 @@ impl Client {
         self.features
             .menu
             .as_ref()
-            .filter(|_| self.features.screen == Screen::Start)
+            .filter(|_| {
+                self.features.screen == Screen::Start
+                    || self.features.sheet == Some(app_screens::screens::Sheet::Analytics)
+            })
             .map(|menu| menu.page)
     }
 
@@ -159,6 +162,15 @@ impl Client {
             );
         }
         self.menu_page().map(Location::Start)
+    }
+
+    /// A dialog opens on its safe action, even if the old page had focus
+    /// on the last control in its scroll area.
+    pub(super) fn enter_dialog(&mut self) {
+        if let Some(menu) = &mut self.features.menu {
+            menu.arriving = Some(Position::default());
+            menu.press = None;
+        }
     }
 
     pub(super) fn navigate_menu(&mut self, action: MenuAction) -> bool {
@@ -246,6 +258,12 @@ impl Client {
         let (_, sheet, previous) = self.features.shown;
         let next = self.menu_location();
         let menu = self.features.menu.as_mut()?;
+        if self.features.sheet == Some(app_screens::screens::Sheet::Analytics)
+            && self.features.sheet != sheet
+        {
+            menu.press = None;
+            return None;
+        }
         let old = menu.position(&self.layer);
         if previous != next || sheet != self.features.sheet {
             menu.press = None;

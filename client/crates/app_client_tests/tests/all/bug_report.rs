@@ -3,6 +3,8 @@
 //! description and the AI box to the host. Once saved, the report closes and the table plays
 //! on from where it froze.
 
+mod menu;
+
 use app_client::Input;
 use app_client::command::Request;
 use app_client::driver::{Duration, Page, Recording};

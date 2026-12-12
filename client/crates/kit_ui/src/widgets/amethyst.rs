@@ -2,6 +2,7 @@
 //! the scroll viewport and the interactive controls at every screen size.
 
 mod controls;
+mod dialog;
 mod options;
 
 pub use controls::{binding, checkbox, disclosure, icon, info, section, text_field, with_help};

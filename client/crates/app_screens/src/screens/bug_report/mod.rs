@@ -1,5 +1,6 @@
 //! The report's capture, region selection, description and save lifecycle.
 
+mod menu;
 mod view;
 
 pub use view::compose;
@@ -31,7 +32,9 @@ pub struct BugReport;
 pub enum BugStage {
     Capturing {
         drawn: u8,
+        whole: bool,
     },
+    Options,
     Select {
         drag: Option<Rect>,
     },
@@ -50,32 +53,46 @@ pub enum BugStage {
 pub struct State {
     pub stage: BugStage,
     pub screen_open: bool,
+    pub menu: bool,
     ai: bool,
     description: String,
     frozen: Option<u64>,
     behind: u64,
     from: Option<Vec2>,
-    whole: bool,
     selection_window: Size,
 }
 
 impl Default for State {
     fn default() -> Self {
         Self {
-            stage: BugStage::Capturing { drawn: 0 },
+            stage: BugStage::Capturing {
+                drawn: 0,
+                whole: false,
+            },
             screen_open: false,
+            menu: false,
             ai: false,
             description: String::new(),
             frozen: None,
             behind: 0,
             from: None,
-            whole: false,
             selection_window: Size::default(),
         }
     }
 }
 
 impl State {
+    /// Menu forms take the place of the captured page. Selecting a region
+    /// needs the entire original page, including controls under the pointer.
+    #[must_use]
+    pub fn card(&self) -> bool {
+        self.menu
+            && matches!(
+                self.stage,
+                BugStage::Options | BugStage::Describe { .. } | BugStage::Saved { .. }
+            )
+    }
+
     /// The table clock pauses while the report is open.
     #[must_use]
     pub fn table_time(&self, now: u64) -> u64 {
@@ -145,15 +162,48 @@ impl State {
         true
     }
 
+    fn save(&mut self, context: &mut Effects<'_>) -> bool {
+        let BugStage::Describe {
+            region,
+            saving: false,
+            ..
+        } = self.stage
+        else {
+            return false;
+        };
+        if self.description.trim().is_empty() {
+            return false;
+        }
+        self.stage = BugStage::Describe {
+            region,
+            saving: true,
+            error: None,
+        };
+        context.request(Request::Save {
+            description: self.description.clone(),
+            ai: self.ai,
+            region,
+            window: self.selection_window,
+        });
+        true
+    }
+
     fn tick(&mut self, now: u64, window: Rect, context: &mut Effects<'_>) -> bool {
         match self.stage {
-            BugStage::Capturing { drawn } if drawn < CAPTURE_FRAMES => {
-                self.stage = BugStage::Capturing { drawn: drawn + 1 };
+            BugStage::Capturing { drawn, whole } if drawn < CAPTURE_FRAMES => {
+                self.stage = BugStage::Capturing {
+                    drawn: drawn + 1,
+                    whole,
+                };
             }
-            BugStage::Capturing { .. } => {
-                self.stage = BugStage::Select { drag: None };
-                if self.whole {
+            BugStage::Capturing { whole, .. } => {
+                if whole {
                     self.choose(window, window, context);
+                } else if self.menu {
+                    self.stage = BugStage::Options;
+                    context.request(Request::FocusOptions);
+                } else {
+                    self.stage = BugStage::Select { drag: None };
                 }
                 return true;
             }
@@ -181,10 +231,22 @@ impl State {
 pub enum Message {
     Open,
     Close,
-    Opened { now: u64, screen_open: bool },
+    Opened {
+        now: u64,
+        screen_open: bool,
+        menu: bool,
+    },
+    SelectRegion,
+    Options,
     Closed(u64),
-    Tick { now: u64, window: Rect },
-    Drag { pointer: Pointer, window: Rect },
+    Tick {
+        now: u64,
+        window: Rect,
+    },
+    Drag {
+        pointer: Pointer,
+        window: Rect,
+    },
     Whole(Rect),
     Ai,
     Description(String),
@@ -197,6 +259,7 @@ pub enum Request {
     Open,
     Close,
     FreezeFrame,
+    FocusOptions,
     FocusDescription,
     ClearFocus,
     Save {
@@ -258,15 +321,34 @@ impl Feature for BugReport {
         match message {
             Message::Open => context.request(Request::Open),
             Message::Close => context.request(Request::Close),
-            Message::Opened { now, screen_open } => {
+            Message::Opened {
+                now,
+                screen_open,
+                menu,
+            } => {
                 *state = State {
                     screen_open: *screen_open,
+                    menu: *menu,
                     frozen: Some(state.table_time(*now)),
                     behind: state.behind,
                     ..State::default()
                 };
                 context.request(Request::FreezeFrame);
                 return true;
+            }
+            Message::SelectRegion => {
+                if matches!(state.stage, BugStage::Options) {
+                    state.stage = BugStage::Select { drag: None };
+                    return true;
+                }
+            }
+            Message::Options => {
+                if state.menu && matches!(state.stage, BugStage::Select { .. }) {
+                    state.from = None;
+                    state.stage = BugStage::Options;
+                    context.request(Request::FocusOptions);
+                    return true;
+                }
             }
             Message::Closed(now) => {
                 if let Some(frozen) = state.frozen.take() {
@@ -276,8 +358,8 @@ impl Feature for BugReport {
             Message::Tick { now, window } => return state.tick(*now, *window, context),
             Message::Drag { pointer, window } => return state.drag(pointer, *window, context),
             Message::Whole(window) => match state.stage {
-                BugStage::Capturing { .. } => state.whole = true,
-                BugStage::Select { .. } => {
+                BugStage::Capturing { ref mut whole, .. } => *whole = true,
+                BugStage::Options | BugStage::Select { .. } => {
                     state.choose(*window, *window, context);
                     return true;
                 }
@@ -288,33 +370,14 @@ impl Feature for BugReport {
                 return true;
             }
             Message::Description(text) => state.description.clone_from(text),
-            Message::Save => {
+            Message::Save => return state.save(context),
+            Message::Saved(result) => {
                 let BugStage::Describe {
                     region,
-                    saving: false,
+                    saving: true,
                     ..
                 } = state.stage
                 else {
-                    return false;
-                };
-                if state.description.trim().is_empty() {
-                    return false;
-                }
-                state.stage = BugStage::Describe {
-                    region,
-                    saving: true,
-                    error: None,
-                };
-                context.request(Request::Save {
-                    description: state.description.clone(),
-                    ai: state.ai,
-                    region,
-                    window: state.selection_window,
-                });
-                return true;
-            }
-            Message::Saved(result) => {
-                let BugStage::Describe { region, .. } = state.stage else {
                     return false;
                 };
                 state.stage = match result {

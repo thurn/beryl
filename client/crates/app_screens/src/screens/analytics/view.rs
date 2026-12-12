@@ -12,8 +12,27 @@ use vellum_messages::Msg;
 /// The shade over the whole window, which takes every press meant for what is under it, and
 /// the panel in its middle.
 pub(super) fn analytics(input: &Inputs) -> Element {
+    let slot = match input.layout {
+        super::Layout::Panel(slot) => slot,
+        super::Layout::Card { compact } => {
+            let card = kit_ui::widgets::amethyst::Card::fit(input.window, compact);
+            let words = &input.words;
+            return card
+                .question(
+                    &words.format(&Msg::screen_analytics_title()),
+                    &words.format(&Msg::screen_analytics_body()),
+                    card.action(&words.format(&Msg::screen_no()))
+                        .on_press(Message::Answer(false)),
+                    card.action(&words.format(&Msg::screen_yes()))
+                        .on_press(Message::Answer(true)),
+                )
+                .name("analytics")
+                .modal()
+                .holds_focus();
+        }
+    };
     let window = input.window.size;
-    let bounds = input.layout.slot.rect;
+    let bounds = slot.rect;
     let panel = column()
         .name("analytics panel")
         .width(bounds.width.min(window.width))
