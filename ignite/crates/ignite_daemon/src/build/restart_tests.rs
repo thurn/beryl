@@ -91,6 +91,30 @@ fn a_restarted_manager_answers_a_failed_build_with_its_failure() {
     assert!(again.launcher.builds().is_empty());
 }
 
+/// A daemon that remembered a build whose compiler the machine killed drops that failure when
+/// it restarts, so the next request for the same inputs builds again.
+#[test]
+fn a_restarted_manager_drops_a_stored_failure_of_the_machine() {
+    let f = fixture("restart-killed", false);
+    let db = database(&f);
+    let f = stored(f, &db);
+    f.launcher.with(|s| s.failing = Some((Some(101), false)));
+    let BuildResult::Failed { output, .. } = f.manager.ensure(&tree(), "tests", &names(&["b"]))
+    else {
+        panic!("the build should fail");
+    };
+    fs::write(
+        &output,
+        "error: could not compile `b` (lib)\n\nCaused by:\n  process didn't exit successfully: `rustc` (signal: 9, SIGKILL: kill)\n",
+    )
+    .unwrap();
+
+    let again = restarted(&f, &db);
+    let answer = again.manager.ensure(&tree(), "tests", &names(&["b"]));
+    assert!(matches!(answer, BuildResult::Built { .. }), "{answer:?}");
+    assert_eq!(again.launcher.builds().len(), 1);
+}
+
 /// Forgetting a tree's builds also forgets them for the next daemon.
 #[test]
 fn forgetting_a_tree_clears_its_recorded_builds() {

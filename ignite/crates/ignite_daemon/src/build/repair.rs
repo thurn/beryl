@@ -589,6 +589,21 @@ pub fn reports_signal(run: &RunResult) -> bool {
         .is_some_and(|code| SIGNAL_EXIT_CODES.contains(&code))
 }
 
+/// Whether a failed build's output says the machine failed it (see [`MACHINE_FAULT`]). Cargo
+/// exits 101, not 137, when the operating system kills one of its compilers with `SIGKILL`, so
+/// [`reports_signal`] misses it. Such a failure is not remembered: the same inputs may well
+/// build, and a remembered one would fail every later landing of them in that tree without
+/// running Cargo again.
+pub fn reports_machine_fault(run: &RunResult) -> bool {
+    run.exit.is_some_and(|code| code != 0)
+        && fs::read_to_string(&run.output).is_ok_and(|output| machine_fault(&output))
+}
+
+/// Whether a failed build's output names a fault of the machine (see [`MACHINE_FAULT`]).
+pub fn machine_fault(output: &str) -> bool {
+    MACHINE_FAULT.iter().any(|text| output.contains(text))
+}
+
 /// Reports whether `run` ended partway and, if so, marks each target where it may have compiled
 /// so the next build there clears what it left unfinished.
 pub fn mark_if_ended(run: &RunResult, targets: &[PathBuf]) -> bool {
@@ -638,7 +653,7 @@ pub fn source_error(output: &str) -> bool {
     });
     diagnostic
         && compile_failure(output).is_some_and(|failure| !failure.damaged)
-        && !MACHINE_FAULT.iter().any(|text| output.contains(text))
+        && !machine_fault(output)
 }
 
 /// The sum of two commands' usage, for a build run twice.

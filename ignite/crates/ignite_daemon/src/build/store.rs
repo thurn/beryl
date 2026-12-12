@@ -6,7 +6,8 @@
 //! and written wherever the memory changes: when a build ends, and when a tree's builds are
 //! forgotten. A row whose product is no longer declared is dropped when read. So is a `held` row
 //! whose product's output directories are missing or empty, since those directories were
-//! deleted while no daemon watched, and a `failed` row whose output file is gone.
+//! deleted while no daemon watched, and a `failed` row whose output file is gone or names a fault
+//! of the machine, such as a compiler killed with `SIGKILL`.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -91,7 +92,12 @@ impl BuildManager {
                 state.held.insert(request, hash);
                 true
             }
-            (builds::FAILED, Some(output)) if PathBuf::from(output).is_file() => {
+            // A failure whose output names a machine fault, recorded before such failures were
+            // left unremembered, is dropped too (see `repair::reports_machine_fault`).
+            (builds::FAILED, Some(output))
+                if fs::read_to_string(output)
+                    .is_ok_and(|text| !super::repair::machine_fault(&text)) =>
+            {
                 state.failed.insert(request, (hash, PathBuf::from(output)));
                 true
             }

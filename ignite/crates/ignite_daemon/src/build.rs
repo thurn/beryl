@@ -18,7 +18,8 @@
 //! - The last build of the same product, packages and input hash in the tree exited with a
 //!   failing code: it returns that failure again without starting anything, since the same
 //!   inputs fail the same way. A build that a signal ended (including a wrapper that exited
-//!   with 128 plus the signal's number, see `repair::reports_signal`), that hung, or that a
+//!   with 128 plus the signal's number, see `repair::reports_signal`), whose compiler the
+//!   machine killed or starved (see `repair::reports_machine_fault`), that hung, or that a
 //!   previous daemon started (see `rejoin`) is not remembered, so the next request tries it
 //!   again. A request whose
 //!   [`BuildFor::retry_failure`] is set (`ignite check --rerun`) builds again whatever failure
@@ -593,7 +594,8 @@ impl BuildManager {
     /// The result of a build command that ended with `run`, whose compile units are in
     /// `units_file`, which it deletes. The flag is as for [`BuildManager::run_once`].
     fn outcome(run: RunResult, units_file: &Path, ended_partway: bool) -> (BuildResult, bool) {
-        let remember = !ended_partway && !repair::reports_signal(&run);
+        let remember =
+            !ended_partway && !repair::reports_signal(&run) && !repair::reports_machine_fault(&run);
         let RunResult {
             exit,
             output,

@@ -150,6 +150,29 @@ fn a_source_error_is_not_built_again() {
     assert_eq!(present(&debug.join("incremental")).len(), 2);
 }
 
+/// What Cargo printed when the operating system killed a compiler in a landing tree, shortened.
+/// Cargo itself exits 101.
+const KILLED_COMPILER: &str = "\
+error: could not compile `vellum_bench` (bin \"lucca-corpus\")
+
+Caused by:
+  process didn't exit successfully: `rustc-wrap clippy-driver rustc --crate-name lucca_corpus` (signal: 9, SIGKILL: kill)
+";
+
+/// A compiler killed by the machine says nothing about the inputs, so the next request for them
+/// builds again instead of returning the same failure.
+#[test]
+fn a_killed_compiler_is_not_remembered() {
+    let f = fixture("repair-killed", false);
+    f.launcher
+        .with(|s| s.fail_with.push_back(KILLED_COMPILER.to_owned()));
+    let killed = f.manager.ensure(&tree(), "tests", &names(&["b"]));
+    assert!(matches!(killed, BuildResult::Failed { .. }), "{killed:?}");
+    let built = f.manager.ensure(&tree(), "tests", &names(&["b"]));
+    assert!(matches!(built, BuildResult::Built { .. }), "{built:?}");
+    assert_eq!(f.launcher.builds().len(), 2);
+}
+
 /// Any failure of inputs that another tree built is this tree's own, so it is repaired.
 #[test]
 fn a_failure_of_inputs_another_tree_built_clears_the_crate() {
