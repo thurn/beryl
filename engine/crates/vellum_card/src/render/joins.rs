@@ -59,17 +59,17 @@ impl Ctx {
 
 /// Whether `effect`, or an instruction inside it that is optional, acts on the target `ix`.
 fn names_target(effect: &Effect, ix: SpecIx) -> bool {
-    match effect {
-        Effect::May { effect, .. } => names_target(effect, ix),
-        Effect::Sequence(effects) => effects.iter().any(|effect| names_target(effect, ix)),
-        _ => {
-            let operands = effect.operands();
-            [operands.objects, operands.to]
-                .into_iter()
-                .flatten()
-                .any(|objects| *objects == Objects::Target(ix))
-        }
+    if let Effect::May { effect, .. } = effect {
+        return names_target(effect, ix);
     }
+    if let Effect::Sequence(effects) = effect {
+        return effects.iter().any(|effect| names_target(effect, ix));
+    }
+    let operands = effect.operands();
+    [operands.objects, operands.to]
+        .into_iter()
+        .flatten()
+        .any(|objects| *objects == Objects::Target(ix))
 }
 
 impl Ctx {

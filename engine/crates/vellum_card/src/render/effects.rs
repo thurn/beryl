@@ -122,7 +122,7 @@ impl Ctx {
                     Objects::Target(n) if self.mentioned.get(n.index()) == Some(&true) => {
                         "that creature".to_owned()
                     }
-                    _ => self.objects(second),
+                    other => self.objects(other),
                 };
                 // Inside a "may", "[player] may have" goes before the bare verb: "you may have
                 // this creature fight that creature".
