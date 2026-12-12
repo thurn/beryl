@@ -105,9 +105,9 @@ fn a_special_action_is_a_captioned_way_from_the_hand() {
     assert_eq!(captions(option(cast)), Some(Vec::new()));
     assert_eq!(captions(option(plot)), Some(vec!["Plot".to_owned()]));
     assert_eq!(play.press(option(plot)), None);
-    assert!(
+    assert_eq!(
         play.named(SLICKSHOT_SHOW_OFF, ZoneName::Exile, Side::YOU)
-            .len()
-            == 1
+            .len(),
+        1
     );
 }

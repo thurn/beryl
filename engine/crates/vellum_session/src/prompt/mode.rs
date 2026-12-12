@@ -169,23 +169,8 @@ impl Mode {
             ShapeBody::Mode { selection, .. } => selection.clone(),
             _ => None,
         };
-        // An offered cast that pays a named way, such as a miracle trigger's cast for the
-        // miracle cost, shows the way's caption over the card as the chooser at priority
-        // does: "Cast With" over "Miracle {W}".
         let displays = if purpose == Purpose::CastOffer {
-            (decision.candidates.iter().zip(&buttons))
-                .filter_map(|(candidate, button)| {
-                    let Candidate::Cast { casting_costs, .. } = &candidate.option else {
-                        return None;
-                    };
-                    let captions: Vec<_> = casting_costs.iter().filter_map(cast_caption).collect();
-                    (!captions.is_empty()).then_some(WayDisplay {
-                        button: button.id,
-                        captions,
-                        level: None,
-                    })
-                })
-                .collect()
+            cast_offer_displays(decision, &buttons)
         } else {
             Vec::new()
         };
@@ -202,15 +187,12 @@ impl Mode {
                 .as_ref()
                 .is_some_and(|selection| selection.spree.is_some());
         let confirm = if spree {
-            buttons.push(spree_pay(selection.as_ref()));
-            if decision.cancellable {
-                buttons.push(labelled(
-                    ButtonId::Cancel,
-                    words.cancel.clone(),
-                    true,
-                    false,
-                ));
-            }
+            push_spree_actions(
+                &mut buttons,
+                selection.as_ref(),
+                decision.cancellable,
+                words,
+            );
             None
         } else if purpose == Purpose::Modes {
             if stage_pick {
@@ -453,6 +435,43 @@ fn spree_clicked(
             Clicked::Answers(Run::new(Purpose::Modes, steps))
         }
         _ => Clicked::Same,
+    }
+}
+
+/// An offered cast that pays a named way, such as a miracle trigger's cast for the miracle
+/// cost, shows the way's caption over the card as the chooser at priority does: "Cast With"
+/// over "Miracle {W}".
+fn cast_offer_displays(decision: &DecisionView, buttons: &[PromptButton]) -> Vec<WayDisplay> {
+    (decision.candidates.iter().zip(buttons))
+        .filter_map(|(candidate, button)| {
+            let Candidate::Cast { casting_costs, .. } = &candidate.option else {
+                return None;
+            };
+            let captions: Vec<_> = casting_costs.iter().filter_map(cast_caption).collect();
+            (!captions.is_empty()).then_some(WayDisplay {
+                button: button.id,
+                captions,
+                level: None,
+            })
+        })
+        .collect()
+}
+
+/// Appends a spree chooser's Pay button and, where the cast can be taken back, its Cancel.
+fn push_spree_actions(
+    buttons: &mut Vec<PromptButton>,
+    selection: Option<&ModeSelection>,
+    cancellable: bool,
+    words: &super::Words,
+) {
+    buttons.push(spree_pay(selection));
+    if cancellable {
+        buttons.push(labelled(
+            ButtonId::Cancel,
+            words.cancel.clone(),
+            true,
+            false,
+        ));
     }
 }
 
