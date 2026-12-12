@@ -34,6 +34,7 @@ from .card_facts import (
     Cards,
     ESCAPE,
     FACE_DOWN,
+    FACE_DOWN_WARD,
     KEEP_BY_TYPE,
     Unsupported,
     SYMBOLS,
@@ -252,8 +253,9 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
         out: JsonObject = {"op": "cast", "player": action["player"], "card": card}
         costs = cast(int, action["costs"])
         cost = casting_option(cards, card, costs, face) if costs else None
-        if face == FACE_DOWN:
-            if cost not in (None, "Morph"):
+        if face in (FACE_DOWN, FACE_DOWN_WARD):
+            # Forge casts any face-down card through its cast-face-down ability.
+            if cost not in (None, "Morph", "Megamorph", "Disguise"):
                 raise Unsupported(f"casting option {costs:#b} of face-down {card}")
             cost = "Morph"
         elif face or spell != card or cards.printed_name(card) != card:

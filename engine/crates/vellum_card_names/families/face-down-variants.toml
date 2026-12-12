@@ -1,0 +1,7 @@
+# The face-down variants beyond plain morph: megamorph, disguise, manifest and cloak, each a 2/2
+# face-down permanent turned face up for a cost (CR 701.40, CR 701.58, CR 702.37b, CR 702.168).
+# `face-down.toml` keeps measuring plain morph. Cloak and disguise add ward {2} to the face-down
+# permanent, whose ward listener only a game holding such a card indexes.
+cards = [
+    "Ransom Note",
+]

@@ -18,6 +18,7 @@ from .casting_facts import GRANTED_RETRACE
 from .card_facts import (
     DESIGNATIONS,
     FACE_DOWN,
+    FACE_DOWN_WARD,
     FREE,
     Cards,
     Json,
@@ -640,6 +641,8 @@ SPELL_SUFFIX = {
     "Mutate": " using Mutate",
     "Prototype": " using Prototype",
     "Morph": " using Morph",
+    "Megamorph": " using Megamorph",
+    "Disguise": " using Disguise",
     "Warp": " with Warp",
     "Blitz": " with Blitz",
     "Bestow": " using bestow",
@@ -658,11 +661,12 @@ class SpellCast:
 def spell_cast(cards: Cards, card: str, face: int, costs: int) -> SpellCast:
     """Select the XMage spell ability and leave the remaining costs to its choice queue."""
     name = cards.cast_face(card, face)
-    if face == FACE_DOWN:
-        morph = cards.casting_bit(card, "Morph", face)
+    if face in (FACE_DOWN, FACE_DOWN_WARD):
+        keyword = face_down_keyword(cards, card)
+        morph = cards.casting_bit(card, keyword, face)
         if costs and (morph is None or costs != 1 << morph):
             raise Unsupported(f"casting option {costs:#b} of face-down {card}")
-        return SpellCast(name + SPELL_SUFFIX["Morph"], name, FACE_DOWN, 0)
+        return SpellCast(name + SPELL_SUFFIX[keyword], name, FACE_DOWN, 0)
     if costs == FREE:
         # The regular spell ability opens XMage's alternative-cost menu.
         return SpellCast(name, name, face, costs)
@@ -686,9 +690,21 @@ def spell_cast(cards: Cards, card: str, face: int, costs: int) -> SpellCast:
         if keyword == "Fuse":
             printed = cards.printed_name(card)
             return SpellCast(f"fused {printed}", printed, face, 0)
-        selected = FACE_DOWN if keyword == "Morph" else face
+        selected = FACE_DOWN if keyword in FACE_DOWN_KEYWORDS else face
         return SpellCast(name + SPELL_SUFFIX[keyword], name, selected, 0)
     return SpellCast(command, name, face, costs)
+
+
+# The casting options that cast a card face down, each turned face up for its cost.
+FACE_DOWN_KEYWORDS = ("Morph", "Megamorph", "Disguise")
+
+
+def face_down_keyword(cards: Cards, card: str) -> str:
+    """The keyword `card` is cast face down with: morph, megamorph or disguise."""
+    for option in cards.casting(card):
+        if option["keyword"] in FACE_DOWN_KEYWORDS:
+            return cast(str, option["keyword"])
+    return "Morph"
 
 
 def return_cost_choice(who: str, card: str) -> str:
@@ -709,7 +725,7 @@ def turn_face_up_rule(cards: Cards, card: str, printed: str, morphed: bool) -> s
     if not morphed:
         return f"{printed}: Turn"
     for option in cards.casting(card):
-        if option["keyword"] != "Morph":
+        if option["keyword"] not in FACE_DOWN_KEYWORDS:
             continue
         cost = cast(Json, option.get("turn_up", {}))
         parts = cast(list[Json], cost.get("parts", []))

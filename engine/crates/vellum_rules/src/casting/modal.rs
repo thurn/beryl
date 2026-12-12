@@ -355,10 +355,13 @@ pub(super) fn decision<L: Layout>(
         .part(if costed { Part::CostedMode } else { Part::Pick })
         .count(u16::from(max_choose))
         .most(u16::from(max_choose - picks.len()));
-    Ok(
-        Decision::options(c.player, DecisionKind::Mode, list, prompt)
-            .about(Bitboard::single(entry.spell().expect("a spell").slot)),
-    )
+    // A spell's object, or the source of an activated ability (see CR 700.2a).
+    let about = entry
+        .spell()
+        .map(|spell| spell.slot)
+        .or_else(|| entry.source().map(|source| source.slot))
+        .map_or(Bitboard::EMPTY, Bitboard::single);
+    Ok(Decision::options(c.player, DecisionKind::Mode, list, prompt).about(about))
 }
 
 /// Applies one answer (`Opt::Number` or `Opt::Pass`) to a modal spell's mode prompt.

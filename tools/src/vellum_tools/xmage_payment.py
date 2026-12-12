@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import cast
 
-from .card_facts import FACE_DOWN, FREE, Cards, Json, Unsupported, made_by
+from .card_facts import FACE_DOWN, FACE_DOWN_WARD, FREE, Cards, Json, Unsupported, made_by
 from .mana_symbols import (
     SYMBOLS,
     has_priced_mana,
@@ -404,6 +404,8 @@ def cast_answers(
             "Fuse",
             "Prototype",
             "Morph",
+            "Megamorph",
+            "Disguise",
             "Warp",
             "Replicate",
             # Multikicker, like replicate, is asked as a count, not as a yes or no.
@@ -448,7 +450,7 @@ def cast_choices(
 ) -> list[str]:
     """The questions XMage asks about casting options during a priority cast."""
     lines: list[str] = []
-    if face == FACE_DOWN:
+    if face in (FACE_DOWN, FACE_DOWN_WARD):
         return []
     free = bool(costs & FREE)
     costs &= ~FREE

@@ -74,7 +74,8 @@ pub(crate) fn begin_activate<L: Layout>(
     } else if t.can(Capability::Phyrexian) && a.cost().mana.phyrexian() > 0 {
         CastStep::Phyrexian
     } else {
-        CastStep::TargetCount
+        // A modal ability's modes are chosen before its targets (see CR 700.2a).
+        crate::casting::modal::first(s, t, crate::casting::steps::top(s))
     };
     let mut c = Casting::new(player, CastKind::Activation, step);
     if t.can(Capability::AbilityCostReduction) {

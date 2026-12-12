@@ -19,6 +19,8 @@ GRANTED_RETRACE: int = FREE | ESCAPE
 
 # The scenario wire value of Vellum's FaceIx::DOWN.
 FACE_DOWN = 255
+# Face down with ward {2}: a cloaked permanent, or a spell cast with disguise.
+FACE_DOWN_WARD = 254
 
 # Every keyword a casting option's description may have, in the order of `OptionKind`.
 OPTION_KEYWORDS: tuple[str, ...] = (
@@ -52,6 +54,8 @@ OPTION_KEYWORDS: tuple[str, ...] = (
     "Multikicker",
     "Aftermath",
     "Gift",
+    "Megamorph",
+    "Disguise",
 )
 
 # The options that cast a card from its owner's graveyard (`CastingOption::from_graveyard`).
