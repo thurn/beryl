@@ -57,6 +57,12 @@ impl Ability {
         }
     }
 
+    /// Whether this is a saddle or station ability, in one comparison.
+    #[inline]
+    pub const fn taps_for_keyword(&self) -> bool {
+        matches!(self.of_kind, OfKind::Keyword(_))
+    }
+
     /// The N of a saddle ability ([`Ability::saddle`]).
     pub fn saddle_value(&self) -> Option<u8> {
         if !matches!(self.of_kind, OfKind::Keyword(ActivatedKeyword::Saddle)) {

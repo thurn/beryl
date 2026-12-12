@@ -462,7 +462,9 @@ impl<L: Layout> Policy<'_, L> {
         if RESTRICTED && let Some(worth) = self.limited_worth(slot, a) {
             return worth;
         }
-        if let Some(worth) = self.mount_worth(slot, a) {
+        if a.taps_for_keyword()
+            && let Some(worth) = self.mount_worth(slot, a)
+        {
             return worth;
         }
         // An Equipment that is already attached stays where it is: with two creatures to
