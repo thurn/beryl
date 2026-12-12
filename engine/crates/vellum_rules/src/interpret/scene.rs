@@ -9,6 +9,7 @@
 //! Implements: CR 107.1a, CR 107.1b, CR 109.5, CR 400.7e, CR 608.2h
 
 mod amounts;
+mod carried;
 mod conditions;
 pub(crate) mod party;
 
@@ -259,32 +260,6 @@ impl<L: Layout> Scene<'_, L> {
             self.s
                 .words_by(self.subject.of.source.map(|source| source.slot), self.words)
         })
-    }
-
-    /// The objects a delayed ability carried that still have the same incarnation.
-    /// See CR 603.7c: "if that object is no longer in the zone it's expected to be in at
-    /// the time the delayed triggered ability resolves, the ability won't affect it."
-    /// The cards a merged or melded permanent became in exile are found together
-    /// (see CR 713.8c).
-    #[cold]
-    #[inline(never)]
-    fn carried_objects(&self, only_yours: bool) -> Bitboard<L::Slot> {
-        let s = self.s;
-        let info = self.subject.info;
-        let carried = if info.carries_group() {
-            s.carried_group(info)
-        } else {
-            self.triggered_on()
-                .map_or(Bitboard::EMPTY, |object| s.exiled_together(object.slot))
-        };
-        if only_yours {
-            carried.filter(|slot| {
-                matches!(s.object(slot).zone(), Zone::Battlefield | Zone::Stack)
-                    && s.controller_or_owner(slot) == Some(self.you())
-            })
-        } else {
-            carried
-        }
     }
 
     /// What the ability triggered on, in its owner's `zone` ([`Objects::TriggeredOnIn`]):

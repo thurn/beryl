@@ -13,6 +13,7 @@ mod behavior;
 mod block_keywords;
 mod chapter;
 mod commander;
+mod companion;
 mod day_night;
 mod designation;
 mod inspect;
@@ -31,6 +32,7 @@ mod zones;
 pub use behavior::{Behavior, Custom, Says};
 pub use block_keywords::BUSHIDO_MOST;
 pub use commander::CommanderKeyword;
+pub use companion::DeckCondition;
 pub use designation::Designation;
 pub use keywords::DEVOUR_MOST;
 pub(crate) use keywords::{
@@ -46,7 +48,7 @@ pub use keywords::{
 pub use limit::Limit;
 pub use modal::{ExtraModes, Modal, Mode, ModePicks};
 use of_kind::OfKind;
-pub use of_kind::{DeckCondition, OpeningHand};
+pub use of_kind::OpeningHand;
 
 /// What kind of ability this is ([CR 113.3](https://yawgatog.com/resources/magic-rules/#R1133)):
 /// "There are four general categories of abilities": spell, activated, triggered and static.
