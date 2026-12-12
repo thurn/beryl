@@ -16,6 +16,13 @@ use crate::replay::StallReport;
 
 use super::{Boards, Game, on_board};
 
+/// How many decisions one turn of a player's game may make before the session reports it. It is
+/// five times the budget search plays under ([`Limits::DEFAULT`]), because a loop that wins
+/// the game, such as the agent casting a creature for free over and over to drain the player
+/// one life per lap, legally makes more decisions in one turn than a rollout is allowed, and
+/// is no fault. A runaway loop still passes this budget within moments.
+const REPORTED_DECISIONS_PER_TURN: u16 = 5 * Limits::DEFAULT.decisions_per_turn;
+
 impl Game {
     /// Each budget this game passed, once each, in the order the session found them: what a
     /// report of the game, such as one sent to telemetry, reads. A game resumed from its replay
@@ -38,7 +45,7 @@ impl Game {
         // A combo shortcut's run makes as many decisions as its loop needs, which no player
         // made by hand: the session counts the rest of the turn's.
         let decisions = decisions.saturating_sub(self.combos.excused(turn));
-        if !self.combos.running() && decisions > limits.decisions_per_turn {
+        if !self.combos.running() && decisions > REPORTED_DECISIONS_PER_TURN {
             self.report_stall(StallReason::DecisionsPerTurn, turn);
         }
         if turns > limits.turns {

@@ -1578,5 +1578,30 @@
     "seed": 111,
     "deck": "legacy-doomsday",
     "seat": 0
+  },
+  {
+    "seed": 23,
+    "deck": "legacy-doomsday",
+    "seat": 1
+  },
+  {
+    "seed": 32,
+    "deck": "dimir-hogaak",
+    "seat": 1
+  },
+  {
+    "seed": 70,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 97,
+    "deck": "legacy-omni-aluren",
+    "seat": 1
+  },
+  {
+    "seed": 137,
+    "deck": "forgetful-fish",
+    "seat": 1
   }
 ]
