@@ -3,10 +3,11 @@
 //! Implements: none. Reads cost filters for the rules declared by the parent module.
 
 use crate::bitboard::Bitboard;
-use crate::card::{Chosen, CostAction, Measure, Words};
+use crate::card::{Chosen, CostAction, Measure, Purpose, Words};
 use crate::filter::Evaluate;
 use crate::ids::Seat;
 use crate::layout::Layout;
+use crate::state::CounterKind;
 use crate::state::{State, Zone, ZoneKey};
 use crate::table::GameTable;
 
@@ -131,5 +132,31 @@ pub(in crate::casting) fn payable_through<L: Layout>(
             n,
         ),
         Measure::ForGeneric(_) | Measure::ForMana => true,
+    }
+}
+
+/// What a player is asked as they choose the objects of a part: the prompts that exist are
+/// crew's, a waterbend cost's, delve's and the objects taken by other costs.
+pub(crate) fn purpose(action: CostAction, chosen: &Chosen) -> Purpose {
+    match (action, chosen.measure) {
+        (CostAction::Tap, Measure::TotalPower(_)) => Purpose::Crew,
+        (CostAction::Tap, Measure::ForMana) => Purpose::Convoke,
+        (CostAction::Tap, Measure::ForGeneric(_))
+            if crate::casting::convoke::improvises(action, chosen) =>
+        {
+            Purpose::Improvise
+        }
+        (CostAction::Tap, Measure::ForGeneric(_)) => Purpose::Waterbend,
+        (CostAction::Exile, Measure::ForGeneric(_)) => Purpose::Delve,
+        (CostAction::Exile, Measure::Count(_) | Measure::CardTypes(_)) if chosen.other => {
+            Purpose::ExileOtherCost
+        }
+        (CostAction::Exile, Measure::Count(_) | Measure::CardTypes(_)) => Purpose::ExileCost,
+        (CostAction::ReturnToHand, Measure::Count(_)) => Purpose::ReturnToHandCost,
+        (CostAction::Sacrifice, Measure::Count(_)) => Purpose::Sacrifice,
+        (CostAction::PutCounters(CounterKind::MinusOne, _), Measure::Count(_)) => Purpose::Blight,
+        (CostAction::Tap | CostAction::PutCounters(..), Measure::Count(_)) => Purpose::Choose,
+        (CostAction::Discard, Measure::Count(_)) => Purpose::Discard,
+        _ => unreachable!("the card table refuses a cost the engine cannot pay"),
     }
 }

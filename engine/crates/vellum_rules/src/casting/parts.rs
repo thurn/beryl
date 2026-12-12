@@ -45,7 +45,7 @@ mod source;
 
 pub(in crate::casting) use eligibility::payable_through;
 use eligibility::power_of;
-pub(crate) use eligibility::{candidates, candidates_through, payable};
+pub(crate) use eligibility::{candidates, candidates_through, payable, purpose};
 pub(crate) use materials::materials_payable;
 pub(crate) use player_counters::{
     counter_parts_fit, counter_payment_fits, pay_player_counter_count, pay_player_counters,
@@ -526,30 +526,6 @@ fn choices<L: Layout>(
         }
         _ => collapse(s, completable),
     })
-}
-
-/// What a player is asked as they choose the objects of a part: the prompts that exist are
-/// crew's, a waterbend cost's, delve's and the objects taken by other costs.
-pub(crate) fn purpose(action: CostAction, chosen: &Chosen) -> Purpose {
-    match (action, chosen.measure) {
-        (CostAction::Tap, Measure::TotalPower(_)) => Purpose::Crew,
-        (CostAction::Tap, Measure::ForMana) => Purpose::Convoke,
-        (CostAction::Tap, Measure::ForGeneric(_)) if convoke::improvises(action, chosen) => {
-            Purpose::Improvise
-        }
-        (CostAction::Tap, Measure::ForGeneric(_)) => Purpose::Waterbend,
-        (CostAction::Exile, Measure::ForGeneric(_)) => Purpose::Delve,
-        (CostAction::Exile, Measure::Count(_) | Measure::CardTypes(_)) if chosen.other => {
-            Purpose::ExileOtherCost
-        }
-        (CostAction::Exile, Measure::Count(_) | Measure::CardTypes(_)) => Purpose::ExileCost,
-        (CostAction::ReturnToHand, Measure::Count(_)) => Purpose::ReturnToHandCost,
-        (CostAction::Sacrifice, Measure::Count(_)) => Purpose::Sacrifice,
-        (CostAction::PutCounters(CounterKind::MinusOne, _), Measure::Count(_)) => Purpose::Blight,
-        (CostAction::Tap | CostAction::PutCounters(..), Measure::Count(_)) => Purpose::Choose,
-        (CostAction::Discard, Measure::Count(_)) => Purpose::Discard,
-        _ => unreachable!("the card table refuses a cost the engine cannot pay"),
-    }
 }
 
 /// The question of [`CastStep::Objects`].
