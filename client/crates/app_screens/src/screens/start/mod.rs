@@ -3,6 +3,7 @@
 //! ladder's champion.
 
 mod keys;
+pub mod menu;
 mod view;
 
 pub use keys::{KeyInputs, SHORTCUTS, press as shortcut_press};
@@ -162,10 +163,13 @@ enum Waiting {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Message {
+    Menu(menu::MenuAction),
     Agents(Vec<AgentView>, bool),
     /// A view arrived from a session newer than any the client had shown: the first view at
     /// launch, or the first of a game just started.
-    NewSession,
+    NewSession {
+        resuming: bool,
+    },
     /// The session refused the game the start button asked for: nothing is waited for any
     /// more, and the form stays as it was.
     StartRefused,
@@ -227,6 +231,7 @@ pub enum Command {
 }
 
 pub enum Request {
+    Menu(menu::MenuAction),
     Open(Screen),
     /// Show the start screen until a session view arrives.
     AwaitGame,
@@ -240,6 +245,7 @@ pub enum Request {
 
 #[derive(Clone, Copy)]
 pub struct Inputs<'a> {
+    pub page: Option<menu::Page>,
     pub tooltip: kit_base::data::flat::Tooltip,
     pub window: Window,
     pub column: Option<ScreenColumn>,
@@ -254,6 +260,7 @@ pub struct Inputs<'a> {
 
 #[derive(PartialEq)]
 pub struct ViewKey {
+    page: Option<menu::Page>,
     tooltip: kit_base::data::flat::Tooltip,
     window: Window,
     column: Option<ScreenColumn>,
@@ -283,6 +290,13 @@ impl Feature for StartScreen {
         context: &mut Context<'_, Command, Request>,
     ) -> bool {
         match message {
+            Message::Menu(action) => {
+                if state.dealing() {
+                    return false;
+                }
+                context.request(Request::Menu(*action));
+                return false;
+            }
             Message::Agents(agents, before_view) => {
                 state.agent = agents.first().map(|agent| agent.name.clone());
                 if *before_view {
@@ -290,13 +304,14 @@ impl Feature for StartScreen {
                     context.request(Request::AwaitGame);
                 }
             }
-            Message::NewSession => {
+            Message::NewSession { resuming } => {
                 match std::mem::take(&mut state.waiting) {
                     Waiting::Deal => {
                         context.request(Request::EnterGame);
                         return true;
                     }
                     Waiting::Resume => context.request(Request::ResumeGame),
+                    Waiting::Nothing if *resuming => context.request(Request::ResumeGame),
                     Waiting::Nothing => {}
                 }
                 return false;
@@ -366,6 +381,7 @@ impl Feature for StartScreen {
 
     fn view_key(_: &State, inputs: &Inputs) -> ViewKey {
         ViewKey {
+            page: inputs.page,
             tooltip: inputs.tooltip,
             window: inputs.window,
             column: inputs.column,

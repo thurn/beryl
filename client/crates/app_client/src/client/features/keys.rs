@@ -209,7 +209,7 @@ pub(super) fn lobby(client: &mut Client, pressed: Pressed) -> Option<KeyResponse
 
 pub(super) fn start(client: &mut Client, pressed: Pressed) -> Option<KeyResponse<Action>> {
     let screen = client.features.screen;
-    if !client.screen_shown(screen) {
+    if !client.screen_shown(screen) || client.menu_page().is_some() {
         return None;
     }
     let in_progress = start::in_progress(client.show.latest().map(|update| &update.view));

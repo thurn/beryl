@@ -217,7 +217,8 @@ pub(super) struct Features {
     pub screen_cards: super::viewing::ScreenCards,
     pub screen: Screen,
     pub music: Option<Music>,
-    pub shown: (Screen, Option<Sheet>),
+    pub menu: Option<super::menu::Menu>,
+    pub shown: (Screen, Option<Sheet>, Option<start::menu::Page>),
     pub prompts: prompts::router::Router,
     /// The layer's waiting elements draw and take input after playback settles.
     /// The bug report opens the layer even while it freezes the table.
@@ -274,7 +275,8 @@ impl Default for Features {
             screen_cards: super::viewing::ScreenCards::default(),
             screen: Screen::Game,
             music: None,
-            shown: (Screen::Game, None),
+            menu: None,
+            shown: (Screen::Game, None, None),
             prompts: prompts::router::Router::default(),
             layer_open: false,
             result_fx: game_hud::screens::game_over::fx::ResultFx::default(),

@@ -386,6 +386,12 @@ impl Client {
         {
             return Some(KeyResponse::Action(action));
         }
+        if self.features.sheet.is_none() && self.menu_page().is_some() {
+            use app_screens::screens::start::{Message, menu::MenuAction};
+            return Some(KeyResponse::Action(Action::new(Message::Menu(
+                MenuAction::Back,
+            ))));
+        }
         if self.table_escape() {
             return Some(KeyResponse::Handled);
         }

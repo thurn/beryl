@@ -39,8 +39,9 @@ impl Client {
         self.load_pending_story();
         // The element a gesture began on is gone with the screen or sheet it was on.
         let sheet = self.features.sheet;
-        if self.features.shown != (self.features.screen, sheet) {
-            self.features.shown = (self.features.screen, sheet);
+        let shown = (self.features.screen, sheet, self.menu_page());
+        if self.features.shown != shown {
+            self.features.shown = shown;
             self.refresh_frame_rates();
             self.cancel_gesture();
             self.routes.scrolling.cancel();
@@ -131,6 +132,7 @@ impl Client {
                     .screen_element(game_hud::screens::opening::coin::NAME)
             })
             .flatten();
+        self.restore_menu_position();
         self.focus_waiting();
         self.layer.scroll_to_end(game_hud::hud::log::LIST);
         self.place_shown();

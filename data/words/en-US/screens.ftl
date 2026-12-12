@@ -13,6 +13,21 @@
 ###   { other-message-id }. Lists and possessives come from the formatter's functions.
 ### - Text that is data (a card's name, a player's name) is a variable, never a message.
 
+# Composed: the title of the main menu.
+screen-vellum = Vellum
+
+# Composed: the game setup page.
+screen-single-player = Single Player
+
+# Composed: the manual table directory.
+screen-multiplayer = Multiplayer
+
+# Composed: the application information page.
+screen-about = About
+
+# Composed: the directory of utilities under About.
+screen-developer-tools = Developer Tools
+
 # Composed: the label of the gear button that opens the settings, and the settings sheet's title.
 screen-settings = Settings
 

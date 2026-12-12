@@ -8,6 +8,7 @@ use app_client::command::{Reply, Request};
 use app_client::driver::{Duration, OPEN, Page, Recording};
 use app_client::{Client, Config};
 use app_client::{Failure, Input};
+use app_screens::screens::Screen;
 use kit_base::data::Data;
 use kit_frame::frame::StateBits;
 use kit_probe::agent::{self, Rule, TreeOptions};
@@ -739,4 +740,60 @@ fn the_gallery_builds_its_story_only_when_shown_within_a_small_stack() {
         page.find("region \"Story preview\"");
         assert!(page.frame().inset.is_some());
     });
+}
+
+#[test]
+fn the_menu_preview_restores_nested_openers_and_keeps_the_form_draft() {
+    use kit_ui::input::Nav;
+
+    let mut page = page(vec![
+        FixtureMessage::response(LIST_AGENTS, &agents()),
+        FixtureMessage::Event {
+            event: OPEN.to_owned(),
+            payload: "amethyst".into(),
+        },
+    ]);
+    for name in ["Single Player", "Multiplayer", "Settings", "About"] {
+        page.find(&format!("button \"{name}\""));
+    }
+    page.nav(Nav::Cancel);
+    page.still();
+    page.press("button \"About\"");
+    page.still();
+    page.press("button \"Developer Tools\"");
+    page.still();
+    page.find("button \"Gallery\"");
+    page.nav(Nav::Cancel);
+    page.still();
+    assert_eq!(page.client_mut().handoff()["focus"], "Developer Tools");
+    page.press("button \"close\"");
+    page.still();
+    assert_eq!(page.client_mut().handoff()["focus"], "About");
+    page.press("button \"Single Player\"");
+    page.still();
+    page.press("toggle \"Fair deal\"");
+    page.press("button \"close\"");
+    page.still();
+    page.press("button \"Single Player\"");
+    page.still();
+    assert_eq!(page.client_mut().handoff()["start"]["fair"], false);
+    assert_eq!(replies(&page), 0);
+}
+
+#[test]
+fn a_saved_game_before_the_agents_replaces_a_preview() {
+    let mut view = ViewBuilder::sample();
+    view.script(ScriptBuilder::reset().build());
+    let mut update = view.update();
+    update.view.status = Status::Thinking;
+    let mut page = page(vec![
+        FixtureMessage::response(LIST_AGENTS, &agents()),
+        FixtureMessage::Event {
+            event: OPEN.to_owned(),
+            payload: "amethyst".into(),
+        },
+        FixtureMessage::game_update(&update),
+    ]);
+    assert_eq!(page.client_mut().screen(), Screen::Game);
+    assert!(page.try_find("button \"Single Player\"").is_err());
 }

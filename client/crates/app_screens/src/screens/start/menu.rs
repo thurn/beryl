@@ -1,0 +1,38 @@
+//! Destinations inside the start screen. The client owns the return path. Form
+//! edits stay in their feature slots for the lifetime of the visit.
+
+use vellum_messages::Msg;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    Home,
+    SinglePlayer,
+    Multiplayer,
+    About,
+    DeveloperTools,
+}
+
+impl Page {
+    /// The same message names the button on the parent and the page it opens.
+    #[must_use]
+    pub fn title(self) -> Msg {
+        match self {
+            Self::Home => Msg::screen_vellum(),
+            Self::SinglePlayer => Msg::screen_single_player(),
+            Self::Multiplayer => Msg::screen_multiplayer(),
+            Self::About => Msg::screen_about(),
+            Self::DeveloperTools => Msg::screen_developer_tools(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuAction {
+    /// Only the story driver supplies this entry until the menu replaces Start.
+    Preview,
+    Visit(Page),
+    Back,
+}
+
+/// Name of the scrollable region whose position follows the current page.
+pub const BODY: &str = "menu body";

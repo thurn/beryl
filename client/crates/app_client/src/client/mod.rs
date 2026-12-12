@@ -21,6 +21,7 @@ mod features;
 pub use features::internal_tests as feature_tests;
 mod handoff;
 mod hold;
+mod menu;
 mod retry;
 pub use features::{FeatureInfo, composed_features, registered_features};
 pub use retry::UpdateCheck;
@@ -369,7 +370,12 @@ impl Client {
         // Session numbers only grow, so a newer one is a game the client has not shown yet.
         let new_session = self.session.is_none_or(|shown| update.session > shown);
         if new_session {
-            self.update_start(&start::Message::NewSession);
+            // The first live view can precede the list of opponents. In that
+            // order Start has not yet been told to expect a resumed game.
+            let resuming = self.views == 0
+                && self.features.menu.is_some()
+                && start::in_progress(Some(&update.view));
+            self.update_start(&start::Message::NewSession { resuming });
             self.features.companion_inspected = None;
         }
         self.views += 1;

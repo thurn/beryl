@@ -4,6 +4,8 @@
 //! fair-deal box and the buttons, the manual tables' entries (`table_entries`) and the export of
 //! bug reports, and the sound button in the corner.
 
+mod menu;
+
 use vellum_messages::Msg;
 use vellum_protocol::SessionId;
 use vellum_protocol::{COMMANDER_FORMAT, DECKS};
@@ -46,6 +48,9 @@ pub(super) const LABEL: TypeStyle = type_style::START_LABEL;
 /// What the start screen shows, including the testing shortcut when recordings are available.
 #[must_use]
 pub(super) fn start(state: &State, input: &Inputs) -> Element {
+    if let Some(page) = input.page {
+        return menu::view(page, state, input);
+    }
     if let Some(layout) = input.column {
         return start_column(state, input, layout);
     }

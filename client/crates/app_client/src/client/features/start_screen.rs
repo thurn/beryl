@@ -41,7 +41,9 @@ impl Mounted for StartScreen {
     fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
         let (has_recordings, entries) = inputs.start?;
         let in_progress = start::in_progress(inputs.view);
+        let page = features.menu.as_ref().map(|menu| menu.page);
         Some(features.slot::<Self>().view(start::Inputs {
+            page,
             tooltip: inputs.hud.data.flat.tooltip,
             window: inputs.window,
             column: inputs.profile.screen_column(),
@@ -67,6 +69,7 @@ impl Mounted for StartScreen {
 
     fn request(client: &mut Client, request: Self::Request) -> bool {
         match request {
+            start::Request::Menu(action) => client.navigate_menu(action),
             start::Request::Open(screen) => {
                 client.features.screen = screen;
                 client.change_sheet(None)
@@ -80,6 +83,9 @@ impl Mounted for StartScreen {
                 client.change_sheet(None)
             }
             start::Request::ResumeGame => {
+                if client.features.menu.take().is_some() {
+                    client.change_sheet(None);
+                }
                 client.features.screen = Screen::Game;
                 true
             }
