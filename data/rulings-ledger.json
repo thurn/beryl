@@ -10666,6 +10666,15 @@
       ]
     }
   ],
+  "Vela the Night-Clad": [
+    {
+      "published_at": "2012-06-01",
+      "hash": "3f3e327fc68d",
+      "scenario": [
+        "Vela dying with two other creatures drains three"
+      ]
+    }
+  ],
   "Venerated Loxodon": [
     {
       "published_at": "2018-10-05",
@@ -11438,6 +11447,15 @@
       "published_at": "2021-03-19",
       "hash": "23502378c077",
       "covered": "Trigger::casts"
+    }
+  ],
+  "Zhao Zilong, Tiger General": [
+    {
+      "published_at": "2009-10-01",
+      "hash": "3fc926b7999c",
+      "scenario": [
+        "Horsemanship can't be blocked by flying or reach"
+      ]
     }
   ]
 }
