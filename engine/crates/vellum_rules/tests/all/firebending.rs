@@ -190,11 +190,17 @@ impl Game {
         }
     }
 
-    /// Passes and declares no blockers until the first decision of `step`.
+    /// Passes and declares no blockers until the active player's priority in `step`, which a
+    /// breakpoint asks for even when they could only pass.
     fn advance_to(&mut self, step: TurnStep) {
+        let turn = self.s.turn().number();
+        self.s.set_profile(Profile {
+            breakpoint: Some(Breakpoint { turn, step }),
+            ..Profile::EXACT
+        });
         loop {
             let d = self.decide();
-            if self.s.turn().step() == step {
+            if self.s.turn().step() == step && d.kind == DecisionKind::Priority {
                 self.pending = Some(d);
                 return;
             }
