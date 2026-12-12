@@ -161,9 +161,9 @@ pub(crate) fn begin_cast<L: Layout>(
     };
     let mut c = Casting {
         from,
-        from_graveyard_permission,
         ..Casting::new(player, kind, announcing(s, t, free))
-    };
+    }
+    .with_graveyard_permission(from_graveyard_permission);
     // Cards are spliced onto the spell as it is announced, before its modes and targets
     // (see CR 601.2b): "If the player wishes to splice any cards onto the spell (see rule
     // 702.47), they reveal those cards in their hand."
@@ -211,7 +211,8 @@ fn settle_optional_payment<L: Layout>(
         | CastStep::Modes(_)
         | CastStep::DivideDamage { .. }
         | CastStep::Splice
-        | CastStep::Emerge => Ok(()),
+        | CastStep::Emerge
+        | CastStep::CostChoice => Ok(()),
     }
 }
 
@@ -268,7 +269,8 @@ pub(super) fn advance<L: Layout>(
             | CastStep::Objects(_)
             | CastStep::Outlet { .. }
             | CastStep::Splice
-            | CastStep::Emerge => {
+            | CastStep::Emerge
+            | CastStep::CostChoice => {
                 break;
             }
             CastStep::TargetCount | CastStep::Target { .. } => {
@@ -333,12 +335,16 @@ pub(super) fn finish_announcing<L: Layout>(
 ///
 /// [CR 601.2h](https://yawgatog.com/resources/magic-rules/#R6012h): "The player pays the
 /// total cost."
-fn begin_payment<L: Layout>(
+pub(super) fn begin_payment<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
-    c: Casting<L>,
+    mut c: Casting<L>,
 ) -> Result<(), Full> {
+    // A choice of costs is made before the total cost is found (see CR 601.2b).
+    if super::cost_choice::pending(s, t, &c) && !super::cost_choice::settle(s, t, &mut c)? {
+        return Ok(());
+    }
     // An emerge cost's permanent is chosen before the total cost is found (see CR 702.119c).
     if t.can(Capability::MovesPermanentToCast) && super::emerge::asks(s, t, &c) {
         super::emerge::ask(s, c);
@@ -458,7 +464,7 @@ pub(super) fn finish<L: Layout>(
     if t.can(Capability::TracksSpellCasts) {
         count_spell(s, t)?;
     }
-    if c.from_graveyard_permission
+    if c.from_graveyard_permission()
         && let StackItem::Spell { card, face, .. } = top(s).item
     {
         let x = top(s).x;
@@ -571,6 +577,7 @@ pub(crate) fn decision<L: Layout>(
         CastStep::Replicate { most } => replicate::decision(t, top(s), c.player, most)?,
         CastStep::Splice => super::splice::decision(s, t, c)?,
         CastStep::Emerge => super::emerge::decision(s, t, c)?,
+        CastStep::CostChoice => super::cost_choice::decision(s, t, c)?,
         CastStep::Modes(picks) => super::modal::decision(s, t, c, picks)?,
         CastStep::TargetCount => {
             let entry = top(s);
@@ -682,6 +689,7 @@ pub(crate) fn perform<L: Layout>(
             super::emerge::choose(s, t, &mut c, option, object)?;
             return begin_payment(s, t, sink, c);
         }
+        CastStep::CostChoice => return super::cost_choice::perform(s, t, sink, c, option),
         CastStep::Modes(picks) => {
             let x = super::costs::announces_x(t, top(s), c.free());
             c.step = super::modal::answer(s, t, &c, picks, option, x)?;

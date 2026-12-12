@@ -3,6 +3,7 @@
 
 use super::Ctx;
 use super::words::mana_text;
+use crate::CounterKind;
 use crate::cost::{CastingKind, CastingOption, CostAction};
 
 impl Ctx {
@@ -97,5 +98,9 @@ pub(super) fn paid_object(action: CostAction) -> &'static str {
         CostAction::Exile => "the exiled card",
         CostAction::Reveal => "the revealed card",
         CostAction::RemoveCounter(_) | CostAction::RemoveCounters(..) => "it",
+        // CR 701.68c: "This phrase refers to the object that the player who was instructed to
+        // blight chose to put -1/-1 counters on when blighting."
+        CostAction::PutCounters(CounterKind::MinusOne, _) => "the blighted creature",
+        CostAction::PutCounters(..) => "the chosen creature",
     }
 }

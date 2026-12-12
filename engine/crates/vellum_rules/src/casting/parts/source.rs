@@ -126,7 +126,7 @@ pub(super) fn pay_with_source<L: Layout>(
             }
             Ok(())
         }
-        CostAction::ReturnToHand => {
+        CostAction::ReturnToHand | CostAction::PutCounters(..) => {
             unreachable!("the card table refuses a cost the engine cannot pay")
         }
     }

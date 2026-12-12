@@ -2,7 +2,7 @@
 
 use crate::ability::{Ability, Behavior};
 use crate::continuous::{AbilitySources, Governed, LayerSpec, Modification, Replaced, Rewrite};
-use crate::cost::{Cost, CostPart};
+use crate::cost::{Cost, CostAction, CostPart};
 use crate::counter::CounterKind;
 use crate::filter::Filter;
 use crate::trigger::Subject;
@@ -212,12 +212,19 @@ impl Ability {
 impl CostPart {
     pub(super) fn walk(&self, visit: Visit) {
         match self {
+            CostPart::This(CostAction::PutCounters(kind, _)) => visit(Node::PlacedCounter(*kind)),
             CostPart::This(_)
             | CostPart::Loyalty(_)
             | CostPart::Life(_)
             | CostPart::PayCounters(..)
             | CostPart::DiscardHand => {}
-            CostPart::Chosen(_, chosen) | CostPart::Materials(chosen) => chosen.filter.walk(visit),
+            CostPart::Chosen(action, chosen) => {
+                if let CostAction::PutCounters(kind, _) = action {
+                    visit(Node::PlacedCounter(*kind));
+                }
+                chosen.filter.walk(visit);
+            }
+            CostPart::Materials(chosen) => chosen.filter.walk(visit),
             CostPart::OneOf(costs) => {
                 for part in costs.iter().flat_map(Cost::parts) {
                     part.walk(visit);

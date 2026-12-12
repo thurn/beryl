@@ -243,14 +243,36 @@ impl Ctx {
                 kind.name(),
                 self.this
             ),
+            CostPart::This(CostAction::PutCounters(kind, n)) => format!(
+                "put {} on {}",
+                if n == 1 {
+                    format!("{} counter", with_article(kind.name()))
+                } else {
+                    format!("{} {} counters", number(n), kind.name())
+                },
+                self.this
+            ),
             CostPart::Chosen(action, chosen) => return self.chosen(action, chosen),
             CostPart::Materials(chosen) => return self.materials(chosen),
             CostPart::Loyalty(_) => return None,
             CostPart::Life(n) => format!("pay {n} life"),
             CostPart::PayCounters(kind, n) => counter_payment(kind, n),
             CostPart::DiscardHand => "discard your hand".to_owned(),
+            // "blight 2 or pay {1}": an alternative of mana alone is paid, and each other is
+            // its instructions.
             CostPart::OneOf(costs) => {
-                let each: Vec<String> = costs.iter().map(|c| self.cost_text(c)).collect();
+                let each: Vec<String> = costs
+                    .iter()
+                    .map(|c| {
+                        if c.parts().is_empty() {
+                            format!("pay {}", mana_text_in_pair_order(c.mana))
+                        } else if c.mana.is_zero() {
+                            list(&self.cost_actions(*c), "and")
+                        } else {
+                            self.cost_text(c)
+                        }
+                    })
+                    .collect();
                 list(&each, "or")
             }
         })
@@ -260,6 +282,9 @@ impl Ctx {
     /// "exile a blue card from your hand", "tap any number of untapped creatures you
     /// control with total power 5 or more".
     fn chosen(&mut self, action: CostAction, chosen: Chosen) -> Option<String> {
+        if let CostAction::PutCounters(kind, n) = action {
+            return self.put_counters(kind, n, chosen);
+        }
         let verb = match action {
             CostAction::Tap => "tap",
             CostAction::Sacrifice => "sacrifice",
@@ -269,6 +294,7 @@ impl Ctx {
             CostAction::Reveal => "reveal",
             CostAction::RemoveCounter(_) => "remove a counter from",
             CostAction::RemoveCounters(..) => "remove counters from",
+            CostAction::PutCounters(..) => unreachable!("said by `put_counters`"),
         };
         let kind = match chosen.zone {
             Zone::Battlefield | Zone::Nowhere | Zone::Stack => Kind::Permanent,
@@ -310,6 +336,20 @@ impl Ctx {
             | Measure::AtLeast(_) => String::new(),
         };
         Some(format!("{verb} {things}{from}{among}"))
+    }
+
+    /// "blight 2" (see CR 701.68a), or "put a +1/+1 counter on a creature you control".
+    fn put_counters(&mut self, kind: CounterKind, n: u8, chosen: Chosen) -> Option<String> {
+        if chosen == blight_chosen() && kind == CounterKind::MinusOne {
+            return Some(format!("blight {n}"));
+        }
+        let things = self.chosen_things(chosen, Kind::Permanent)?;
+        let counters = if n == 1 {
+            format!("{} counter", with_article(kind.name()))
+        } else {
+            format!("{} {} counters", number(n), kind.name())
+        };
+        Some(format!("put {counters} on {things} you control"))
     }
 
     fn chosen_things(&mut self, chosen: Chosen, kind: Kind) -> Option<String> {
@@ -356,6 +396,35 @@ impl Ctx {
             format!("exile {permanents} you control and/or {cards} from your graveyard")
         })
     }
+}
+
+/// The objects blight chooses: one creature its payer controls (CR 701.68a).
+fn blight_chosen() -> Chosen {
+    match CostPart::blight(1) {
+        CostPart::Chosen(_, chosen) => chosen,
+        _ => unreachable!("blight chooses a creature"),
+    }
+}
+
+/// Blight's reminder text, for a cost with a blight part among its parts or their alternatives:
+/// "(To blight 2, put two -1/-1 counters on a creature you control.)".
+pub(super) fn blight_reminder(parts: &[CostPart]) -> Option<String> {
+    parts.iter().find_map(|part| match part {
+        CostPart::Chosen(CostAction::PutCounters(CounterKind::MinusOne, n), chosen)
+            if *chosen == blight_chosen() =>
+        {
+            let counters = if *n == 1 {
+                "a -1/-1 counter".to_owned()
+            } else {
+                format!("{} -1/-1 counters", number(*n))
+            };
+            Some(format!(
+                "(To blight {n}, put {counters} on a creature you control.)"
+            ))
+        }
+        CostPart::OneOf(costs) => costs.iter().find_map(|c| blight_reminder(c.parts())),
+        _ => None,
+    })
 }
 
 /// A cost as Oracle text writes it: "{2}, {T}", "Sacrifice three creatures", "Pay 3 life".

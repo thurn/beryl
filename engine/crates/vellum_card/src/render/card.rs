@@ -196,8 +196,10 @@ fn opening_paragraphs(
     }
     if !face.additional_cost.is_empty() {
         let actions = ctx.cost_actions(Cost::of_parts(face.additional_cost));
+        let reminder = super::costs::blight_reminder(face.additional_cost)
+            .map_or_else(String::new, |reminder| format!(" {reminder}"));
         lines.push(format!(
-            "As an additional cost to cast this spell, {}.",
+            "As an additional cost to cast this spell, {}.{reminder}",
             list(&actions, "and")
         ));
     }

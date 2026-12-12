@@ -125,6 +125,12 @@ pub enum CostAction {
     ///
     /// [CR 118.3]: https://yawgatog.com/resources/magic-rules/#R1183
     RemoveCounters(CounterKind, u8),
+    /// "Put N [kind] counters on" it: every counter on the one object chosen, as blight's
+    /// ([CR 701.68a](https://yawgatog.com/resources/magic-rules/#R70168a)): "To 'blight N'
+    /// means to put N -1/-1 counters on a creature you control." Also "Put a +1/+1 counter on a
+    /// creature you control" as a cost, as Blighted Blackthorn's and Bogslither's Embrace's
+    /// blight and the +1/+1 cost of Ral's Reinforcements.
+    PutCounters(CounterKind, u8),
 }
 
 /// The objects a cost part is paid with, which the player paying chooses as they pay
@@ -392,6 +398,34 @@ impl CostPart {
         )
     }
 
+    /// "Blight N" (CR 701.68a): N -1/-1 counters on one creature the payer controls, which
+    /// need not survive them.
+    pub const fn blight(n: u8) -> CostPart {
+        CostPart::Chosen(
+            CostAction::PutCounters(CounterKind::MinusOne, n),
+            Chosen {
+                zone: Zone::Battlefield,
+                filter: Filter::Types(Types::CREATURE),
+                other: false,
+                measure: Measure::Count(1),
+            },
+        )
+    }
+
+    /// The costs a [`CostPart::OneOf`] chooses among, or none for any other part.
+    pub const fn alternatives(&self) -> &'static [Cost] {
+        match self {
+            Self::OneOf(costs) => costs,
+            Self::This(_)
+            | Self::Chosen(..)
+            | Self::Loyalty(_)
+            | Self::Life(_)
+            | Self::DiscardHand
+            | Self::PayCounters(..)
+            | Self::Materials(_) => &[],
+        }
+    }
+
     /// "Reveal a [filter] card from your hand".
     pub const fn reveal(filter: Filter) -> CostPart {
         CostPart::Chosen(
@@ -427,6 +461,18 @@ static CREW: [[CostPart; 1]; 256] = {
     let mut n = 0u8;
     loop {
         table[n as usize] = [CostPart::crew(n)];
+        if n == u8::MAX {
+            break;
+        }
+        n += 1;
+    }
+    table
+};
+static BLIGHT: [[CostPart; 1]; 256] = {
+    let mut table = [[CostPart::blight(0)]; 256];
+    let mut n = 0u8;
+    loop {
+        table[n as usize] = [CostPart::blight(n)];
         if n == u8::MAX {
             break;
         }
@@ -484,6 +530,11 @@ impl Cost {
         Cost::of_parts(&CREW[n as usize])
     }
 
+    /// Blight N's cost (CR 701.68a), as "blight 2 or pay {1}" has it among its alternatives.
+    pub const fn blight(n: u8) -> Cost {
+        Cost::of_parts(&BLIGHT[n as usize])
+    }
+
     /// Its parts that are not mana, in the order printed.
     #[inline]
     pub const fn parts(&self) -> &'static [CostPart] {
@@ -501,6 +552,7 @@ impl Cost {
             | CostAction::Reveal
             | CostAction::RemoveCounter(_)
             | CostAction::RemoveCounters(..)
+            | CostAction::PutCounters(..)
             | CostAction::ReturnToHand => {
                 self.kinds & kinds::THIS != 0
                     && self

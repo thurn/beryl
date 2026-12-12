@@ -653,7 +653,9 @@ impl ChosenKind {
             | Purpose::Madness
             | Purpose::Fight
             | Purpose::KeepByType
-            | Purpose::TakeByType => None,
+            | Purpose::TakeByType
+            | Purpose::Blight
+            | Purpose::CostChoice => None,
         }
     }
 }

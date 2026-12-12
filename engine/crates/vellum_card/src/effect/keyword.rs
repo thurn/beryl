@@ -116,18 +116,29 @@ pub enum KeywordEffect {
     /// [CR 702.95a]: https://yawgatog.com/resources/magic-rules/#R70295a
     /// [CR 702.95c]: https://yawgatog.com/resources/magic-rules/#R70295c
     Pair { with: Objects },
+    /// "[Player] blights [count]" ([CR 701.68a]): "To 'blight N' means to put N -1/-1 counters
+    /// on a creature you control." The player chooses one creature they control as the
+    /// instruction resolves, which is no target, and puts every counter on it; it need not
+    /// survive them. A player who controls no creature puts none. Blight as a cost is
+    /// [`crate::CostPart::blight`]. Bogslither's Embrace's and Wild Unraveling's blight is a
+    /// cost; "When this creature enters, blight 1." (Blighted Blackthorn's kin) says this.
+    ///
+    /// [CR 701.68a]: https://yawgatog.com/resources/magic-rules/#R70168a
+    Blight { player: Players, count: Amount },
 }
 
 impl KeywordEffect {
     /// Whether carrying it out may ask a player to choose ([`Effect::asks`]).
     pub const fn asks(&self) -> bool {
         match self {
-            // Bolster: which of the creatures tied for the least toughness. Connive: which
+            // Bolster: which of the creatures tied for the least toughness. Blight: which
+            // creature gets the counters. Connive: which
             // cards to discard. Learn: which of its actions to take. Clash: top or bottom.
             // Fabricate: counters or tokens. Exploit: which creature to sacrifice. Populate:
             // which creature token to copy. Pair: whether and with which creature. A Role:
             // which of several created at once to keep, as Doubling Season can make.
             KeywordEffect::Bolster { .. }
+            | KeywordEffect::Blight { .. }
             | KeywordEffect::Connive { .. }
             | KeywordEffect::Learn(_)
             | KeywordEffect::Clash { .. }
@@ -152,6 +163,7 @@ impl KeywordEffect {
                 ..Operands::NONE
             },
             KeywordEffect::Bolster { player, count }
+            | KeywordEffect::Blight { player, count }
             | KeywordEffect::Incubate { player, count, .. } => Operands {
                 players: Some(player),
                 amount: Some(count),
@@ -188,6 +200,7 @@ impl KeywordEffect {
     pub const fn enters_itself(&self) -> bool {
         match self {
             KeywordEffect::Bolster { .. }
+            | KeywordEffect::Blight { .. }
             | KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Connive { .. }
@@ -209,6 +222,7 @@ impl KeywordEffect {
         match self {
             KeywordEffect::Connive { .. } | KeywordEffect::Learn(_) => true,
             KeywordEffect::Bolster { .. }
+            | KeywordEffect::Blight { .. }
             | KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Clash { .. }
@@ -227,6 +241,7 @@ impl KeywordEffect {
     pub const fn subject(&self) -> Option<Players> {
         match self {
             KeywordEffect::Bolster { player, .. }
+            | KeywordEffect::Blight { player, .. }
             | KeywordEffect::Learn(player)
             | KeywordEffect::Populate { player }
             | KeywordEffect::Incubate { player, .. }
@@ -250,6 +265,7 @@ impl KeywordEffect {
     pub const fn check(&self) -> Result<(), crate::Malformed> {
         match self {
             KeywordEffect::Bolster { .. }
+            | KeywordEffect::Blight { .. }
             | KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Connive { .. }
@@ -273,6 +289,7 @@ impl KeywordEffect {
             | KeywordEffect::Connive { .. }
             | KeywordEffect::Fabricate { .. }
             | KeywordEffect::Incubate { .. } => Some(CounterKind::PlusOne),
+            KeywordEffect::Blight { .. } => Some(CounterKind::MinusOne),
             KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Learn(_)
@@ -294,6 +311,7 @@ impl KeywordEffect {
             | KeywordEffect::CreateAttached { token, .. }
             | KeywordEffect::Fabricate { token, .. } => Some(token),
             KeywordEffect::Bolster { .. }
+            | KeywordEffect::Blight { .. }
             | KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Connive { .. }

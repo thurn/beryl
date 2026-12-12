@@ -13,26 +13,24 @@ use crate::continuous::rule_change;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::mana;
 use crate::state::{CastStep, Casting, Pending, RuleKind, StackEntry, StackItem, State, Zone};
 use crate::table::{Capability, GameTable};
 use vellum_card::mana::{HybridCounts as _, SymbolCount};
 use vellum_kernel::layout::PaymentCost;
 use vellum_kernel::{Number as _, UnsignedNumber as _};
 
-use super::activation_payment::ActivationPayment;
-use super::convoke;
 use super::legal::spent_by_cost;
-use super::mana_payment::PermanentCost;
 use super::steps::top;
 use super::targets::source_of;
 
 mod foretell;
 mod only;
+mod payability;
 mod picks;
 mod x_range;
 pub(super) use foretell::foretold_sets;
 pub(super) use only::only_sets;
+pub(super) use payability::Payability;
 pub(super) use picks::{graveyard_start, remember_cost_pick};
 pub(super) use x_range::x_range_start;
 
@@ -311,6 +309,9 @@ pub(super) fn spell_cost<L: Layout>(
     c: &Casting<L>,
 ) -> Result<PaymentCost<L>, Full> {
     let mut cost = base_spell_cost(face, costs, x, increase, free);
+    if c.cost_choice().is_some() {
+        cost = super::cost_choice::with_spell_choice(face, c, cost);
+    }
     if t.can(Capability::CostedModes) {
         cost = chosen_mode_cost(s, spell, face, costs, cost);
     }
@@ -488,6 +489,9 @@ pub(super) fn total_cost<L: Layout>(
         (_, Some(ability)) => {
             let a = face.ability(ability);
             let mut printed = a.cost().mana;
+            if c.cost_choice().is_some() {
+                printed = super::cost_choice::with_ability_choice(a.cost(), c, printed);
+            }
             if t.can(Capability::AbilityCostReduction)
                 && let Some(source) = entry.source().filter(|&o| s.is_current(o))
             {
@@ -564,7 +568,10 @@ pub fn activation_mana<L: Layout>(
     slot: L::Slot,
     ability: &Ability,
 ) -> Result<ManaCost, Full> {
-    let cost = ability.cost().mana;
+    let mut cost = ability.cost().mana;
+    if t.can(Capability::CostChoices) && ability.cost().pays_player_resources_or_chooses() {
+        cost = super::cost_choice::least_ability_cost(s, t, player, slot, ability, cost);
+    }
     if !t.can(Capability::AbilityCostReduction) {
         return Ok(cost);
     }
@@ -716,80 +723,5 @@ pub(super) fn spent_by_entry<L: Layout>(
         Some(source) => spent_by_cost(source, entry.ability_in(t).expect("an ability's entry")),
         None if t.can(Capability::MovesPermanentToCast) => super::emerge::kept(s, t, entry),
         None => Bitboard::EMPTY,
-    }
-}
-
-/// What the payability of a cost for the entry being cast reads, found once for the many
-/// costs a question tries.
-pub(super) struct Payability<L: Layout> {
-    exclude: Bitboard<L::Slot>,
-    paying: mana::Paying<L>,
-    other: Option<PermanentCost<L>>,
-}
-
-impl<L: Layout> Payability<L> {
-    pub(super) fn of(s: &State<L>, t: &GameTable, entry: &StackEntry<L>) -> Payability<L> {
-        Payability {
-            exclude: spent_by_entry(s, t, entry),
-            paying: mana::Paying::entry(s, t, entry),
-            other: PermanentCost::of_entry(t, entry),
-        }
-    }
-
-    /// The same, never spending any of `slots`.
-    pub(super) fn excluding(mut self, slots: Bitboard<L::Slot>) -> Payability<L> {
-        self.exclude |= slots;
-        self
-    }
-
-    /// Whether the player casting `c` can pay `cost`, counting the creatures and artifacts
-    /// convoke and improvise may tap.
-    #[inline]
-    pub(super) fn covers(
-        &self,
-        s: &State<L>,
-        t: &GameTable,
-        c: &Casting<L>,
-        entry: &StackEntry<L>,
-        cost: PaymentCost<L>,
-    ) -> Result<bool, Full> {
-        if cost.phyrexian() > 0 {
-            return self.covers_paying_life(s, t, c, entry, cost);
-        }
-        if super::parts::forbids_mana(t, entry) {
-            return convoke::entry_pays(s, t, c, cost);
-        }
-        let available = match &self.other {
-            Some(other) => other.payable(s, t, cost, self.paying)?,
-            None => match ActivationPayment::of_entry(s, t, entry, cost) {
-                Some(payment) => payment.payable(s, t, cost)?,
-                None => mana::payable(s, t, c.player, cost, self.exclude, self.paying)?,
-            },
-        };
-        Ok(
-            available
-                || (t.can(Capability::PaysWithObjects) && convoke::entry_pays(s, t, c, cost)?),
-        )
-    }
-
-    /// [`Payability::covers`] for a cost whose Phyrexian symbols are not yet chosen, as X is
-    /// announced: payable if it is once some of them, as many as the player's life allows, are
-    /// paid with 2 life each (see CR 107.4f).
-    #[cold]
-    #[inline(never)]
-    fn covers_paying_life(
-        &self,
-        s: &State<L>,
-        t: &GameTable,
-        c: &Casting<L>,
-        entry: &StackEntry<L>,
-        cost: PaymentCost<L>,
-    ) -> Result<bool, Full> {
-        for life in 0..=mana::life_symbols(s, t, c.player, cost.phyrexian()) {
-            if self.covers(s, t, c, entry, cost.paying_life(life))? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
     }
 }

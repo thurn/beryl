@@ -28,6 +28,7 @@
 //!   on top of the library, else the one its deck list has most copies of left.
 
 mod catalog;
+mod costs;
 mod counters;
 mod dungeon;
 mod learn;
@@ -364,6 +365,7 @@ impl RolloutPolicy {
             // sacrifices six permanents": a nonland one, the first offered, and a land only
             // when nothing else is left, so that a pick of six costs six passes and the seat
             // keeps its mana. Its scores are fixed, even in a softmax rollout.
+            DecisionKind::ChooseObject if d.prompt.purpose == Purpose::Blight => p.blight(d, pick),
             DecisionKind::ChooseObject if d.prompt.purpose == Purpose::Sacrifice => pick
                 .choose_fixed(d, |c| {
                     let slot = c.object()?;
@@ -486,6 +488,7 @@ impl RolloutPolicy {
             DecisionKind::Mode if d.prompt.purpose == Purpose::PhyrexianCost => {
                 p.phyrexian_mode(d, pick)
             }
+            DecisionKind::Mode if d.prompt.purpose == Purpose::CostChoice => p.cost_choice(d, pick),
             DecisionKind::Mode if d.prompt.purpose == Purpose::Replicate => {
                 p.replicate_mode(d, pick)
             }

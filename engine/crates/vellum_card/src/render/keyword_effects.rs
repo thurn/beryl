@@ -12,6 +12,7 @@ impl Ctx {
     pub(super) fn keyword_effect(&mut self, effect: &KeywordEffect) -> Vec<String> {
         match *effect {
             KeywordEffect::Bolster { player, count } => vec![self.bolster(player, count)],
+            KeywordEffect::Blight { player, count } => vec![self.blight(player, count)],
             KeywordEffect::ExileFaceDown(objects) => {
                 vec![self.acts(("exile", "exiles"), objects, " face down")]
             }
@@ -146,6 +147,23 @@ impl Ctx {
             "{clause}. (Choose a creature with the least toughness among creatures you control \
              and put {counters} on it.)"
         )
+    }
+
+    /// "Blight 2. (To blight 2, put two -1/-1 counters on a creature you control.)" (see
+    /// CR 701.68a), and the bare verb for another player or a count that is not a number.
+    fn blight(&mut self, player: Players, count: Amount) -> String {
+        let clause = self.clause(player, ("blight", "blights"), |c| c.amount(count));
+        let counters = match (player, count) {
+            (Players::You, Amount::Fixed(1)) => "a -1/-1 counter".to_owned(),
+            (Players::You, Amount::Fixed(n)) => {
+                format!("{} -1/-1 counters", super::words::number(n))
+            }
+            _ => return clause,
+        };
+        let Amount::Fixed(n) = count else {
+            return clause;
+        };
+        format!("{clause}. (To blight {n}, put {counters} on a creature you control.)")
     }
 
     /// "This creature connives. (Draw a card, then discard a card. If you discarded a nonland

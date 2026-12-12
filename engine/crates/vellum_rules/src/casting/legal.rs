@@ -297,7 +297,10 @@ fn refused_on_face<L: Layout, const TARGETS: bool>(
         }
         None
     };
-    let base = |x| base_spell_cost(face, costs, x, increase.into(), free);
+    let base = |x| {
+        let base = base_spell_cost(face, costs, x, increase.into(), free);
+        super::cost_choice::least_spell_cost(s, t, player, slot, face, base)
+    };
     // An emerge cost is paid with some permanent's reduction (see CR 702.119a).
     if t.can(Capability::MovesPermanentToCast)
         && let Some(chosen) = super::emerge::sacrificed(face, costs)

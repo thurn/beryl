@@ -13,6 +13,12 @@ pub(super) fn keyword(effect: KeywordEffect, add: &mut impl FnMut(Kind, String, 
             |player, count| Effect::Keyword(leak(KeywordEffect::Bolster { player, count })),
             add,
         ),
+        KeywordEffect::Blight { player, count } => player_count(
+            player,
+            count,
+            |player, count| Effect::Keyword(leak(KeywordEffect::Blight { player, count })),
+            add,
+        ),
         KeywordEffect::Connive { objects, count } => {
             for (name, count) in amounts(count) {
                 let changed = KeywordEffect::Connive { objects, count };

@@ -44,6 +44,7 @@ impl Ctx {
                 format!("Fabricate {count}")
             }),
             KeywordEffect::Bolster { .. }
+            | KeywordEffect::Blight { .. }
             | KeywordEffect::Connive { .. }
             | KeywordEffect::Learn(_)
             | KeywordEffect::Clash { .. }

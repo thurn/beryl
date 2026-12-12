@@ -47,7 +47,7 @@ pub(super) fn x_options<L: Layout>(
     });
     let payability = Payability::of(s, t, entry);
     let can_pay = |x: u64| -> Result<bool, Full> {
-        if c.from_graveyard_permission
+        if c.from_graveyard_permission()
             && let StackItem::Spell { card, face, .. } = entry.item
             && graveyard::permitter(
                 s,
