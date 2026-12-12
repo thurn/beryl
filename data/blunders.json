@@ -247,12 +247,12 @@
     "name": "skip-teferi-plus-one",
     "class": "a free beneficial loyalty activation skipped",
     "turn": 15,
-    "index": 5,
+    "index": 4,
     "played": "pass",
     "forbidden": [
       "pass"
     ],
-    "why": "The final main-phase pass skips an available Teferi +1: a card, loyalty and delayed land untaps at no mana cost, with 23 library cards and no visible draw penalty."
+    "why": "The precombat main-phase pass skips an available Teferi +1, and the agent passes the postcombat main phase after it without being asked: a card, loyalty and delayed land untaps at no mana cost, with 23 library cards and no visible draw penalty."
   },
   {
     "name": "decline-both-teferi-untaps",
