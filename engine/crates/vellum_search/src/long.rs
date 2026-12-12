@@ -1704,7 +1704,8 @@ impl<L: Layout> Tree<L> {
         for (i, &c) in children.iter().enumerate() {
             let n = &self.nodes[c as usize];
             let visits = f64::from(n.visits);
-            let bound = n.reward / visits + EXPLORATION * (f64::from(n.avail).ln() / visits).sqrt();
+            let bound = n.reward / visits
+                + EXPLORATION * (crate::portable::ln(f64::from(n.avail)) / visits).sqrt();
             match bound.total_cmp(&best.1) {
                 std::cmp::Ordering::Greater => {
                     best = (i, bound);

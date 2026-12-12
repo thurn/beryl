@@ -243,7 +243,7 @@ impl<L: Layout> Tree<L> {
                 .nth(pick)
                 .expect("a fresh child");
         }
-        let log = f64::from(n.visits).ln();
+        let log = crate::portable::ln(f64::from(n.visits));
         let mut best = (n.first, f64::NEG_INFINITY);
         for c in children {
             let child = &self.nodes[c as usize];

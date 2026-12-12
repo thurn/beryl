@@ -719,7 +719,7 @@ impl Softmax<'_> {
         let n = scores.len();
         let weight = |i: usize| match scores[i] {
             Some(s) if !scores[..i].contains(&Some(s)) => {
-                (f64::from(s - top) / self.temperature).exp()
+                crate::portable::exp(f64::from(s - top) / self.temperature)
             }
             _ => 0.0,
         };

@@ -18,7 +18,9 @@ pub(super) fn pick(
     let top = candidates.clone().filter_map(&score).max().unwrap_or(0);
     let weights: Vec<_> = candidates
         .map(|i| {
-            score(i).map(|score| ((f64::from(score) - f64::from(top)) / ROLLOUT_TEMPERATURE).exp())
+            score(i).map(|score| {
+                crate::portable::exp((f64::from(score) - f64::from(top)) / ROLLOUT_TEMPERATURE)
+            })
         })
         .collect();
     // Each unscored action keeps its uniform share. Split the remaining mass over the

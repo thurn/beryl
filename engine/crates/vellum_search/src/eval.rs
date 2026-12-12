@@ -151,7 +151,7 @@ pub fn softmax(scores: &Values, players: PlayerSet) -> Values {
         .fold(f64::NEG_INFINITY, f64::max);
     let mut total = 0.0;
     for p in players.in_seat_order() {
-        let e = (scores[p.index()] - top).exp();
+        let e = crate::portable::exp(scores[p.index()] - top);
         out[p.index()] = e;
         total += e;
     }
@@ -229,7 +229,7 @@ pub fn first_two(players: PlayerSet) -> bool {
 }
 
 pub fn sigmoid(x: f64) -> f64 {
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + crate::portable::exp(-x))
 }
 
 #[cfg(test)]
