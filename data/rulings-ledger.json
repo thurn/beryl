@@ -5082,6 +5082,28 @@
       "covered": "KeywordEffect::Connive"
     }
   ],
+  "Legion Warboss": [
+    {
+      "published_at": "2018-10-05",
+      "hash": "4047c7c40f49",
+      "covered": "Filter::PowerLessThanThis"
+    },
+    {
+      "published_at": "2018-10-05",
+      "hash": "df09d72285ed",
+      "covered": "Filter::PowerLessThanThis"
+    },
+    {
+      "published_at": "2018-10-05",
+      "hash": "b61ca61c4f4b",
+      "covered": "Governed::MustAttack"
+    },
+    {
+      "published_at": "2018-10-05",
+      "hash": "9bc0e4515366",
+      "covered": "Filter::PowerLessThanThis"
+    }
+  ],
   "Leyline of the Void": [
     {
       "published_at": "2024-09-20",
@@ -9809,6 +9831,23 @@
     }
   ],
   "Tonberry": [],
+  "Topan Freeblade": [
+    {
+      "published_at": "2015-06-22",
+      "hash": "dc58c2f3e16a",
+      "covered": "KeywordEffect::BecomeRenowned"
+    },
+    {
+      "published_at": "2015-06-22",
+      "hash": "58e0edb4b362",
+      "covered": "Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER"
+    },
+    {
+      "published_at": "2015-06-22",
+      "hash": "ad813e2c3cdb",
+      "untestable": "No implemented card redirects damage dealt to another player to its controller, so no scenario can make that damage."
+    }
+  ],
   "Trinisphere": [
     {
       "published_at": "2020-08-07",

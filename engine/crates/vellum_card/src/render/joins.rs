@@ -1,7 +1,8 @@
 //! Which instructions Oracle text joins into one sentence: with ", then" or with "and".
 
 use super::Ctx;
-use crate::effect::{Effect, Objects, Players};
+use crate::effect::{Amount, Effect, Objects, Players};
+use crate::{Duration, Governed, RuleChange, When};
 use crate::{Keywords, Modification, TargetSpec};
 
 impl Ctx {
@@ -32,6 +33,41 @@ impl Ctx {
         let gain = self.effect(gain).join(" ");
         let grant = self.effect(grant).join(" ");
         Some(format!("{gain}, untap that creature, and {grant}"))
+    }
+}
+
+impl Ctx {
+    /// Joins creating one token, giving it haste and requiring it to attack, as Legion Warboss
+    /// and Goblin Rabblemaster say: "Create a 1/1 red Goblin creature token. That token gains
+    /// haste until end of turn and attacks this combat if able."
+    pub(super) fn token_hastes_and_attacks(&mut self, effects: &[Effect]) -> Option<String> {
+        let [
+            create @ Effect::CreateTokens {
+                count: Amount::Fixed(1),
+                ..
+            },
+            Effect::Modify {
+                objects: Objects::Those,
+                modifications: [Modification::AddKeywords(Keywords::HASTE)],
+                duration: Duration::EndOfTurn,
+            },
+            Effect::ChangeRule {
+                rule:
+                    RuleChange {
+                        what: Governed::MustAttack(Objects::Those),
+                        when: When::AsUsual,
+                        ..
+                    },
+                duration: Duration::EndOfTurn,
+            },
+        ] = effects
+        else {
+            return None;
+        };
+        let create = self.effect(create).join(" ");
+        Some(format!(
+            "{create}. that token gains haste until end of turn and attacks this combat if able"
+        ))
     }
 }
 

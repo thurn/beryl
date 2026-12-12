@@ -507,7 +507,7 @@ mod combat {
 
     static GOAD: vellum_card::Effect = vellum_card::Effect::Goad(Objects::Target(SpecIx::new(0)));
 
-    static READ: [Ability; 8] = [
+    static READ: [Ability; 9] = [
         Ability::rule_change(&TAUNT),
         Ability::rule_change(&LURE),
         Ability::activated(Cost::NONE)
@@ -521,6 +521,10 @@ mod combat {
         Ability::activated(Cost::NONE)
             .targeting(&PREY_TARGET)
             .effect(&GOAD),
+        // "Target creature attacks this turn if able."
+        Ability::activated(Cost::NONE)
+            .targeting(&PREY_TARGET)
+            .starting(&TARGET_ATTACKS),
     ];
 
     /// "Enchanted creature attacks each combat if able": no check finds it.
@@ -546,21 +550,18 @@ mod combat {
             blockers: None,
         },
     );
-    /// "Target creature attacks each combat if able", which an effect would start.
+    /// "Target creature attacks this turn if able", which an effect starts.
     static TARGET_ATTACKS: RuleChange = rule(
         Players::You,
         Governed::MustAttack(Objects::Target(SpecIx::new(0))),
     );
 
-    static REFUSED: [Ability; 6] = [
+    static REFUSED: [Ability; 5] = [
         Ability::rule_change(&ENCHANTED_ATTACKS),
         Ability::rule_change(&ALL_ALONE),
         Ability::rule_change(&YOUR_LIMIT),
         // A static ability has no target to be about.
         Ability::rule_change(&PREY),
-        Ability::activated(Cost::NONE)
-            .targeting(&PREY_TARGET)
-            .starting(&TARGET_ATTACKS),
         // Goaded only as an effect starts it, never by a static ability.
         Ability::rule_change(&vellum_card::GOADED),
     ];

@@ -36,7 +36,12 @@ pub(super) fn of_combat(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
             }
             for_controller(rule, RuleKind::BlocksOnly)
         }
-        Governed::MustAttack(Objects::This) => for_controller(rule, RuleKind::MustAttack),
+        // Of the creature with the ability, or of the creatures an effect names as it resolves
+        // ("target creature attacks this turn if able", "that token attacks this combat if
+        // able"): the card table refuses a static ability about another, as for `MustBeBlocked`.
+        Governed::MustAttack(Objects::This | Objects::Target(_) | Objects::Those) => {
+            for_controller(rule, RuleKind::MustAttack)
+        }
         // A requirement to attack some players, which the requirements to attack count with the
         // others. Of the creatures an effect names as it resolves, never of a static ability's
         // ([`super::number`]), and of players read for the creature's owner.

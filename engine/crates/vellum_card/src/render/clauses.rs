@@ -364,6 +364,7 @@ impl Ctx {
         }
         if let Some(clause) = self
             .control_and_haste(effects)
+            .or_else(|| self.token_hastes_and_attacks(effects))
             .or_else(|| self.tap_and_counters(effects))
             .or_else(|| self.chosen_sacrifice(effects))
         {
