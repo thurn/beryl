@@ -50,7 +50,7 @@ fn spans(prompt: Option<Shown<'_>>) -> impl Iterator<Item = Span> + '_ {
 }
 
 /// The permanents that paying for the card the pointer carries would tap. Allocates nothing.
-fn carried_taps<'a>(shown: Shown<'a>) -> impl Iterator<Item = Subject> + 'a {
+fn carried_taps(shown: Shown<'_>) -> impl Iterator<Item = Subject> + '_ {
     (shown.prompt.previews.iter())
         .filter(move |preview| Some(preview.card) == shown.carried)
         .flat_map(|preview| preview.taps.iter())
