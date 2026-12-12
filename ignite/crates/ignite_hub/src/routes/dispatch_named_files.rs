@@ -171,7 +171,7 @@ pub(super) fn named_implementation_files(text: &str, known: &[String]) -> Vec<St
 /// Adds to `files` the test file that each of `checks` identifies, such as
 /// `tools/tests/test_x.py` for `pytest:tools/tests/test_x.py::test_y`: the part after the
 /// family and before any `::` when it names a file. Check names whose cases are not paths, such
-/// as `rust:rules::tests::x` or `client-autoplay:1/wu-control/0`, add nothing.
+/// as `rust:rules::tests::x` or `client-autoplay:1/legacy-lands/0`, add nothing.
 ///
 /// A regression ticket bundles every check that failed in its run, but its text names only the
 /// first one, so without this the cloud saw no path for the others.
