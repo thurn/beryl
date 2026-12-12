@@ -41,8 +41,6 @@ pub struct MenuFace {
     /// The ordinary box draws that a renderer with menu lighting replaces.
     /// This interval never includes the element's content.
     pub paint: Range<u32>,
-    /// Original push positions survive filtering a finished frame for inspection.
-    pub(super) pushed: Range<u32>,
 }
 
 /// A contiguous part of the layer. A renderer can use the fallback records
@@ -141,7 +139,6 @@ impl FrameBuilder<'_> {
             focus_visible: focus_visible && node.state.has(StateBits::FOCUSED),
             band: self.layer_band,
             paint: start..end,
-            pushed: start..end,
         });
     }
 }

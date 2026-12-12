@@ -165,3 +165,36 @@ fn popup_paint_covers_earlier_labels_and_filtering_keeps_the_draw_ranges_valid()
     builder.draw(Band::Opaque, quad(5));
     assert!(builder.finish().menu_faces.is_empty());
 }
+
+#[test]
+fn adjacent_buttons_share_a_batch_but_a_covering_control_preserves_paint_order() {
+    use kit_base::geometry::Rect;
+    use kit_base::paint::MenuSurface;
+
+    let mut frame = Frame::with_capacity(4, 16, 64);
+    frame.looking = true;
+    let mut builder = FrameBuilder::new(&mut frame, Tier::Baseline, crate::card());
+    for (tag, x) in [(1_u8, 0.0), (3, 60.0), (5, 30.0)] {
+        builder.resolved("button", element(u32::from(tag), u32::MAX));
+        let rect = Rect {
+            x,
+            y: 0.0,
+            width: 50.0,
+            height: 44.0,
+        };
+        builder.menu_face(MenuSurface::Button, rect, 0.0, 1.0, false, |b| {
+            b.draw(Band::Layer, quad(tag));
+        });
+        builder.draw(Band::Layer, quad(tag + 1));
+    }
+    builder.finish();
+    assert_eq!(tags(&frame), [1, 3, 2, 4, 5, 6]);
+    frame.keep_only(|owner| owner != 0);
+    assert_eq!(tags(&frame), [3, 4, 5, 6]);
+    assert_eq!(frame.menu_faces[0].paint, 0..1);
+    assert_eq!(frame.menu_faces[1].paint, 2..3);
+    frame.keep_records(|at| at >= 2);
+    assert_eq!(tags(&frame), [5, 6]);
+    assert_eq!(frame.menu_faces.len(), 1);
+    assert_eq!(frame.menu_faces[0].paint, 0..1);
+}

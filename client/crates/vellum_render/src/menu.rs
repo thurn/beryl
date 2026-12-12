@@ -71,23 +71,23 @@ impl Menu {
     fn draw(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
-        index: usize,
+        indices: Range<usize>,
         width: u32,
         height: u32,
         lighting: Option<Lighting>,
     ) {
-        let start = index as u64 * STRIDE;
+        let bytes = indices.start as u64 * STRIDE..indices.end as u64 * STRIDE;
         if let Some(lighting) = lighting {
             lighting.bind(pass);
         } else {
             pass.set_pipeline(&self.pipeline);
         }
-        pass.set_vertex_buffer(0, self.buffer.slice(start..start + STRIDE));
+        pass.set_vertex_buffer(0, self.buffer.slice(bytes));
         pass.set_viewport(0.0, 0.0, width as f32, height as f32, 0.0, 1.0);
         // The vertex shader clips the expanded quad to the original list.
         // Clear the scissor left by the preceding run of glyphs.
         pass.set_scissor_rect(0, 0, width, height);
-        pass.draw(0..6, 0..1);
+        pass.draw(0..6, 0..indices.len() as u32);
     }
 }
 
@@ -244,12 +244,20 @@ impl Draws<'_> {
             .menu_faces
             .partition_point(|face| face.paint.start < range.start);
         let mut calls = 0;
-        for part in self.frame.menu_paint(range) {
+        let mut parts = self.frame.menu_paint(range).peekable();
+        while let Some(part) = parts.next() {
             match part {
                 MenuPaint::Records(span) => calls += records(pass, span),
                 MenuPaint::Face(face) => {
                     if index < menu.instances.len() {
-                        menu.draw(pass, index, self.width, self.height, lighting);
+                        let first = index;
+                        while index + 1 < menu.instances.len()
+                            && matches!(parts.peek(), Some(MenuPaint::Face(_)))
+                        {
+                            parts.next();
+                            index += 1;
+                        }
+                        menu.draw(pass, first..index + 1, self.width, self.height, lighting);
                         calls += 1;
                     } else {
                         calls += records(pass, face.paint.clone());

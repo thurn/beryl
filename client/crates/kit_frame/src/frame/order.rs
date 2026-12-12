@@ -15,6 +15,7 @@
 use glam::{Mat4, Vec2, Vec4};
 
 mod footprint;
+mod menu;
 
 use self::footprint::{Rect, overlap, screen_area, screen_rect};
 
@@ -210,6 +211,13 @@ pub(super) fn finish(frame: &mut Frame) {
     }
     scratch.keys.sort_unstable();
     batch_bands(scratch, draws, (&view_projection, card));
+    if !frame.menu_faces.is_empty() {
+        menu::group(
+            &mut scratch.keys,
+            &mut frame.menu_faces,
+            frame.backdrop.is_none(),
+        );
+    }
     scratch
         .draws
         .extend(scratch.keys.iter().map(|key| draws[record_index(*key)]));
@@ -275,25 +283,6 @@ fn set_bands(frame: &mut Frame) {
     );
     frame.opaque = super::index(opaque);
     frame.layer = super::index(layer);
-    if !frame.menu_faces.is_empty() {
-        // Each flat band preserves push order. Resolve both ends after the
-        // table and any raised cards have taken their places in the draw list.
-        frame.menu_faces.retain_mut(|face| {
-            let band = face.band as usize;
-            let first = frame.bands[band] as usize;
-            let keys = &frame.scratch.keys[first..frame.bands[band + 1] as usize];
-            let position = |pushed: u32| {
-                super::index(
-                    first + keys.partition_point(|&key| record_index(key) < pushed as usize),
-                )
-            };
-            face.paint = position(face.pushed.start)..position(face.pushed.end);
-            !face.paint.is_empty()
-        });
-        frame
-            .menu_faces
-            .sort_unstable_by_key(|face| face.paint.start);
-    }
     if let Some(backdrop) = &mut frame.backdrop {
         // Within the flat layer's band, records keep their push order (`depth_key`), so the
         // push indexes rise.
@@ -401,6 +390,7 @@ impl Frame {
     /// Keeps the records of `draws` whose entry of `kept` is true, with their sort keys and
     /// owners, and sets the bands again.
     fn keep_kept(&mut self, kept: &[bool]) {
+        menu::filter(&mut self.menu_faces, kept);
         if self.backdrop.is_some_and(|backdrop| {
             backdrop.panel.is_some() && !kept.get(backdrop.at as usize).copied().unwrap_or(false)
         }) {
