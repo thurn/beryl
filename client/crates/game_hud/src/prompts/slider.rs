@@ -14,6 +14,9 @@ use kit_frame::frame::Role;
 use kit_ui::element::{Anchor, Border, Element, Position, Shown, Timing, row};
 use kit_ui::widgets::icons::{SCROLL_ARROWS, atlas_size};
 
+use vellum_protocol::protocol::Side;
+
+use super::bar::stops_top;
 use crate::hud::HudIn;
 
 /// What the slider under tray grid `grid` sends when it is pressed or dragged: the grid, how far
@@ -55,10 +58,10 @@ pub fn slider(hud: &HudIn<'_>, scroll: TrayScroll) -> Option<Element> {
     } else {
         0.0
     };
-    let middle = Vec2::new(
-        region.x + region.width / 2.0,
-        scroll.bottom + tuning.below * height + thumb.y / 2.0,
-    );
+    // The pill stands under the cards, but never down over the player's own phase stops, which a
+    // fan on a short window reaches.
+    let top = (scroll.bottom + tuning.below * height).min(stops_top(Side::YOU, hud) - thumb.y);
+    let middle = Vec2::new(region.x + region.width / 2.0, top + thumb.y / 2.0);
     let mut pill = row()
         .name("thumb")
         .position(Position::Absolute)

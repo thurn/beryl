@@ -17,7 +17,7 @@ pub use kit_ui::widgets::{captioned, captioned_dock, dock_sized};
 pub use title::title;
 pub use view::{OPPONENTS_TURN, draws_phase, turn_action};
 pub(super) use {
-    heading::{action_button, fit_heading_above_opponent},
+    heading::{action_button, fit_heading_above_opponent, stops_top},
     question::subtitle,
 };
 

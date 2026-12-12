@@ -311,11 +311,17 @@ fn line(
     band
 }
 
+/// The highest point of the phase stops of `side`, the two rows of toggles above and below its
+/// life total. The slider under a scrolling fan must end above the stops of the player's own side.
+pub(in crate::prompts) fn stops_top(side: Side, input: &HudIn) -> f32 {
+    face_centre(side, input.profile).y - size::STEP - size::STEP_ROW_GAP / 2.0
+}
+
 /// The highest point of the opponent's orb HUD (phase stops or life total), which a desktop
 /// browser or reveal heading must stay above.
 fn opponent_hud_top(input: &HudIn) -> f32 {
     let face_y = face_centre(Side::OPPONENT, input.profile).y;
-    let stops_top = face_y - size::STEP - size::STEP_ROW_GAP / 2.0;
+    let stops_top = stops_top(Side::OPPONENT, input);
     let life = input.profile.data().play.life.text.style();
     let life_top = face_y - life.size * life.line_height * input.font_scale / 2.0;
     stops_top.min(life_top)
