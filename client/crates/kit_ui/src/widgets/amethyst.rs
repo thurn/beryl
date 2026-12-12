@@ -208,6 +208,20 @@ impl Card {
     }
 }
 
+/// Reserve the foot of an assembled card for a notice. The body can
+/// shrink and scroll while the title and footer keep their touch targets.
+pub fn append_notice(root: &mut Element, notice: Element) {
+    fn panel(node: &mut Element) -> Option<&mut Element> {
+        if node.style.surface == Some(MenuSurface::Panel) {
+            return Some(node);
+        }
+        node.children.iter_mut().find_map(panel)
+    }
+    if let Some(card) = panel(root) {
+        card.children.push(notice.shrink(0.0));
+    }
+}
+
 /// The divider sits above the first action without consuming space in the
 /// wordmark's line box. Its reflection never takes focus or a pointer hit.
 fn divider(inset: f32, gap: f32) -> Element {

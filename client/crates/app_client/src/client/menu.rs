@@ -326,6 +326,7 @@ impl Client {
         menu.stops = self.layer.focus_stops(true, |element| {
             element.name == BODY
                 || element.name == kit_ui::widgets::amethyst::FOOTER
+                || element.name == app_screens::failure::NOTICE
                 || element.role == Role::Custom("section")
         });
         let popup = self.layer.menu_open();

@@ -104,7 +104,7 @@ pub(super) fn atlas_artwork() -> impl Iterator<Item = CoverageLayer> {
     })
 }
 
-const fn layers() -> [IconLayer; PARTS.len()] {
+const fn layers(palette: Option<[[u8; 4]; PARTS.len()]>) -> [IconLayer; PARTS.len()] {
     let mut layers = [IconLayer {
         icon: IconId(0),
         view: [0.0; 4],
@@ -115,7 +115,10 @@ const fn layers() -> [IconLayer; PARTS.len()] {
     let mut index = 0;
     while index < PARTS.len() {
         let part = &PARTS[index];
-        let mut tint = part.tint;
+        let mut tint = match palette {
+            Some(colors) => colors[index],
+            None => part.tint,
+        };
         tint[3] = part.opacity;
         layers[index] = IconLayer {
             icon: cell(index).icon,
@@ -131,12 +134,27 @@ const fn layers() -> [IconLayer; PARTS.len()] {
 
 /// The spinner's layers. Over `icon_progress` 0 to 1 the arcs make one turn.
 pub const fn artwork() -> LayeredIcon {
-    const LAYERS: [IconLayer; PARTS.len()] = layers();
+    const LAYERS: [IconLayer; PARTS.len()] = layers(None);
     LayeredIcon {
         layers: &LAYERS,
         origin: [-SIZE / 2.0; 2],
         scale: 1.0,
         highlighted: true,
         highlight_baseline_only: true,
+    }
+}
+
+/// The update indicator uses the same coverage cells in both tiers.
+/// Only the opponent's orb has a procedural replacement in Enhanced.
+pub const fn menu_artwork() -> LayeredIcon {
+    const LAYERS: [IconLayer; PARTS.len()] = layers(Some([
+        color::AMETHYST_SILVER,
+        color::AMETHYST_GLOW,
+        color::AMETHYST_HEADING,
+    ]));
+    LayeredIcon {
+        layers: &LAYERS,
+        highlight_baseline_only: false,
+        ..artwork()
     }
 }

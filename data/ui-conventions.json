@@ -3147,7 +3147,7 @@
     {
       "kind": "no-equivalent",
       "name": "Updating the app",
-      "rule": "While the app downloads a newer version of itself, the start screen and the lobby show a turning spinner and \"Updating\" in the bottom right corner, beside the sound button on desktop and in a band of its own at the bottom on the phone. The app switches to the new version as soon as the start screen has no sheet, game or connected table, and then says \"Updated to v412\", with the new release number, for ten seconds. Matches and sheets never show it."
+      "rule": "The Amethyst menu and lobby reserve a line inside the card for the spinner and \"Updating\". About shows the running version. A failure takes priority over the update line. The original Start and lobby show the spinner in the bottom right corner on desktop and in a separate band on the phone. The app switches versions when Start has no sheet, game or connected table. It then shows \"Updated to v412\" with the new release number for ten seconds. Matches and sheets never show update notices."
     },
     {
       "kind": "no-equivalent",
@@ -3931,7 +3931,7 @@
     {
       "kind": "not-seen",
       "name": "The failure notice",
-      "rule": "When something fails that the player should know about, one line in a small dark panel with a red rim appears at the middle of the screen's top edge, on every screen: \"The game stopped.\" with a Resume button, \"A saved game could not be restored.\", \"Could not save. Check disk space.\" or \"Settings were reset.\" It is not a prompt and blocks nothing else on the screen. It stays until the player taps it or another failure replaces it. On a phone it takes a band of its own above the screen, so it covers no control. It is built from the panel of the word that refuses a click at sorcery speed."
+      "rule": "A failure stays visible until a player dismisses it or another failure replaces it. The Amethyst menu reserves space inside the card, where the player can press the message or its close button. During play a dark panel with a red rim sits at the top edge and has its own band on the phone. \"The game stopped.\" offers Resume. Other messages include \"A saved game could not be restored.\", \"Could not save. Check disk space.\", \"The game could not start.\" and \"Settings were reset.\" The player can still use the rest of the screen."
     },
     {
       "kind": "not-seen",

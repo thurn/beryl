@@ -45,6 +45,7 @@ impl Client {
     /// Rebuilds the flat layer's screen, or the sheet open over it, from what the client holds
     /// now, and asks the host for the music it calls for if that has changed.
     pub(super) fn show_screen(&mut self) {
+        self.sync_failure();
         self.ask_saved_tables();
         self.load_pending_story();
         // The element a gesture began on is gone with the screen or sheet it was on.
@@ -154,7 +155,10 @@ impl Client {
         self.refresh_music();
     }
 
-    fn mount_screen(&mut self, shown: Option<Element>, exchange: bool) {
+    fn mount_screen(&mut self, mut shown: Option<Element>, exchange: bool) {
+        if let Some(screen) = &mut shown {
+            self.append_notice(screen);
+        }
         let duration = self.data().flat.transition_ms;
         let transitions = if self.probe.is_some() {
             kit_ui::widgets::screen::with_recorded_transitions

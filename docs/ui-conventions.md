@@ -1364,13 +1364,13 @@ restore the old behavior.
   (iRr-GeSF0lI 1:01:07.5) (by-6dw5).
 - **Undo.** Every answer can be undone, across turns and prompts, the cast and
   its payment together (by-2ml, by-96t, by-pwe).
-- **Updating the app.** While the app downloads a newer version of itself, the
-  start screen and the lobby show a turning spinner and "Updating" in the bottom
-  right corner, beside the sound button on desktop and in a band of its own at
-  the bottom on the phone. The app switches to the new version as soon as the
-  start screen has no sheet, game or connected table, and then says "Updated to
-  v412", with the new release number, for ten seconds. Matches and sheets never
-  show it.
+- **Updating the app.** The Amethyst menu and lobby reserve a line inside the
+  card for the spinner and "Updating". About shows the running version. A
+  failure takes priority over the update line. The original Start and lobby show
+  the spinner in the bottom right corner on desktop and in a separate band on
+  the phone. The app switches versions when Start has no sheet, game or
+  connected table. It then shows "Updated to v412" with the new release number
+  for ten seconds. Matches and sheets never show update notices.
 - **Why a click is refused.** An illegal click shows its reason at the permanent
   that forbids it (by-l2ez).
 
@@ -2030,15 +2030,14 @@ recordings do not show them.
   the card joins their hand. The companion line gives way to the player's
   ordinary title (\_IBqPx0gcag 5:05.0, \_IBqPx0gcag 5:07.0, WCknTZNbraE
   22:32.5).
-- **The failure notice.** When something fails that the player should know
-  about, one line in a small dark panel with a red rim appears at the middle of
-  the screen's top edge, on every screen: "The game stopped." with a Resume
-  button, "A saved game could not be restored.", "Could not save. Check disk
-  space." or "Settings were reset." It is not a prompt and blocks nothing else
-  on the screen. It stays until the player taps it or another failure replaces
-  it. On a phone it takes a band of its own above the screen, so it covers no
-  control. It is built from the panel of the word that refuses a click at
-  sorcery speed.
+- **The failure notice.** A failure stays visible until a player dismisses it or
+  another failure replaces it. The Amethyst menu reserves space inside the card,
+  where the player can press the message or its close button. During play a dark
+  panel with a red rim sits at the top edge and has its own band on the phone.
+  "The game stopped." offers Resume. Other messages include "A saved game could
+  not be restored.", "Could not save. Check disk space.", "The game could not
+  start." and "Settings were reset." The player can still use the rest of the
+  screen.
 - **The graphics device lost on the desktop.** When the GPU device is lost or
   fails, the desktop app stops drawing, shows the system's alert titled "Vellum"
   with "The graphics device was lost. Vellum will close; your game is saved."

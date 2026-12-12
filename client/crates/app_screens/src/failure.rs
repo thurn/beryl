@@ -1,8 +1,6 @@
-//! The failure notice: one short line at the top of the screen that tells the player something
-//! went wrong, on every screen and in every layout. It stays until the player taps it or another
-//! failure replaces it, and it is not a prompt: the rest of the screen takes input as before.
-//! This module builds the panel and says where it goes. The client shows it, because the client
-//! owns the float layer and lays the screen out again when the notice takes a band on a phone.
+//! Failure messages persist until the player dismisses them or the host
+//! reports another failure. The menu reserves a row for the message. During
+//! play it floats at the top of the screen and gets a separate band on phones.
 
 use glam::Vec2;
 
@@ -118,6 +116,69 @@ pub fn notice(failure: Failure, max_width: f32) -> Element {
     );
     notice.style.padding = [down, across, down, across];
     notice
+}
+
+/// Failures in the menu stay in the card. The player can dismiss the
+/// message without activating Resume, including with a controller.
+#[must_use]
+pub fn in_card(failure: Failure, close: &str, width: f32) -> Element {
+    use kit_frame::frame::Role;
+    use kit_ui::widgets::{amethyst, icons};
+    let message = text(failure.text())
+        .style(type_style::AMETHYST_HELP)
+        .color(color::AMETHYST_TEXT)
+        .min_width(0.0)
+        .grow(1.0)
+        .basis(0.0);
+    let mut mark = amethyst::icon(icons::CLOSE, "")
+        .width(size::AMETHYST_TARGET)
+        .height(size::AMETHYST_TARGET)
+        .shrink(0.0)
+        .passes(true);
+    mark.role = Role::Icon;
+    // The long edge of a landscape phone can still leave a narrow
+    // card. Keep room for a whole word at the largest text scale.
+    let stacked = failure == Failure::GameStopped && width < 8.0 * size::AMETHYST_TARGET;
+    let mut dismiss = row()
+        .surface(kit_base::paint::MenuSurface::Field)
+        .radius(size::AMETHYST_RADIUS)
+        .background(color::AMETHYST_FIELD)
+        .padding(space::S)
+        .name(close)
+        .align_items(Align::Center)
+        .gap(space::S)
+        .min_width(0.0)
+        .on_press(Press::Dismiss)
+        .child(message)
+        .child(mark);
+    dismiss.role = Role::Button;
+    let line = if stacked {
+        kit_ui::element::column()
+    } else {
+        dismiss = dismiss.grow(1.0).basis(0.0);
+        row().align_items(Align::Center)
+    };
+    let mut line = line
+        .name(NOTICE)
+        .gap(space::S)
+        .padding(space::S)
+        .child(dismiss);
+    if failure == Failure::GameStopped {
+        line = line.child(
+            button(RESUME)
+                .radius(size::AMETHYST_RADIUS)
+                .surface(kit_base::paint::MenuSurface::Button)
+                .background(color::AMETHYST_FIELD)
+                .color(color::AMETHYST_TEXT)
+                .style(type_style::AMETHYST_HELP)
+                .height(size::AMETHYST_TARGET)
+                .min_width(size::AMETHYST_TARGET)
+                .padding(space::S)
+                .shrink(0.0)
+                .on_press(Press::Resume),
+        );
+    }
+    line
 }
 
 /// The height of the band a notice of `height` takes above a phone's screen. On a phone the

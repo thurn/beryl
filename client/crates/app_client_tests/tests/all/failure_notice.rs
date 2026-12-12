@@ -162,3 +162,81 @@ fn game_stopped_shows_the_notice_and_resume_queues_resume_once() {
     assert_eq!(resumes(&mut client), 1);
     assert!(named(&frame(&mut client, 2), Role::Region, NOTICE).is_none());
 }
+
+// A still frame cannot tell whether an incoming notice sent a command,
+// moved keyboard focus or dismissed a persistent failure when it expired.
+#[test]
+fn the_card_keeps_its_selection_while_a_failure_takes_precedence_over_an_update() {
+    use kit_ui::input::Nav;
+    let mut page = super::amethyst::home();
+    page.nav(Nav::Down);
+    let menu = page.find("region \"menu\"").rect();
+    page.give_input(Input::Version(411));
+    assert!(!reads(page.frame(), "v411"));
+    page.give_input(Input::Updating(true));
+    page.still();
+    let update = page.find("region \"update notice\"").rect();
+    assert!(update.y + update.height <= menu.y + menu.height);
+    assert_eq!(page.client_mut().handoff()["focus"], "Multiplayer");
+    page.give_input(Input::Failure(Failure::SaveNotRestored));
+    page.still();
+    page.find("text \"A saved game could not be restored.\"");
+    assert!(!reads(page.frame(), "Updating"));
+    assert_eq!(page.client_mut().handoff()["focus"], "Multiplayer");
+    page.press("button \"Close\"");
+    page.still();
+    assert!(reads(page.frame(), "Updating"));
+    page.give_input(Input::Updating(false));
+    page.give_input(Input::Updated(412));
+    assert!(reads(page.frame(), "Updated to v412"));
+    page.still();
+    assert!(!reads(page.frame(), "Updated to v412"));
+    assert!(!reads(page.frame(), "v412"));
+    assert_eq!(page.find("region \"menu\"").rect(), menu);
+    assert_eq!(resumes(page.client_mut()), 0);
+}
+
+// The resolved tree includes the spinner even when its artwork is absent.
+// Only the game has a separate Enhanced pass for the opponent's spinner.
+#[test]
+fn the_menu_paints_the_update_spinner_in_both_tiers() {
+    use kit_ui::input::Tier;
+    for tier in [Tier::Baseline, Tier::Enhanced] {
+        let mut page = super::amethyst::home().with_tier(tier);
+        page.set_looking(true);
+        page.give_input(Input::Updating(true));
+        page.still();
+        let frame = page.frame();
+        let owner = frame
+            .resolved
+            .iter()
+            .position(|item| frame.name(item.name) == "update spinner")
+            .expect("the update spinner");
+        assert!(
+            frame.draws.iter().zip(&frame.owners).any(|(draw, index)| {
+                usize::try_from(*index) == Ok(owner)
+                    && draw.tint == kit_base::tokens::color::AMETHYST_HEADING
+            }),
+            "{tier:?}"
+        );
+    }
+}
+
+// Traversing groups and then moving within the row must reach both actions
+// even when the menu body scrolls independently of the notice.
+#[test]
+fn a_controller_can_choose_between_dismissing_and_resuming() {
+    use kit_ui::input::Nav;
+    let mut page = super::amethyst::home();
+    page.give_input(Input::Failure(Failure::GameStopped));
+    page.still();
+    page.nav(Nav::NextGroup);
+    assert_eq!(page.client_mut().handoff()["focus"], "Close");
+    page.nav(Nav::Right);
+    assert_eq!(page.client_mut().handoff()["focus"], "Resume");
+    page.nav(Nav::Left);
+    page.nav(Nav::Confirm);
+    page.still();
+    assert!(!reads(page.frame(), "The game stopped."));
+    assert_eq!(resumes(page.client_mut()), 0);
+}

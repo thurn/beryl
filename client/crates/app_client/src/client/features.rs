@@ -241,6 +241,7 @@ pub(super) struct Features {
     pub retry: super::retry::Retry,
     /// What the client knows about updates of the app, and what its update notice shows.
     pub update_notice: super::update_notice::UpdateNotice,
+    pub failure: Option<super::Failure>,
     /// Narration derived from the ordered session views, including views no
     /// longer available from playback. It is an input to the game log.
     pub log_history: Logged,
@@ -293,6 +294,7 @@ impl Default for Features {
             table_connected: false,
             retry: super::retry::Retry::default(),
             update_notice: super::update_notice::UpdateNotice::default(),
+            failure: None,
             log_history: Logged::default(),
             frame_times: BTreeSet::new(),
             focus_after_show: None,

@@ -1,17 +1,10 @@
-//! The update notice in the bottom right corner of the start screen and the manual table's
-//! lobby. While the app downloads a newer version of itself, or has one ready that it is about to
-//! switch to (`Input::Updating`), the notice is a turning spinner beside "Updating". Once the app
-//! has switched (`Input::Updated`), the notice says "Updated to v412", with the new version's
-//! release number, for [`UPDATED_NS`]. The rest of the time, a build that knows its own release
-//! number (`Input::Version`) shows it there as "v412", so a player can say which version a report
-//! is about. It is not a control and takes no input, and no other screen or sheet shows it: a
-//! match is never interrupted to say the app is updating.
+//! The menu and the lobby reserve a line inside the card for an update.
+//! The original Start layout uses a corner float on desktop and a separate
+//! band on phones. A sheet or a match hides the notice. Only About keeps
+//! the installed version visible in the menu after the ten-second message.
 //!
-//! On a desktop the notice stands beside the start screen's sound button. A phone's start screen
-//! and lobby fill the window down to its bottom edge, so there the notice takes a band of its own
-//! at the bottom, as the failure notice takes one at the top, and the screen is laid out above
-//! it. The plain version number is left off a phone's layout, where it would take that band
-//! for good.
+//! Only the spinner turns on every frame. Changes to the notice itself
+//! remeasure the remaining space for the controls.
 
 use app_screens::screens::Screen;
 use game_hud::art::spinner;
@@ -19,7 +12,7 @@ use glam::Vec2;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::Wake;
 use kit_scene::SizeClass;
-use kit_ui::element::{Element, Shown, floats, holder, text};
+use kit_ui::element::{Align, Element, Shown, TextAlign, floats, holder, text};
 use kit_ui::layout::FloatLook;
 use vellum_messages::Msg;
 
@@ -62,8 +55,10 @@ pub struct UpdateNotice {
     updated_since: Option<u64>,
     /// Client clock (ns) when the spinner started to turn.
     spinning_since: u64,
-    /// What the notice's float holds now.
+    /// The message currently visible.
     shown: Shows,
+    /// Whether the notice occupies the foot of an Amethyst card.
+    in_card: bool,
 }
 
 impl UpdateNotice {
@@ -103,18 +98,23 @@ impl Client {
     /// spinner asks for frames through `Client::display_wake`, as the opponent's thinking spinner
     /// does, so it never keeps a story or a test from coming to rest.
     pub(super) fn place_update_notice(&mut self, now: u64) {
-        let on_screen = matches!(self.features.screen, Screen::Start | Screen::Lobby)
-            && self.features.sheet.is_none();
-        let show_version = !self.compact() && self.menu_page().is_none();
+        let in_card = self.notice_card();
+        let on_screen = (in_card || matches!(self.features.screen, Screen::Start | Screen::Lobby))
+            && self.features.sheet.is_none()
+            && !(in_card && self.features.failure.is_some());
+        let show_version = !self.compact() && !in_card;
         let notice = &mut self.features.update_notice;
-        let updated = notice.updated.and_then(|serial| {
-            let since = *notice.updated_since.get_or_insert(now);
-            let showing = now.saturating_sub(since) < UPDATED_NS;
-            if !showing {
-                notice.updated = None;
-            }
-            showing.then_some(serial)
-        });
+        let updated = notice
+            .updated
+            .filter(|_| !in_card || (on_screen && !notice.updating))
+            .and_then(|serial| {
+                let since = *notice.updated_since.get_or_insert(now);
+                let showing = now.saturating_sub(since) < UPDATED_NS;
+                if !showing {
+                    notice.updated = None;
+                }
+                showing.then_some(serial)
+            });
         let version = notice.version.filter(|_| show_version);
         let wanted = if !on_screen {
             Shows::Nothing
@@ -127,10 +127,13 @@ impl Client {
         } else {
             Shows::Nothing
         };
-        if wanted != notice.shown {
+        if wanted != notice.shown || (wanted != Shows::Nothing && in_card != notice.in_card) {
+            let was_card = notice.in_card;
+            notice.in_card = in_card;
             notice.shown = wanted;
             notice.spinning_since = now;
             let element = match wanted {
+                _ if in_card => None,
                 Shows::Nothing => None,
                 Shows::Updating => Some(view(&self.words.format(&Msg::screen_updating()))),
                 Shows::Updated(serial) => Some(view(
@@ -141,13 +144,69 @@ impl Client {
                 )),
             };
             self.layer.float(floats::UPDATE, element);
-            let ring = (wanted == Shows::Updating).then(ring);
+            let ring = (wanted == Shows::Updating).then(|| ring(in_card));
             self.layer.float(floats::UPDATE_SPINNER, ring);
-            if self.compact() {
+            if self.compact() && (!in_card || !was_card) {
                 self.resize(self.window);
+            } else if in_card || was_card {
+                self.show_screen();
             }
         }
-        if wanted == Shows::Nothing {
+        if wanted != Shows::Nothing {
+            self.position_update(now, wanted);
+        }
+    }
+
+    /// Reserve the same space on either side of the text so translating it
+    /// cannot push the spinner outside the card.
+    pub(super) fn menu_update(&self) -> Option<Element> {
+        let label = match self.features.update_notice.shown {
+            Shows::Updating => Msg::screen_updating(),
+            Shows::Updated(serial) => Msg::screen_updated(serial.to_string()),
+            _ => return None,
+        };
+        let pad = SPINNER + 2.0 * space::M;
+        let mut line = holder()
+            .name(NOTICE)
+            .passes(true)
+            .height(size::AMETHYST_TARGET)
+            .align_items(Align::Center)
+            .child(
+                text(&self.words.format(&label))
+                    .style(type_style::AMETHYST_HELP)
+                    .color(color::AMETHYST_HEADING)
+                    .min_width(0.0)
+                    .grow(1.0)
+                    .text_align(TextAlign::Center)
+                    .fit(true),
+            );
+        line.style.padding = [0.0, pad, 0.0, pad];
+        Some(line)
+    }
+
+    fn position_update(&mut self, now: u64, wanted: Shows) {
+        let turn = self.data().hud.thinking.turn_ns();
+        let turns =
+            (now.saturating_sub(self.features.update_notice.spinning_since) as f32 / turn).fract();
+        if self.features.update_notice.in_card {
+            if wanted == Shows::Updating {
+                let window = self.layout_window();
+                let compact = self.show.table().profile().screen_column().is_some();
+                let card = kit_ui::widgets::amethyst::Card::fit(window, compact);
+                let safe = window.safe_rect();
+                let x = safe.x + f32::midpoint(safe.width - card.width, SPINNER) + space::M;
+                let y = safe.y + (safe.height + card.height - size::AMETHYST_TARGET) / 2.0;
+                self.layer.set_float_look(
+                    floats::UPDATE_SPINNER,
+                    FloatLook {
+                        point: Vec2::new(x, y),
+                        anchor: Vec2::splat(0.5),
+                        scale: SPINNER / spinner::SIZE,
+                        icon_progress: turns,
+                        ..FloatLook::default()
+                    },
+                );
+            }
             return;
         }
         let window = self.window;
@@ -172,9 +231,6 @@ impl Client {
                 Vec2::new(1.0, 0.5),
             )
         };
-        let turn = self.data().hud.thinking.turn_ns();
-        let turns =
-            (now.saturating_sub(self.features.update_notice.spinning_since) as f32 / turn).fract();
         let look = FloatLook {
             point,
             anchor,
@@ -203,7 +259,7 @@ impl Client {
     /// and otherwise none.
     pub(super) fn update_band(&self) -> f32 {
         (self.layer.float_size(floats::UPDATE))
-            .filter(|_| self.compact())
+            .filter(|_| self.compact() && !self.features.update_notice.in_card)
             .map_or(0.0, |notice| notice.y + 2.0 * space::S)
     }
 
@@ -230,12 +286,16 @@ fn view(words: &str) -> Element {
 }
 
 /// The spinner at the size of its artwork, which its float scales down.
-fn ring() -> Element {
+fn ring(in_card: bool) -> Element {
     let mut ring = holder()
         .name(SPINNER_NAME)
         .width(spinner::SIZE)
         .height(spinner::SIZE)
         .passes(true);
-    ring.shows = Some(Shown::Layers(spinner::artwork()));
+    ring.shows = Some(Shown::Layers(if in_card {
+        spinner::menu_artwork()
+    } else {
+        spinner::artwork()
+    }));
     ring
 }
