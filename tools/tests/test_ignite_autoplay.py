@@ -87,3 +87,31 @@ def test_prints_a_line_to_the_log_as_each_game_ends(
     lines = capsys.readouterr().err.splitlines()
     assert [line.split(":")[0] for line in lines] == ["a", "b"]
     assert lines[-1].endswith("(2 of 2)")
+
+
+def test_order_and_arrange_groups_get_a_reorder_check() -> None:
+    def row(name: str, shape: str, purpose: str, n: int) -> dict[str, object]:
+        return {
+            "name": name,
+            "seat": 0,
+            "shape": shape,
+            "purpose": purpose,
+            "candidates": n,
+        }
+
+    checks = autoplay.completion_checks(
+        [
+            row("doomsday/order", "split", "arrange", 5),
+            row("brainstorm/put-back", "split", "arrange", 5),
+            row("deck/triggers", "order", "trigger-order", 2),
+            row("shock/target", "pick", "target", 2),
+        ]
+    )
+    prefix = f"{autoplay.COMPLETION}:completion"
+    assert checks == {
+        f"{prefix}/order/trigger-order/0/3": ("deck/triggers", 0, False),
+        f"{prefix}/order/trigger-order/0/3/reorder": ("deck/triggers", 0, True),
+        f"{prefix}/pick/target/0/3": ("shock/target", 0, False),
+        f"{prefix}/split/arrange/0/7": ("brainstorm/put-back", 0, False),
+        f"{prefix}/split/arrange/0/7/reorder": ("brainstorm/put-back", 0, True),
+    }

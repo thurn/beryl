@@ -72,6 +72,12 @@ def next_checks(state: Path) -> list[Listed]:
 PENDING: dict[str, str] = {}
 
 
+# The groups that also get a `/reorder` check: an order of items, and a split that arranges
+# cards, whose one-row form orders them on the library. The completer drags only where the
+# prompt is such an order, so a two-pile arrange group's `/reorder` finishes as its plain check.
+REORDERED: tuple[str, ...] = ("order/", "split/arrange/")
+
+
 def bucket(candidates: int) -> str:
     """The smallest of `BUCKETS` that is at least `candidates`, or `more`."""
     return next((str(b) for b in BUCKETS if candidates <= b), "more")
@@ -83,7 +89,9 @@ def completion_checks(
     """Each completion check's moment, seat and whether it reorders, from the lines of
     `vellum --completion-list`. Moments are grouped by `(shape, purpose, seat, bucket)` and the
     one whose name sorts first is the group's check, `completion/<shape>/<purpose>/<seat>/<bucket>`.
-    An `order` group also gets `/reorder`, which drags the first item last before finishing.
+    An `order` group, and a `split/arrange` group (which holds the prompts that order a row of
+    cards on the library, such as Doomsday's), also gets `/reorder`, which drags the first item
+    last before finishing.
     """
     first: dict[str, tuple[str, int]] = {}
     for row in sorted(rows, key=lambda r: (str(r["name"]), int(str(r["seat"])))):
@@ -99,7 +107,7 @@ def completion_checks(
     checks: dict[str, tuple[str, int, bool]] = {}
     for key, (moment, seat) in sorted(first.items()):
         checks[f"{COMPLETION}:completion/{key}"] = (moment, seat, False)
-        if key.startswith("order/"):
+        if key.startswith(REORDERED):
             checks[f"{COMPLETION}:completion/{key}/reorder"] = (moment, seat, True)
     return {check: play for check, play in checks.items() if check not in PENDING}
 

@@ -964,10 +964,15 @@ decision the card spec moments present. `vellum --completion-list` prints each
 moment's first viewer decision, read from the recordings pack, as JSON lines.
 The family groups them by shape, purpose, seat and candidate count rounded up to
 3, 7, 15 or more, and runs the moment whose name sorts first in each group as
-`completion/<shape>/<purpose>/<seat>/<bucket>`. An `order` group also gets a
-`/reorder` check, run with `--reorder`, which drags the first item onto the last
-before Done. A group whose check finds an unfixed defect is named in `PENDING`
-in `tools/src/vellum_tools/ignite/autoplay.py` until the fix lands.
+`completion/<shape>/<purpose>/<seat>/<bucket>`. An `order` group and a
+`split/arrange` group also get a `/reorder` check, run with `--reorder`, which
+drags the first item onto the last before Done. An "in any order" prompt on the
+library, such as Doomsday's "Order Cards", is a `split` prompt with the
+`arrange` purpose and one row of cards, so `completion/split/arrange/0/7` and
+its `/reorder` check cover it. The completer drags only in an `Order` prompt or
+such a row, so a two-pile `arrange` split's `/reorder` check finishes as its
+plain check does. A group whose check finds an unfixed defect is named in
+`PENDING` in `tools/src/vellum_tools/ignite/autoplay.py` until the fix lands.
 
 ## Test speed
 

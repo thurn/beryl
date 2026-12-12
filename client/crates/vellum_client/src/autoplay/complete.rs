@@ -7,8 +7,8 @@
 //! prompt's defaults answer it, eligible cards or players until a pick reaches its minimum,
 //! the confirming answer where a pick of the viewer's own object is asked about (whose orange
 //! button takes the pick back), cards moved between a split's piles, and the first answer button of a yes-or-no question, a
-//! mode or a catalog. With `reorder`, an `Order` prompt first has its first item dragged onto
-//! the last. It never presses a target twice, except Primary once per state of the prompt
+//! mode or a catalog. With `reorder`, an `Order` prompt, or a split that orders one row of cards
+//! on the library (Doomsday's "Order Cards"), first has its first item dragged onto the last. It never presses a target twice, except Primary once per state of the prompt
 //! (`PromptView::revision`). When it finds nothing to press for `SOFT_LOCK_TICKS` ticks in a
 //! row, `next` gives None. It never presses Concede, Settings, Undo, Cancel or the log. A prompt
 //! hidden to show the battlefield (by the random actions taken before the hand-over) is first
@@ -17,6 +17,7 @@
 //! `Autoplay::completing` hands a run's decision to a completer, and fails the run when the
 //! decision is still open after `COMPLETER_ACTIONS` of its actions.
 
+use game_hud::prompts::ordered_cards;
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role, StateBits};
 use kit_probe::agent::press_point;
@@ -70,7 +71,8 @@ enum Step {
 }
 
 impl Completer {
-    /// `reorder`: for an `Order` prompt, first drag the first item past the last before Done.
+    /// `reorder`: for an `Order` prompt or a split that orders a row on the library, first drag
+    /// the first item past the last before Done.
     #[must_use]
     pub fn new(decision: DecisionId, reorder: bool) -> Self {
         Self {
@@ -135,7 +137,23 @@ impl Completer {
                 }
                 &[Step::Primary, Step::Answers]
             }
-            ShapeBody::Split { .. } => &[Step::Primary, Step::Answers, Step::Cards],
+            ShapeBody::Split { .. } => {
+                if self.reorder
+                    && !self.dragged
+                    && ordered_cards(&decision.prompt).is_some_and(|row| row.len() >= 2)
+                {
+                    // The row's cards take a drag only once they have moved into it and are
+                    // marked eligible, and Done can be pressed before then, so wait for them.
+                    let Some(drag) = drag_first_onto_last(tick) else {
+                        self.idle += 1;
+                        return (self.idle < SOFT_LOCK_TICKS).then_some(Action::Wait);
+                    };
+                    self.idle = 0;
+                    self.dragged = true;
+                    return Some(drag);
+                }
+                &[Step::Primary, Step::Answers, Step::Cards]
+            }
             ShapeBody::Number { .. }
             | ShapeBody::Pay { .. }
             | ShapeBody::Divide { .. }
@@ -247,7 +265,9 @@ fn stuck(decision: &DecisionView, actions: u32, pressable: &[Target]) -> String 
     message
 }
 
-/// A drag of the order's first item onto its last, where the order shows two or more.
+/// A drag of the order's first item onto its last, where the order shows two or more: the
+/// items of an `Order`'s row, or else the eligible cards, which are a library row's, the
+/// leftmost onto the rightmost.
 fn drag_first_onto_last(tick: &Tick<'_>) -> Option<Action> {
     let items: Vec<&Target> = (tick.pressable.iter())
         .filter(|target| {
@@ -260,11 +280,14 @@ fn drag_first_onto_last(tick: &Tick<'_>) -> Option<Action> {
     let items = if items.len() >= 2 {
         items
     } else {
-        (tick.pressable.iter())
+        // A library row's cards, from left to right as the row shows them.
+        let mut cards: Vec<&Target> = (tick.pressable.iter())
             .filter(|target| {
                 target.role == Role::Card && has(tick.frame, target.index, StateBits::ELIGIBLE)
             })
-            .collect()
+            .collect();
+        cards.sort_by(|a, b| a.at.x.total_cmp(&b.at.x));
+        cards
     };
     match items.as_slice() {
         [first, .., last] => Some(Action::Drag((*first).clone(), (*last).clone())),

@@ -938,16 +938,17 @@ inputs = [
 # finish each kind of prompt. Listing reads each moment's first decision from the recordings pack
 # (`vellum --completion-list`) and groups moments by `(shape, purpose, seat, bucket)`, the bucket
 # being the candidate count rounded up to 3, 7, 15 or more. The moment whose name sorts first
-# represents its group as `completion/<shape>/<purpose>/<seat>/<bucket>`, and an `order` group
-# adds a `/reorder` check that drags the first item last first. Each check reads the card files
+# represents its group as `completion/<shape>/<purpose>/<seat>/<bucket>`, and an `order` or
+# `split/arrange` group adds a `/reorder` check that drags the first item last first. Each check reads the card files
 # its moment plays, as `client-interface` does.
 #
-# Size: 104 checks, from 7,683 moment-and-seat decisions, at a median of about 1 CPU-second each in
+# Size: 106 checks, from 7,683 moment-and-seat decisions, at a median of about 1 CPU-second each in
 # a debug build (`ignite why`), so about 100 CPU-seconds for `ignite test client-completion --all`.
 # One more group failed on its first run and is left out until its bug is fixed (`PENDING` in
 # `tools/src/vellum_tools/ignite/autoplay.py`): a seat-1 arrange prompt that ignores Done. No
 # moment's first decision is an `Order`: the only `Order` purpose is the trigger order, and no card
-# spec moment starts at one, so the family has no `/reorder` check yet.
+# spec moment starts at one. An order on the library, such as Doomsday's, is a one-row `split` with
+# the `arrange` purpose, so the `split/arrange` groups' `/reorder` checks drag one.
 [family.client-completion]
 kind = "regression"
 adapter = "jsonl"
