@@ -28,6 +28,7 @@ serde_json = { version = "1", optional = true }
 # dump binary.
 vellum_scenario = { path = "../vellum_scenario", optional = true }
 vellum_scenario_types = { path = "../vellum_scenario_types", optional = true }
+vellum_scenario_facts = { path = "../vellum_scenario_facts", optional = true }
 # The set crates, `engine/cards/*`: one per group of data/set-groups.json that has a card file.
 # Cargo makes this the one list kept by hand, with the feature's below; the build script says
 # so when a new crate is missing from either.
@@ -98,6 +99,7 @@ scenarios = [
     "dep:vellum_kernel",
     "dep:vellum_scenario",
     "dep:vellum_scenario_types",
+    "dep:vellum_scenario_facts",
     "dep:serde_json",
     "cards_1993/scenarios",
     "cards_1994/scenarios",

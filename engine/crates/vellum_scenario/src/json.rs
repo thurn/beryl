@@ -7,7 +7,8 @@
 //! it reads every field it lists by name, and matches an enum's variants exhaustively.
 
 use crate::run::oracle_outcome;
-use crate::{Position, facts, trace};
+use crate::{Position, trace};
+use vellum_scenario_facts as facts;
 use serde::{Serialize, Serializer};
 use vellum_card::PlayerDesignation;
 use vellum_engine::card::{
@@ -742,7 +743,7 @@ pub fn to_json(table: &'static CardTable, cards: &[(&str, &[Scenario])]) -> Stri
         .iter()
         .flat_map(|&(card, scenarios)| {
             scenarios.iter().map(move |scenario| {
-                let cards = facts::named(table, card, scenario);
+                let cards = facts::named(table.cards(), card, scenario);
                 let (scenario, snapshot) = with_snapshot(table, scenario);
                 let (trace, failure) = match trace(table, &scenario) {
                     Ok(t) => (Some(t), None),

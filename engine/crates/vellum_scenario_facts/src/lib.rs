@@ -15,11 +15,11 @@ use vellum_card::{
     Effect, Face, FaceIx, Filter, ManaColor, ManaCost, ManaSet, Modification, Objects, Players,
     Taken, TargetSpec, Words,
 };
-use vellum_engine::CardTable;
-
-use crate::{Action, Pick, Scenario};
+use vellum_scenario_types::{Action, Assertion, Pick, Scenario};
 
 mod costs;
+#[cfg(test)]
+mod tests;
 
 use costs::{cost_facts, part_facts};
 
@@ -289,11 +289,11 @@ pub struct Instruction {
 /// The facts of each card `scenario` of `card` names: its own card, every card of its setup
 /// and every card its actions name, with the tokens each can create, by name.
 pub fn named(
-    table: &'static CardTable,
+    cards: &[&'static CardDef],
     card: &str,
     scenario: &Scenario,
 ) -> BTreeMap<&'static str, CardFacts> {
-    let known = known(table);
+    let known = known(cards);
     let mut names: Vec<&'static str> = known.get(card).map(|def| def.name).into_iter().collect();
     for player in scenario.setup.players() {
         names.extend(player.hand);
@@ -332,8 +332,8 @@ fn action_card(action: &Action) -> Option<&'static str> {
         | Action::TurnFaceUp { card, .. }
         | Action::Assert {
             assertion:
-                crate::Assertion::CastAvailable { card, .. }
-                | crate::Assertion::ActivationAvailable { card, .. },
+                Assertion::CastAvailable { card, .. }
+                | Assertion::ActivationAvailable { card, .. },
         }
         | Action::Answer {
             pick: Pick::Cast { card, .. } | Pick::Trigger { card, .. },
@@ -343,10 +343,10 @@ fn action_card(action: &Action) -> Option<&'static str> {
     }
 }
 
-/// Every card of `table` and every token or emblem one can create, by name.
-fn known(table: &'static CardTable) -> HashMap<&'static str, &'static CardDef> {
+/// Every card of `cards` and every token or emblem one can create, by name.
+fn known(cards: &[&'static CardDef]) -> HashMap<&'static str, &'static CardDef> {
     let mut known = HashMap::new();
-    let mut work: Vec<&'static CardDef> = table.cards().to_vec();
+    let mut work: Vec<&'static CardDef> = cards.to_vec();
     while let Some(def) = work.pop() {
         if known.insert(def.name, def).is_none() {
             work.extend(def.tokens);

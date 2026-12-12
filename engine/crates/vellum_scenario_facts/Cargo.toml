@@ -1,0 +1,24 @@
+[package]
+name = "vellum_scenario_facts"
+version = "0.1.0"
+description = "What the scenario dump says of each card, read from its definition"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# The vocabulary and the scenario value types, and nothing else: the facts are read from
+# definitions alone, so an edit to the rules must not rebuild this crate. It was part of
+# `vellum_scenario`, which rebuilds with every rules edit.
+vellum_card = { path = "../vellum_card" }
+vellum_scenario_types = { path = "../vellum_scenario_types" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

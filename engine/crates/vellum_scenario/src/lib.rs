@@ -9,7 +9,6 @@
 //! surface itself stays under test. [`to_json`] serializes scenarios for the oracle exporters
 //! (§17.2), each with its [`trace`].
 
-pub mod facts;
 mod json;
 mod run;
 mod script;

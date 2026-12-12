@@ -1,9 +1,9 @@
-//! What the scenario dump says of each card ([`vellum_scenario::facts`]), read from its
+//! What the scenario dump says of each card ([`vellum_scenario_facts`]), read from its
 //! definition: the facts the oracle exporters translate a scenario's decisions with, on cards
 //! chosen so that each fact is met at least once.
 
 use serde_json::{Value, json};
-use vellum_scenario::facts::{card_facts, named};
+use vellum_scenario_facts::{card_facts, named};
 
 use crate::{CARDS, names};
 
@@ -264,7 +264,7 @@ fn targets_say_what_they_accept_and_faces_whether_they_transform() {
 #[test]
 fn a_scenario_names_its_cards_and_the_tokens_they_make() {
     let named = named(
-        &CARDS,
+        CARDS.cards(),
         names::STAFF_OF_THE_STORYTELLER,
         super::fixtures::STAFF,
     );
