@@ -7386,6 +7386,7 @@ dependencies = [
  "vellum_engine",
  "vellum_kernel",
  "vellum_scenario",
+ "vellum_scenario_facts",
  "vellum_scenario_types",
 ]
 
@@ -7747,6 +7748,17 @@ dependencies = [
  "vellum_card",
  "vellum_card_store",
  "vellum_engine",
+ "vellum_scenario_facts",
+ "vellum_scenario_types",
+]
+
+[[package]]
+name = "vellum_scenario_facts"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vellum_card",
  "vellum_scenario_types",
 ]
 

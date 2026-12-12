@@ -4963,6 +4963,7 @@ dependencies = [
  "vellum_exhaust",
  "vellum_kernel",
  "vellum_scenario",
+ "vellum_scenario_facts",
  "vellum_scenario_types",
  "vellum_test_files",
  "vellum_workspace_hack",
@@ -5113,6 +5114,18 @@ dependencies = [
  "vellum_card",
  "vellum_card_store",
  "vellum_engine",
+ "vellum_scenario_facts",
+ "vellum_scenario_types",
+ "vellum_workspace_hack",
+]
+
+[[package]]
+name = "vellum_scenario_facts"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vellum_card",
  "vellum_scenario_types",
  "vellum_workspace_hack",
 ]

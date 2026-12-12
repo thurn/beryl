@@ -1,7 +1,7 @@
 //! Facts read from small test definitions.
 
 use super::card_facts;
-use vellum_card::card::Types;
+use vellum_card::Types;
 use vellum_card::{Ability, CardDef, Face};
 
 #[test]
