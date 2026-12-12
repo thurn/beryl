@@ -18,6 +18,19 @@ impl Ctx {
         ability: &crate::Ability,
     ) -> String {
         if let (Some(trigger), Some(&condition)) = (ability.trigger(), ability.condition()) {
+            // "Whenever this creature attacks while saddled": a status of the object the
+            // trigger names is said by its adjective alone.
+            if ability.condition_at_trigger_only()
+                && matches!(trigger.subject, Subject::This)
+                && let crate::Condition::Is(crate::effect::Objects::This, filter) = condition
+                && let Some(status) = self
+                    .noun(filter, super::filters::Kind::Permanent)
+                    .adjectives_only()
+            {
+                lead.push_str(" while ");
+                lead.push_str(&status);
+                return lead;
+            }
             self.this_is_it = matches!(trigger.subject, Subject::This);
             let condition = self.condition(condition);
             self.this_is_it = false;
