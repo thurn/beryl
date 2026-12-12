@@ -56,7 +56,7 @@ pub(super) fn library(card: Card, input: &LobbyIn, panel: DeckPanel) -> Contents
     }
     let paste = (panel == DeckPanel::Saved).then(|| {
         card.action(&say(words, Msg::screen_lobby_paste()))
-            .on_press(Message::Paste)
+            .on_press(Message::PasteFromList)
     });
     (title, body, paste)
 }
@@ -105,14 +105,14 @@ pub(super) fn review(card: Card, input: &LobbyIn, index: u16) -> Contents {
     (Msg::screen_lobby_deck(), body, Some(load))
 }
 
-fn paste(card: Card, input: &LobbyIn) -> Contents {
+pub(super) fn paste(card: Card, input: &LobbyIn) -> Contents {
     let words = input.words;
     let name = input.fields.get(DECK_NAME);
     let mut list = input.fields.get(DECKLIST);
     list.placeholder = say(words, Msg::screen_lobby_decklist_placeholder());
     let mut edit = amethyst::text_field(DECKLIST, &list).min_height(DECKLIST_HEIGHT);
     edit.multiline = true;
-    let mut body = card
+    let body = card
         .body()
         .child(card.row(
             &say(words, Msg::screen_lobby_deck_name()),
@@ -120,9 +120,6 @@ fn paste(card: Card, input: &LobbyIn) -> Contents {
         ))
         .child(line(&say(words, Msg::screen_lobby_decklist())).style(type_style::AMETHYST_LABEL))
         .child(edit);
-    if let Some(error) = &input.lobby.deck_error {
-        body = body.child(line(&words.format(error)).color(color::AMETHYST_HEADING));
-    }
     let import = card
         .action(&say(words, Msg::screen_lobby_import()))
         .enabled(

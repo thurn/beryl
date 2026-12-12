@@ -26,6 +26,9 @@ pub enum Message {
     Game,
     ConfirmLeave,
     Back,
+    Playing,
+    Review(u16),
+    PasteFromList,
     /// Open the deck picker on the saved decks ('Change').
     Change,
     ChooseOpponent,
@@ -66,6 +69,10 @@ pub struct State {
     /// Session replies are ordered. A list from a previous visit can arrive
     /// after the player has already opened Multiplayer again.
     pending_lists: usize,
+    // Replies arrive in order, without a picker ID. Count across resets so
+    // an older request cannot replace the new seat's list or load its deck.
+    pending_reads: usize,
+    pending_imports: usize,
 }
 
 pub enum Command {
@@ -106,11 +113,25 @@ impl Feature for LobbyScreen {
             Message::Assists => lobby.page = Page::Assists,
             Message::Game => lobby.page = Page::Game,
             Message::ConfirmLeave => lobby.page = Page::ConfirmLeave,
-            Message::Back => {
-                if lobby.page == Page::Game {
-                    clear_settings(effects);
-                }
+            Message::Back => back(lobby, effects),
+            Message::Playing => {
+                clear_settings(effects);
+                lobby.importing = false;
                 lobby.page = Page::Overview;
+            }
+            Message::Review(index) => {
+                let Page::Deck(panel @ (DeckPanel::Saved | DeckPanel::Opponent)) = lobby.page
+                else {
+                    return false;
+                };
+                if lobby.saved.get(usize::from(*index)).is_none() {
+                    return false;
+                }
+                lobby.page = Page::Review(panel, *index);
+            }
+            Message::PasteFromList => {
+                lobby.deck_error = None;
+                lobby.page = Page::PasteFromList;
             }
             Message::Change | Message::ChooseOpponent | Message::Paste => {
                 let panel = match message {
@@ -121,6 +142,8 @@ impl Feature for LobbyScreen {
                 lobby.page = Page::Deck(panel);
                 lobby.deck_error = None;
                 if panel != DeckPanel::Paste {
+                    state.pending_reads += 1;
+                    lobby.reading = true;
                     lobby.saved.clear();
                     effects.command(Command::SavedDecks);
                 }
@@ -130,6 +153,7 @@ impl Feature for LobbyScreen {
             Message::Import { name, text }
                 if !name.is_empty() && !text.trim().is_empty() && !lobby.importing =>
             {
+                state.pending_imports += 1;
                 lobby.importing = true;
                 lobby.deck_error = None;
                 effects.command(Command::Import(DeckImportRequest {
@@ -162,33 +186,14 @@ impl Feature for LobbyScreen {
             }
             Message::LinkError(error) => lobby.link_error.clone_from(error),
             Message::Refused => lobby.error = Some(Msg::screen_lobby_refused()),
-            Message::SavedDecks(saved)
-                if matches!(
-                    lobby.page,
-                    Page::Deck(DeckPanel::Saved | DeckPanel::Opponent)
-                ) =>
-            {
-                match saved {
-                    Ok(saved) => lobby.saved.clone_from(saved),
-                    Err(error) => lobby.deck_error = Some(lobby::deck_error(error)),
-                }
-            }
-            Message::ImportedDeck(imported) if lobby.importing => match imported {
-                Ok(deck) => load_deck(lobby, effects, deck.clone()),
-                Err(error) => {
-                    lobby.importing = false;
-                    lobby.deck_error = Some(lobby::deck_error(error));
-                }
-            },
+            Message::SavedDecks(saved) => return state.receive_list(saved),
+            Message::ImportedDeck(imported) => return state.receive_import(imported, effects),
             Message::Reset => {
                 *lobby = Lobby::new();
                 clear_settings(effects);
                 effects.request(Request::ClearFields(&[lobby::DECK_NAME, lobby::DECKLIST]));
             }
-            Message::Import { .. }
-            | Message::SavedDecks(_)
-            | Message::ImportedDeck(_)
-            | Message::SaveSettings(None) => {
+            Message::Import { .. } | Message::SaveSettings(None) => {
                 return false;
             }
         }
@@ -202,6 +207,66 @@ impl Feature for LobbyScreen {
     fn view(state: &State, inputs: Inputs<'_>) -> Element {
         view::render(&state.lobby, inputs)
     }
+}
+
+impl State {
+    fn receive_list(&mut self, result: &Result<Vec<SavedDeck>, SessionError>) -> bool {
+        self.pending_reads = self.pending_reads.saturating_sub(1);
+        let lobby = &mut self.lobby;
+        if self.pending_reads != 0 || !lobby.reading {
+            return false;
+        }
+        lobby.reading = false;
+        match result {
+            Ok(saved) => lobby.saved.clone_from(saved),
+            Err(error)
+                if matches!(
+                    lobby.page,
+                    Page::Deck(DeckPanel::Saved | DeckPanel::Opponent)
+                ) =>
+            {
+                lobby.deck_error = Some(lobby::deck_error(error));
+            }
+            Err(_) => return false,
+        }
+        true
+    }
+
+    fn receive_import(
+        &mut self,
+        result: &Result<DeckImportReply, SessionError>,
+        effects: &mut Effects<'_>,
+    ) -> bool {
+        self.pending_imports = self.pending_imports.saturating_sub(1);
+        let lobby = &mut self.lobby;
+        if self.pending_imports != 0 || !lobby.importing {
+            return false;
+        }
+        match result {
+            Ok(deck) => load_deck(lobby, effects, deck.clone()),
+            Err(error) => {
+                lobby.importing = false;
+                lobby.deck_error = Some(lobby::deck_error(error));
+            }
+        }
+        true
+    }
+}
+
+fn back(lobby: &mut Lobby, effects: &mut Effects<'_>) {
+    if lobby.page == Page::Game {
+        clear_settings(effects);
+    }
+    lobby.importing = false;
+    lobby.page = match lobby.shown() {
+        Page::Review(panel, _) => Page::Deck(panel),
+        Page::PasteFromList => Page::Deck(DeckPanel::Saved),
+        Page::ImportError => {
+            lobby.deck_error = None;
+            lobby.page
+        }
+        _ => Page::Overview,
+    };
 }
 
 fn clear_settings(effects: &mut Effects<'_>) {
@@ -230,13 +295,18 @@ fn pick_deck(lobby: &mut Lobby, effects: &mut Effects<'_>, at: u16) -> bool {
     let Some(saved) = lobby.saved.get(usize::from(at)) else {
         return false;
     };
-    match lobby.page {
-        Page::Deck(DeckPanel::Opponent) => {
+    let panel = match lobby.page {
+        Page::Deck(panel) => panel,
+        Page::Review(panel, index) if index == at => panel,
+        _ => return false,
+    };
+    match panel {
+        DeckPanel::Opponent => {
             let name = saved.deck.name.clone();
             lobby.page = Page::Overview;
             send(lobby, effects, LobbyChange::AiDeck { name });
         }
-        Page::Deck(DeckPanel::Saved) => load_deck(lobby, effects, saved.deck.clone()),
+        DeckPanel::Saved => load_deck(lobby, effects, saved.deck.clone()),
         _ => return false,
     }
     true

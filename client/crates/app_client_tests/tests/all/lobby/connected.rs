@@ -1,6 +1,8 @@
 //! A story can see the lobby. Checking which choice reaches the session
 //! requires changing the peer state in the middle of an edit or a press.
 
+mod decks;
+
 use super::{
     Client, DeviceInput, Input, Key, KeyCode, KeyPhase, LobbyChange, LobbyUpdate, Modifiers,
     Request, Role, SessionCommand, changes, client_on_start, commands, frame, has, lobby, paste,

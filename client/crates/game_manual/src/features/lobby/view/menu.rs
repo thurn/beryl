@@ -1,7 +1,9 @@
 //! Only the session can change a seat, start a game or accept new settings.
 //! The card presents the latest snapshot and keeps edits local until Save.
 
-use super::{Fit, LobbyIn, Message, Page, counts, say, settings, summary};
+mod decks;
+
+use super::{LobbyIn, Message, Page, counts, say, settings, summary};
 use crate::manual::lobby::{
     ASSISTS, STARTING_HAND_SIZE, STARTING_LIFE, asked_settings, assist_label, hosting, own,
     toggled, unreadable,
@@ -67,7 +69,7 @@ pub(super) fn render(input: &LobbyIn) -> Element {
                     .on_press(Message::Leave),
             );
     } else if let Some(view) = input.view {
-        match lobby.page {
+        match lobby.shown() {
             Page::Overview => {
                 body = overview_body(card, input, view);
                 footer = Some(super::start(view, words, |name| card.action(name)));
@@ -86,13 +88,19 @@ pub(super) fn render(input: &LobbyIn) -> Element {
                 title = Msg::screen_lobby_game();
                 (body, footer) = game(card, input, view);
             }
-            Page::Deck(panel) => {
-                let fit = input.column.map_or(Fit::Regular, Fit::Column);
-                body = body.child(super::picker(lobby, panel, input, fit).shrink(0.0));
-            }
-            Page::Sideboard => {
-                let fit = input.column.map_or(Fit::Regular, Fit::Column);
-                body = body.children(super::sideboard(lobby, view, fit, words));
+            Page::Deck(panel) => (title, body, footer) = decks::library(card, input, panel),
+            Page::Review(_, index) => (title, body, footer) = decks::review(card, input, index),
+            Page::PasteFromList => (title, body, footer) = decks::paste(card, input),
+            Page::Sideboard => (title, body, footer) = decks::sideboard(card, view, words),
+            Page::ImportError => {
+                title = Msg::screen_lobby_import();
+                if let Some(error) = &lobby.deck_error {
+                    body = body.child(line(&words.format(error)).color(color::AMETHYST_HEADING));
+                }
+                footer = Some(
+                    card.action(&label(Msg::screen_back()))
+                        .on_press(Message::Back),
+                );
             }
             Page::ConfirmLeave => unreachable!(),
         }

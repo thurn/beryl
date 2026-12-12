@@ -27,7 +27,7 @@ pub(super) struct Menu {
     parents: Vec<(Page, Position)>,
     arriving: Option<Position>,
     covered: Option<Position>,
-    overview: Option<Position>,
+    lobby_history: Vec<(lobby::Page, Position)>,
     report: Option<Position>,
     popup: Option<Position>,
     stops: Vec<FocusStop>,
@@ -117,7 +117,9 @@ impl Menu {
                     .get(position.index?.min(self.stops.len().saturating_sub(1)))
             })
             .or_else(|| self.stops.iter().find(|stop| stop.area.is_some()))
-            .or_else(|| self.stops.first());
+            // On read-only detail pages the footer is the only action
+            // after Close. Prefer it as the initial keyboard target.
+            .or_else(|| self.stops.last());
         layer.focus(target.map(|stop| stop.id));
         if let Some(stop) = target {
             if let Some((area, y)) = stop.area {
@@ -149,7 +151,7 @@ impl Client {
                 if self.features.lobby_view.is_some()
                     || self.features.lobby().lobby.page == lobby::Page::ConfirmLeave
                 {
-                    Location::Lobby(self.features.lobby().lobby.page)
+                    Location::Lobby(self.features.lobby().lobby.shown())
                 } else {
                     Location::Connecting
                 },
@@ -178,7 +180,7 @@ impl Client {
                 parents: Vec::new(),
                 arriving: Some(Position::default()),
                 covered: None,
-                overview: None,
+                lobby_history: Vec::new(),
                 report: None,
                 popup: None,
                 stops: Vec::new(),
@@ -257,7 +259,7 @@ impl Client {
             return Some(old);
         }
         if self.features.screen != Screen::Lobby {
-            menu.overview = None;
+            menu.lobby_history.clear();
             menu.report = None;
             return None;
         }
@@ -271,11 +273,15 @@ impl Client {
         if previous == next {
             return Some(old);
         }
-        if previous == Some(Location::Lobby(lobby::Page::Overview)) {
-            menu.overview = Some(old);
-        }
-        if next == Some(Location::Lobby(lobby::Page::Overview)) {
-            return menu.overview.take();
+        if let (Some(Location::Lobby(from)), Some(Location::Lobby(to))) = (previous, next) {
+            if let Some(index) = menu.lobby_history.iter().rposition(|(page, _)| *page == to) {
+                let (_, position) = menu.lobby_history.remove(index);
+                menu.lobby_history.truncate(index);
+                return Some(position);
+            }
+            if to != lobby::Page::Overview {
+                menu.lobby_history.push((from, old));
+            }
         }
         None
     }

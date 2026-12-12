@@ -128,7 +128,7 @@ impl Client {
                 }
             }
             None if self.features.screen == Screen::Lobby => {
-                self.update_lobby(&Message::Back);
+                self.update_lobby(&Message::Playing);
                 self.features.screen = Screen::Table;
             }
             None => {}

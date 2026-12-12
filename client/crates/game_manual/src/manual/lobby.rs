@@ -36,6 +36,10 @@ pub enum Page {
     Game,
     ConfirmLeave,
     Deck(DeckPanel),
+    Review(DeckPanel, u16),
+    /// Paste opened from the saved list. The direct shortcut skips that list.
+    PasteFromList,
+    ImportError,
     Sideboard,
 }
 
@@ -75,6 +79,7 @@ pub struct Lobby {
     pub page: Page,
     /// The saved decks the picker lists, once the session has sent them.
     pub saved: Vec<SavedDeck>,
+    pub reading: bool,
     /// A pasted decklist has gone to the session to be read, and its answer has not come back.
     pub importing: bool,
     /// Why the picker could not list the saved decks or read a decklist.
@@ -82,6 +87,20 @@ pub struct Lobby {
 }
 
 impl Lobby {
+    /// A failed import covers the draft without replacing either field.
+    #[must_use]
+    pub fn shown(&self) -> Page {
+        if matches!(
+            self.page,
+            Page::Deck(DeckPanel::Paste) | Page::PasteFromList
+        ) && self.deck_error.is_some()
+        {
+            Page::ImportError
+        } else {
+            self.page
+        }
+    }
+
     /// No lobby: none has arrived.
     #[must_use]
     pub const fn new() -> Self {
@@ -91,6 +110,7 @@ impl Lobby {
             deck_name: None,
             page: Page::Overview,
             saved: Vec::new(),
+            reading: false,
             importing: false,
             deck_error: None,
         }
