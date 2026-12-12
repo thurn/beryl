@@ -1,27 +1,92 @@
-//! Navigation inside the start screen. A page keeps the identity of the
-//! control that opened its child, even when a new layout gives it a new ID.
+//! Navigation inside Start. The retained layout supplies the full focus order,
+//! including rows which scroll out of the frame. The page, its sheet and a
+//! dropdown each have their own return position.
+
+mod input;
 
 use app_screens::screens::Screen;
 use app_screens::screens::start::menu::{BODY, MenuAction, Page};
 use glam::Vec2;
+use kit_frame::frame::{ElementId, Role};
+use kit_ui::element::Action;
+use kit_ui::layout::{FocusStop, Layer};
 
 use super::Client;
 
 pub(super) struct Menu {
     pub page: Page,
-    parents: Vec<Return>,
+    parents: Vec<(Page, Position)>,
     arriving: Option<Position>,
+    covered: Option<Position>,
+    popup: Option<Position>,
+    stops: Vec<FocusStop>,
+    press: Option<input::Press>,
 }
 
-struct Return {
-    parent: Page,
-    position: Position,
-}
-
+/// Retained IDs survive a resize. A remount can replace them and changing
+/// language can rename a button, so keep the action too. The top of this
+/// control anchors scrolling even when the preceding rows grow or shrink.
 #[derive(Default)]
-struct Position {
-    opener: Option<Page>,
-    offset: Vec2,
+pub(super) struct Position {
+    id: Option<ElementId>,
+    action: Option<Action>,
+    name: Option<String>,
+    index: Option<usize>,
+    top: Option<f32>,
+}
+
+impl Menu {
+    fn position(&self, layer: &Layer) -> Position {
+        let Some(id) = layer.focused() else {
+            return Position::default();
+        };
+        let index = self.stops.iter().position(|stop| stop.id == id);
+        let top = index.and_then(|at| {
+            let (area, y) = self.stops[at].area?;
+            Some(y - layer.scroll_offset(area)?.y)
+        });
+        Position {
+            id: Some(id),
+            action: layer.press_of(id).cloned(),
+            name: layer
+                .name_of(id)
+                .filter(|name| !name.is_empty())
+                .map(str::to_owned),
+            index,
+            top,
+        }
+    }
+
+    fn restore(&self, layer: &mut Layer, position: &Position) {
+        let find = |id: ElementId| self.stops.iter().find(|stop| stop.id == id);
+        let target = position
+            .id
+            .and_then(find)
+            .or_else(|| {
+                let action = position.action.as_ref()?;
+                self.stops
+                    .iter()
+                    .find(|stop| layer.press_of(stop.id) == Some(action))
+            })
+            .or_else(|| find(layer.screen_element(position.name.as_deref()?)?))
+            .or_else(|| {
+                self.stops
+                    .get(position.index?.min(self.stops.len().saturating_sub(1)))
+            })
+            .or_else(|| self.stops.iter().find(|stop| stop.area.is_some()))
+            .or_else(|| self.stops.first());
+        layer.focus(target.map(|stop| stop.id));
+        if let Some(stop) = target {
+            if let Some((area, y)) = stop.area {
+                if let Some(top) = position.top {
+                    layer.set_scroll_offset(area, Vec2::new(0.0, y - top));
+                } else if position.id.is_none() {
+                    layer.set_scroll_offset(area, Vec2::ZERO);
+                }
+            }
+            layer.reveal(stop.id);
+        }
+    }
 }
 
 impl Client {
@@ -51,6 +116,10 @@ impl Client {
                 page: Page::Home,
                 parents: Vec::new(),
                 arriving: Some(Position::default()),
+                covered: None,
+                popup: None,
+                stops: Vec::new(),
+                press: None,
             });
             return true;
         }
@@ -71,60 +140,75 @@ impl Client {
                 ) {
                     return false;
                 }
-                let offset = self
-                    .layer
-                    .screen_element(BODY)
-                    .and_then(|id| self.layer.scroll_offset(id))
-                    .unwrap_or_default();
-                menu.parents.push(Return {
-                    parent,
-                    position: Position {
-                        opener: Some(page),
-                        offset,
-                    },
-                });
+                menu.parents.push((parent, menu.position(&self.layer)));
                 menu.page = page;
                 menu.arriving = Some(Position::default());
             }
             MenuAction::Back => {
-                let Some(previous) = menu.parents.pop() else {
+                let Some((page, position)) = menu.parents.pop() else {
                     return false;
                 };
-                menu.page = previous.parent;
-                menu.arriving = Some(previous.position);
+                menu.page = page;
+                menu.arriving = Some(position);
             }
             MenuAction::Preview => unreachable!(),
         }
         true
     }
 
-    /// Layout now knows the new scroll bounds. Recover the position in points,
-    /// then reveal the opener if reflow moved it out of view.
-    pub(super) fn restore_menu_position(&mut self) {
-        if self.menu_page().is_none() || self.features.sheet.is_some() {
+    /// Remember the previous layout before a sheet or another screen replaces it.
+    pub(super) fn leaving_menu(&mut self) -> Option<Position> {
+        let (screen, sheet, page) = self.features.shown;
+        let menu = self.features.menu.as_mut()?;
+        if screen != Screen::Start || page.is_none() {
+            return None;
+        }
+        let old = menu.position(&self.layer);
+        if sheet.is_none()
+            && (self.features.sheet.is_some() || self.features.screen != Screen::Start)
+        {
+            menu.covered = Some(old);
+            menu.press = None;
+            return None;
+        }
+        Some(old)
+    }
+
+    /// Called after layout, before drawing. A popup takes precedence over its
+    /// page and owns input until it closes.
+    pub(super) fn restore_menu_position(&mut self, previous: Option<Position>) {
+        if self.menu_page().is_none() {
             return;
         }
-        let Some(position) = self
-            .features
-            .menu
-            .as_mut()
-            .and_then(|menu| menu.arriving.take())
-        else {
+        let Some(menu) = &mut self.features.menu else {
             return;
         };
-        if let Some(id) = self.layer.screen_element(BODY) {
-            self.layer.set_scroll_offset(id, position.offset);
-        }
-        let focus = position.opener.or_else(|| match self.menu_page() {
-            Some(Page::Home) => Some(Page::SinglePlayer),
-            Some(Page::About) => Some(Page::DeveloperTools),
-            _ => None,
+        menu.stops = self.layer.focus_stops(true, |element| {
+            element.name == BODY || element.role == Role::Custom("section")
         });
-        let target =
-            focus.and_then(|page| self.layer.screen_element(&self.words.format(&page.title())));
-        self.layer.focus(target);
-        if let Some(id) = target {
-            self.layer.reveal(id);
+        let popup = self.layer.menu_open();
+        let entered = menu.arriving.take().or_else(|| {
+            if self.features.sheet.is_none() {
+                menu.covered.take()
+            } else {
+                None
+            }
+        });
+        if popup && menu.popup.is_none() {
+            menu.popup = previous;
+            menu.press = None;
+            self.reveal_layer_focus();
+        } else if let Some(position) =
+            entered.or_else(|| (!popup).then(|| menu.popup.take()).flatten())
+        {
+            menu.press = None;
+            menu.restore(&mut self.layer, &position);
+        } else if let Some(position) = previous {
+            if position.id.is_some() && position.index.is_some() {
+                menu.restore(&mut self.layer, &position);
+            }
+        } else {
+            menu.restore(&mut self.layer, &Position::default());
         }
     }
 }

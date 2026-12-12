@@ -413,6 +413,10 @@ fn handle_disconnect(
     if !focused {
         return true;
     }
+    // A synthetic release must never confirm the highlighted control.
+    if !send(PadEvent::Disconnected) {
+        return false;
+    }
     for button in state.held_buttons.drain(..) {
         if !send(PadEvent::Up(button)) {
             return false;
@@ -433,7 +437,7 @@ fn handle_disconnect(
             }
         }
     }
-    send(PadEvent::Disconnected)
+    true
 }
 
 fn handle_button_down(

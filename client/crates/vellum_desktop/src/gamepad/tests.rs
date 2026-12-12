@@ -85,9 +85,9 @@ fn forwards_buttons_directions_repeats_scroll_and_disconnect() {
     assert_eq!(
         &events[events.len() - 3..],
         &[
+            PadEvent::Disconnected,
             PadEvent::Up(PadButton::South),
-            movement(NavPhase::Up),
-            PadEvent::Disconnected
+            movement(NavPhase::Up)
         ]
     );
 }

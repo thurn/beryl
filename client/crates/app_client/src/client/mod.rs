@@ -319,6 +319,16 @@ impl Client {
     }
 
     fn handle_device(&mut self, event: DeviceInput) {
+        if self.menu_page().is_some()
+            && matches!(
+                event,
+                DeviceInput::Surface { .. }
+                    | DeviceInput::Lifecycle(Lifecycle::Focused(false) | Lifecycle::Suspended)
+            )
+        {
+            self.cancel_menu_press();
+            self.cancel_interaction();
+        }
         match event {
             // The Back button does what Escape does. Forward, pinch, rotate and dropped files
             // reach this point and the app has no use for them: MTG Arena has none of them.

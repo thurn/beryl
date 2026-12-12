@@ -14,6 +14,10 @@ use super::Client;
 impl Client {
     /// Gives the open overlay and focused control the key before looking for shortcuts.
     pub(in crate::client) fn key(&mut self, key: Key) {
+        if self.menu_page().is_some() {
+            self.menu_key(key);
+            return;
+        }
         // Full control's held key is seen first, so that its up ends the hold whatever is open.
         if self.hold_key(key) || key.phase == KeyPhase::Up {
             return;

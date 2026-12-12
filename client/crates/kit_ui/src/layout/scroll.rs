@@ -70,6 +70,13 @@ impl Layer {
             .find_map(|root| find(root, focused, key, step_points, open, None))
     }
 
+    /// The vertical extent of the visible content in the scroller, in points.
+    #[must_use]
+    pub fn scroll_window(&self, id: ElementId) -> Option<std::ops::Range<f32>> {
+        let area = self.find(id)?;
+        Some(area.scroll.y..area.scroll.y + area.rect.height)
+    }
+
     /// The viewport of the element `id`, if it has scrollable overflow.
     #[must_use]
     pub fn scroll_viewport(&self, id: ElementId) -> Option<Viewport> {
@@ -196,7 +203,7 @@ impl Layer {
 }
 
 impl Node {
-    fn is_scroller(&self) -> bool {
+    pub(super) fn is_scroller(&self) -> bool {
         matches!(
             self.element.style.overflow,
             Overflow::Scroll | Overflow::ScrollX | Overflow::ScrollY

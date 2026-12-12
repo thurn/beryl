@@ -12,7 +12,75 @@ use crate::element::{Action, Anchor, Display};
 use crate::input::{Key, KeyCode, KeyPhase};
 use kit_frame::frame::ElementId;
 
+/// An enabled control in the active scope, even if it is scrolled out of view.
+/// The rectangle is in layout coordinates before scrolling. Controls in the
+/// same viewport have the same origin, so a caller can compare entire rows.
+#[derive(Clone, Copy)]
+pub struct FocusStop {
+    pub id: ElementId,
+    pub rect: crate::input::Rect,
+    pub group: Option<ElementId>,
+    /// The innermost scroll area and the control's top within its content.
+    pub area: Option<(ElementId, f32)>,
+}
+
 impl Layer {
+    /// Lists the active controls in reading order. A screen can mark sections
+    /// of that order for group navigation independently of scroll boundaries.
+    #[must_use]
+    pub fn focus_stops(
+        &self,
+        open: bool,
+        group: impl Fn(&crate::element::Element) -> bool,
+    ) -> Vec<FocusStop> {
+        fn visit(
+            node: &Node,
+            open: bool,
+            group: &impl Fn(&crate::element::Element) -> bool,
+            mut section: Option<ElementId>,
+            mut area: Option<(ElementId, f32)>,
+            stops: &mut Vec<FocusStop>,
+        ) {
+            if !node.accepts_input(open)
+                || (node.element.anchor == Some(Anchor::Submenu) && !node.shown)
+            {
+                return;
+            }
+            if group(&node.element) {
+                section = Some(node.id);
+            }
+            if node.is_scroller() {
+                area = Some((node.id, node.rect.y));
+            }
+            if node.element.enabled
+                && node.focusable()
+                && (node.element.press.is_some() || node.element.field.is_some())
+            {
+                stops.push(FocusStop {
+                    id: node.id,
+                    rect: node.rect,
+                    group: section,
+                    area: area.map(|(id, top)| (id, node.rect.y - top)),
+                });
+            }
+            for child in &node.children {
+                visit(child, open, group, section, area, stops);
+            }
+        }
+        let mut stops = Vec::new();
+        if let Some(root) = self.keyboard_root(open) {
+            visit(
+                focus_scope(root, open),
+                open,
+                &group,
+                None,
+                None,
+                &mut stops,
+            );
+        }
+        stops
+    }
+
     /// The focused element, if any.
     #[must_use]
     pub fn focused(&self) -> Option<ElementId> {

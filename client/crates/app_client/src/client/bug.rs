@@ -71,7 +71,10 @@ impl Client {
         self.features.input_tab.clear();
         if opening {
             self.features.bug_inspected = self.hovered_slot();
-            self.layer.focus(None);
+            // The menu records the opener just before mounting the report.
+            if self.menu_page().is_none() {
+                self.layer.focus(None);
+            }
             self.update_bug(&Message::Opened {
                 now: self.now,
                 screen_open: self.features.layer_open,

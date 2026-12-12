@@ -395,6 +395,8 @@ impl Running {
         }
         self.gamepad.set_focused(focused);
         let change = self.focus.change(focused);
+        // Cancel pending presses before the synthetic releases reach the client.
+        self.client.lifecycle(change.lifecycle);
         for key in change.keys {
             self.client.send(Event::Key(key));
         }
@@ -404,7 +406,6 @@ impl Running {
         for event in change.pad {
             self.client.pad(event);
         }
-        self.client.lifecycle(change.lifecycle);
     }
 
     #[cfg(any(windows, target_os = "macos", target_os = "linux"))]

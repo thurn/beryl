@@ -68,6 +68,11 @@ impl Client {
     /// have: Confirm presses the focused control or the orange button, and the group actions
     /// walk the open sheet's controls.
     pub(super) fn nav_input(&mut self, event: DeviceInput) {
+        if self.menu_page().is_some() {
+            self.menu_nav(&event);
+            self.features.navigation.carried = Some(event);
+            return;
+        }
         if let DeviceInput::Pad(pad) = event
             && self.hold_pad(pad)
         {
@@ -205,6 +210,7 @@ impl Client {
             return "sheet";
         }
         match self.features.screen {
+            Screen::Start if self.menu_page().is_some() => kit_scene::rebinds::GLOBAL,
             Screen::Start | Screen::Gallery => "start",
             Screen::Testing => "testing",
             Screen::Game if self.features.dock_over(self.session) => "testing",
@@ -216,7 +222,7 @@ impl Client {
 
     /// The navigation action a controller event gives: a direction moves, and a button gives
     /// the action the bindings put on it.
-    fn pad_action(&self, pad: PadEvent) -> Option<Nav> {
+    pub(super) fn pad_action(&self, pad: PadEvent) -> Option<Nav> {
         match pad {
             PadEvent::Down(button) => {
                 let rebinds = self.rebinds();
@@ -358,7 +364,7 @@ impl Client {
     /// hides the focus highlight; `None` when there is nothing to close or hide. A sheet or
     /// menu is closed here only when one is open, so that on a screen without one Escape
     /// keeps its own meaning, such as Back.
-    fn cancel(&mut self) -> Option<KeyResponse<Action>> {
+    pub(super) fn cancel(&mut self) -> Option<KeyResponse<Action>> {
         if self.put_back() {
             return Some(KeyResponse::Handled);
         }
@@ -386,8 +392,11 @@ impl Client {
         {
             return Some(KeyResponse::Action(action));
         }
-        if self.features.sheet.is_none() && self.menu_page().is_some() {
+        if self.menu_page().is_some() {
             use app_screens::screens::start::{Message, menu::MenuAction};
+            if self.features.sheet.is_some() || self.features.start_dealing() {
+                return Some(KeyResponse::Handled);
+            }
             return Some(KeyResponse::Action(Action::new(Message::Menu(
                 MenuAction::Back,
             ))));
@@ -442,7 +451,7 @@ fn key_action(id: &str) -> Option<KeyAction> {
 }
 
 /// The navigation action an input table action id names, if it names one.
-fn nav_of(id: &str) -> Option<Nav> {
+pub(super) fn nav_of(id: &str) -> Option<Nav> {
     Some(match id {
         "move_up" => Nav::Up,
         "move_down" => Nav::Down,

@@ -40,6 +40,7 @@ impl Client {
         // The element a gesture began on is gone with the screen or sheet it was on.
         let sheet = self.features.sheet;
         let shown = (self.features.screen, sheet, self.menu_page());
+        let menu_position = self.leaving_menu();
         if self.features.shown != shown {
             self.features.shown = shown;
             self.refresh_frame_rates();
@@ -132,7 +133,7 @@ impl Client {
                     .screen_element(game_hud::screens::opening::coin::NAME)
             })
             .flatten();
-        self.restore_menu_position();
+        self.restore_menu_position(menu_position);
         self.focus_waiting();
         self.layer.scroll_to_end(game_hud::hud::log::LIST);
         self.place_shown();

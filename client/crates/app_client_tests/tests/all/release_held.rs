@@ -32,7 +32,7 @@ fn a_disconnect_releases_the_held_trigger_and_its_late_up_is_ignored() {
 
     client.handle(trigger(true));
     assert_eq!(full_control(&sent(&mut client).0), [true]);
-    // The host's synthetic up comes first, then the disconnect itself.
+    // Older hosts send the synthetic up first, then the disconnect itself.
     client.handle(trigger(false));
     client.handle(disconnected());
     let (stops, saved) = sent(&mut client);

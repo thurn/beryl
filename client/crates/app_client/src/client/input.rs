@@ -405,6 +405,15 @@ impl Client {
     /// Delivers the routed event to the feature using the captured node.
     fn deliver_point(&mut self, point: &ScenePoint) {
         let pointer = point.pointer;
+        if self.menu_page().is_some()
+            && (pointer.phase == PointerPhase::Wheel
+                || (pointer.phase == PointerPhase::Move
+                    && point.captured
+                    && point.target.map(|target| target.node)
+                        != point.pressed.map(|target| target.node)))
+        {
+            self.suppress_press();
+        }
         if self.bug_open() {
             self.bug_point(point);
             return;
@@ -470,6 +479,9 @@ impl Client {
     /// Updates visual hover using the same screen node that receives the pointer.
     pub(super) fn hover_flat(&mut self, point: &ScenePoint) {
         let pointer = &point.pointer;
+        if self.menu_page().is_some() && self.focus_shown() {
+            return;
+        }
         let flat = point.flat.as_ref().filter(|_| point.hovering());
         let hovered = flat.filter(|flat| flat.press.is_some()).map(|flat| flat.id);
         let held = match self.routes.control {
@@ -529,11 +541,14 @@ impl Client {
                 let Some(flat) = &point.flat else {
                     return;
                 };
-                let focus = if flat.focus {
-                    Some(flat.id)
-                } else {
-                    flat.scroller.map(|(id, _)| id)
-                };
+                let focus =
+                    if flat.focus || (self.menu_page().is_some() && point.action().is_some()) {
+                        Some(flat.id)
+                    } else if self.menu_page().is_none() {
+                        flat.scroller.map(|(id, _)| id)
+                    } else {
+                        None
+                    };
                 if let Some(id) = focus {
                     self.layer.focus(Some(id));
                     if self.layer.edited_id() == Some(id) {

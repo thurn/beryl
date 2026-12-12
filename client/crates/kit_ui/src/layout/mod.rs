@@ -42,6 +42,7 @@ use taffy::{
 pub use anchor::Spot;
 pub use edit::{Edit, Edited, FieldChange, TextEntry};
 pub use float::FloatLook;
+pub use focus::FocusStop;
 pub use menu::{DismissMenu, Navigation};
 pub use motion::Ticked;
 pub use tip::TIP_PREFIX;

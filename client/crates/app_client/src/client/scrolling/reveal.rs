@@ -143,6 +143,20 @@ impl Client {
     /// The scroll area that holds the shown focus, or with nothing shown focused the one under
     /// the pointer.
     fn scroll_area(&self) -> Option<Target> {
+        if self.menu_page().is_some() {
+            let area = self
+                .layer
+                .focused()
+                .and_then(|id| self.layer.scroll_area(id));
+            if self.layer.menu_open() {
+                return area.map(|(id, _)| Target::Element(id));
+            }
+            return self
+                .layer
+                .screen_element(app_screens::screens::start::menu::BODY)
+                .or_else(|| area.map(|(id, _)| id))
+                .map(Target::Element);
+        }
         let rows = self.rows_scroll();
         let table = self.show.table();
         if let Some(focus) = self.focus().filter(|_| self.focus_shown()) {
@@ -237,6 +251,11 @@ impl Client {
         };
         self.routes.scrolling.cancel();
         self.apply_scroll(target, offset);
+        if self.menu_page().is_some()
+            && let Target::Element(id) = target
+        {
+            self.follow_menu_scroll(id);
+        }
         true
     }
 }
