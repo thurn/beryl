@@ -14,7 +14,8 @@
 //!   of the change's areas: every check of a close failed on the same first bad commit, so one
 //!   of them catches that defect again. The one is a member that already runs for another
 //!   reason when there is one, else a cached member, else the cheapest. The close's other checks
-//!   are scored like any other.
+//!   are scored like any other. The catches that run spend at most one budget between them,
+//!   cheapest first ([`within_one_budget`]); a catch past it is scored like any other check.
 //! - A check with an open regression ticket is left out and reported as known to fail, unless
 //!   the ticket being landed is that regression's, in which case it must run, outside the
 //!   budget. This holds in the always set and for deleted inputs too, unless the change edits
@@ -308,7 +309,12 @@ pub fn plan(input: &GateInput<'_>, budget: &Budget) -> GatePlan {
             scored.push(check);
         }
     }
-    let chosen = one_per_close(input, &always, &must_run, &recent);
+    let chosen = within_one_budget(
+        input,
+        budget,
+        &one_per_close(input, &always, &must_run, &recent),
+        &recent,
+    );
     for check in recent {
         if chosen.contains(&check.check) {
             must_run.push((check, Why::RecentProductCatch));
@@ -426,6 +432,46 @@ fn one_per_close(
         }
     }
     chosen
+}
+
+/// The checks of `chosen` (from [`one_per_close`]) that run as recent product catches: the
+/// cached ones, which cost nothing, and the others cheapest first, by name among equals, while
+/// their summed cost stays within `budget`. The rest are scored like any other check, and tip
+/// verification runs whatever the gate leaves.
+///
+/// Until 2026-12-12 every chosen catch ran, however costly. The catalog-wide tests of
+/// `vellum_cards` (every card's mutants killed, every ability exercised by a scenario) each
+/// recorded product catches every few days, so a change to any card ran four of them, about
+/// 2,000 billion instructions against a budget of about 970 billion. From 2026-12-10 to
+/// 2026-12-12 they were 97% of the CPU that `rust` checks spent in gates.
+fn within_one_budget(
+    input: &GateInput<'_>,
+    budget: &Budget,
+    chosen: &BTreeSet<CheckName>,
+    recent: &[&GateCheck],
+) -> BTreeSet<CheckName> {
+    let mut paying: Vec<(&GateCheck, f64)> = recent
+        .iter()
+        .filter(|check| chosen.contains(&check.check) && !check.cached)
+        .map(|check| (*check, cost(input, check)))
+        .collect();
+    paying.sort_by(|(a, a_cost), (b, b_cost)| {
+        a_cost.total_cmp(b_cost).then_with(|| a.check.cmp(&b.check))
+    });
+    let mut left = budget.billions();
+    let mut kept: BTreeSet<CheckName> = recent
+        .iter()
+        .filter(|check| chosen.contains(&check.check) && check.cached)
+        .map(|check| check.check.clone())
+        .collect();
+    for (check, cost) in paying {
+        if cost > left {
+            break;
+        }
+        left -= cost;
+        kept.insert(check.check.clone());
+    }
+    kept
 }
 
 /// The start-ups of the families of `checks` that are not in `started` yet, in billions of

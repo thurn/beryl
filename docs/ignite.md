@@ -2652,6 +2652,14 @@ The parts:
   regression is filed for each phone layout it breaks, so a one-line change to
   `game_hud` ran 59 such checks from 24 closes, about 500 billion instructions
   against a 575 billion budget.
+- The recent catches that run spend at most one budget between them, cheapest
+  first, and a cached one costs nothing. A catch past that is scored like any
+  other check, so tip verification runs it. Until 2026-12-12 every chosen catch
+  ran. Four catalog-wide `vellum_cards` tests (every card's mutants killed,
+  every ability exercised by a scenario) each recorded catches every few days,
+  so a change to any card ran all four, about 2,000 billion instructions against
+  a budget of about 970 billion. From 2026-12-10 to 2026-12-12 they were 97% of
+  the CPU that `rust` checks spent in gates.
 - A close whose product outcomes name checks of more than one family counts for
   neither scores nor the gate, as for `[revert]` and upkeep. On 2026-11-22 the
   close of an Ignite fix stamped 85 checks of 12 families as product catches.
@@ -2696,7 +2704,8 @@ seconds = 60           # of running checks per landing, builds not counted
   such a product when no listing of it is kept: it is not listed at all.
 - The budget counts only checks chosen by score. The always set, the checks the
   change edits, the regression being fixed, and recent product catches in the
-  change's areas are outside it.
+  change's areas are outside it. Recent catches have a budget of the same size
+  of their own (see [Scores](#scores)).
 - The budget is a ceiling, not a target: the threshold stops a landing from
   spending its 60 seconds on checks unlikely to find anything, so a small change
   lands in a few seconds.

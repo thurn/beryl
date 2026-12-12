@@ -192,7 +192,8 @@ fn recent_catch_world() -> World {
             FixOutcome::Product,
             -window + 60.0,
             &culprit,
-            2_000.0,
+            // Within the gate's budget, which recent catches may spend between them.
+            900.0,
         ),
         (
             "expired",
@@ -287,8 +288,7 @@ fn recent_product_catches_run_outside_the_budget_and_other_outcomes_do_not_raise
     let gated = world.checks.gate(&world.ctx, &tree, &options(false));
     assert!(gated.run.passed(), "{:?}", gated.run);
     let budget = gated.budget.unwrap();
-    assert_eq!(budget.forced, (1, 2_000.0));
-    assert!(budget.billions() < budget.forced.1);
+    assert_eq!(budget.forced, (1, 900.0));
     assert_eq!(budget.scored, (0, 0.0));
     assert_eq!(gated.left, 4);
     assert_eq!(

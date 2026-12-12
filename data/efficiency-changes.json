@@ -2180,5 +2180,10 @@
     "label": "After a failed check, the `rerun` hint of `ignite test` is a plain `ignite test <check>` and every failure names its saved output file. Before, every failure suggested `ignite test --rerun`, which bypasses the result cache, and no failure line said where the whole output was. In the week to Dec 12, agents on the fleet machines ran the same names again about 380 times with nothing edited between, a median of 4 seconds after the earlier run ended. About 120 of those runs used `--rerun` or `--json` after a failed or cache-answered run, at 3.2 core-hours of the CPU joined to a tool call. Scaled up for the record-commands that could not be joined to a tool call (about half of them), the expected saving is about 6 core-hours a week, and about 0.2 of the 5.98 `ignite test` commands per landing.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "A landing gate's recent product catches (checks forced in because they recently caught a product bug in the change's area) now spend at most one gate budget between them, cheapest first, and the rest go to tip verification. Four catalog-wide `vellum_cards` tests (every card's mutants killed, every ability exercised by a scenario) had each recorded such catches, so every change to a card ran all four, about 2,000 billion instructions against a budget of about 970 billion. From Dec 10 to Dec 12 they were 97% of the CPU that `rust` checks spent in gates. With the costs the hub records now, the mutation test (about 64 CPU-seconds a run) and the generated-scenario test (about 36) leave the gate, which saves about 7 core-hours a week.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

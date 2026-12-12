@@ -577,7 +577,8 @@ fn one_check_of_each_recent_close_runs_and_the_rest_are_scored() {
             paid: &BTreeSet::new(),
             billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
         },
-        &gate(0.5, 0.0),
+        // Enough budget for the chosen catch, ui:phone-b.
+        &gate(0.5, 10.0),
     );
 
     assert_eq!(names(&plan.run), ["ui:edited", "ui:phone-b"]);
@@ -588,6 +589,57 @@ fn one_check_of_each_recent_close_runs_and_the_rest_are_scored() {
         left_names(&plan.tip),
         ["ui:phone-a", "ui:phone-c", "ui:phone-d"]
     );
+}
+
+/// Recent catches that run spend at most one budget between them, cheapest first, as when a
+/// change to one card met four catalog-wide card tests that had each caught a product bug. A
+/// cached catch costs nothing and is answered from the cache whatever the budget.
+#[test]
+fn recent_catches_run_cheapest_first_within_one_budget() {
+    let cached = GateCheck {
+        cached: true,
+        ..check("cards:cached", 0, 50, 0.0, 500.0)
+    };
+    let checks = [
+        check("cards:mutants", 0, 50, 0.0, 1100.0),
+        check("cards:abilities", 0, 50, 0.0, 385.0),
+        check("cards:derived", 0, 50, 0.0, 330.0),
+        check("cards:props", 0, 50, 0.0, 190.0),
+        cached,
+    ];
+    let closes: Vec<BTreeSet<CheckName>> = checks
+        .iter()
+        .map(|check| BTreeSet::from([check.check.clone()]))
+        .collect();
+    let plan = plan(
+        &GateInput {
+            areas: &[AREA.to_owned()],
+            checks: &checks,
+            unbuilt: &none(),
+            landing: None,
+            deleted_inputs: &BTreeSet::new(),
+            recent_product_catches: &closes,
+            paid: &BTreeSet::new(),
+            billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
+        },
+        &gate(0.5, 800.0),
+    );
+
+    assert_eq!(
+        names(&plan.run),
+        ["cards:derived", "cards:props"],
+        "{plan:?}"
+    );
+    assert!(
+        plan.run
+            .iter()
+            .all(|run| run.why == Why::RecentProductCatch)
+    );
+    assert_eq!(names(&plan.cached), ["cards:cached"]);
+    assert!((plan.forced_cost - 520.0).abs() < 1e-9, "{plan:?}");
+    // Past the budget they are scored like any other check, and their clean records leave
+    // them to tip verification.
+    assert_eq!(left_names(&plan.tip), ["cards:abilities", "cards:mutants"]);
 }
 
 /// A random scenario with a clean record scores below the threshold. When the change touches
