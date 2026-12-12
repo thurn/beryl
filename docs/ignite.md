@@ -7410,7 +7410,10 @@ assumptions in its module's `//!` header.
 - `ignite-sim validate <scenario>` replays the window with the tickets that
   really arrived and prints each simulated figure beside the recorded one with
   its tolerance, and how often the simulated gates and tip rounds spent the
-  recorded CPU.
+  recorded CPU. `ignite/sim/validation/held-out.toml` replays 2026-12-08 00:00
+  to 2026-12-10 12:00 PT with the settings that changed during the snapshot's
+  window (the freeze off and on again, shared tip builds), each from the first
+  hub record made by a release that contained the change.
 
 Without `--snapshot`, a verb reads the newest file in `$IGNITE_HOME/sim/`.
 `--jobs N` runs N simulations at once, one thread each. A run on a real snapshot
@@ -7418,6 +7421,28 @@ takes minutes of CPU, so it goes through the batch class:
 `ignite run --class batch -- cargo run --release -p ignite_sim -- <args>`. Runs
 are deterministic: the same snapshot, scenario and seed give the same report,
 whatever `--jobs` is.
+
+### What the simulator is for, and its limits
+
+The simulator is a tool for reasoning about how Ignite's policies trade off, not
+a reproduction of history. A scenario's figures are worth trusting when they are
+of the same order as the recorded ones and move the way the mechanism says when
+a knob changes. Compare scenarios with each other on the same snapshot and
+seeds, rather than reading one scenario's figures as a forecast.
+
+- Nothing is calibrated against held-out days. The tolerances that `validate`
+  prints were set when exact replay was the goal; read a figure within a factor
+  of two of the recorded one as plausible.
+- The per-landing gate comparison is weak: the snapshot holds each landing's
+  total CPU but not which checks its gate ran. The tip-round comparison pairs
+  rounds in order on each machine, so a machine that gets fewer simulated rounds
+  than it really ran counts every missing round as a miss.
+- Rebase conflicts replay as recorded: no scenario changes whether a rebase
+  conflicts.
+- Provider limits and commands that agents run outside Ignite are not modelled,
+  except as the recorded load from outside Ignite on each machine.
+- Starting a ticket before the tickets it depends on have landed is not a knob.
+  Ignite hands out a ticket only when every ticket it depends on has closed.
 
 ## Records and metrics
 
