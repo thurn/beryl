@@ -51,8 +51,15 @@ pub mod scenarios {
             .interaction(&[Card::Damn])
             .battlefield(
                 P0,
-                &[Card::Plains, Card::Plains, Card::Plains, Card::Plains, VELA, Prop::Vanilla,
-                  Prop::Flier],
+                &[
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                    VELA,
+                    Prop::Vanilla,
+                    Prop::Flier,
+                ],
             )
             .hand(P0, &[Card::Damn])
             .library(P1, &[Card::Island])
