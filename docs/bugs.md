@@ -3327,3 +3327,14 @@ fixed in the same session. Newest first.
   permanent has no layer results, and `saga_chapters` reads its subtypes from
   them. The view now asks only for permanents that are phased in. Prevention:
   `object_states::a_phased_out_saga_still_has_a_view`.
+
+- **Power Artifact didn't reduce a mana ability's cost while paying.** With
+  Power Artifact on Celestial Prism, the Prism's "{2}, {T}: Add one mana of any
+  color." still cost {2} whenever the payment solver found the mana for a spell,
+  because the solver (`mana/priority.rs`, `mana/rich/terms.rs`,
+  `mana/lookahead.rs`) and the reference payment read the printed
+  `a.cost().mana`, while only casting's activation path applied the reductions
+  of `continuous/ability_cost.rs`. Those reads now go through
+  `ability_cost::reduced_mana`. Prevention: the mutation neighbour that toggles
+  `AbilityCost::mana_abilities`, which the rules library's scenario "Power
+  Artifact makes the enchanted artifact's mana ability cost less" kills.
