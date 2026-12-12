@@ -490,6 +490,40 @@ pub(super) fn face_ability<L: Layout>(
     })
 }
 
+/// The keyword the way chooser captions a card's hand-activated ability with: channel, or one
+/// of the special actions plot, foretell and suspend
+/// ([CR 116.2](https://yawgatog.com/resources/magic-rules/#R1162): "There are twelve special
+/// actions").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HandKeyword {
+    Channel,
+    Plot,
+    Foretell,
+    Suspend,
+}
+
+impl HandKeyword {
+    /// The keyword of `ability`, where the chooser captions it with one.
+    fn of(ability: &vellum_card::Ability) -> Option<HandKeyword> {
+        if ability.is_channel() {
+            Some(HandKeyword::Channel)
+        } else if ability.is_plot() {
+            Some(HandKeyword::Plot)
+        } else if ability.is_foretell() {
+            Some(HandKeyword::Foretell)
+        } else if ability.suspend_time().is_some() {
+            Some(HandKeyword::Suspend)
+        } else {
+            None
+        }
+    }
+
+    /// Whether the ability is a special action rather than an ability that uses the stack.
+    pub(crate) fn is_special_action(self) -> bool {
+        self != HandKeyword::Channel
+    }
+}
+
 /// An activated ability of an object's own face that is not a mana ability, as an activation
 /// of it would be offered.
 pub(crate) struct OwnActivated {
@@ -499,8 +533,8 @@ pub(crate) struct OwnActivated {
     pub nth: u8,
     /// The Class level the ability grants, when it is a level bar.
     pub level: Option<u8>,
-    /// Whether the chooser labels the ability Channel.
-    pub channel: bool,
+    /// The keyword the chooser captions the ability with, where it has one.
+    pub keyword: Option<HandKeyword>,
     /// What an activation of it is called.
     pub label: Msg,
 }
@@ -536,7 +570,7 @@ pub(crate) fn own_activated<L: Layout>(
                     vellum_card::Designation::LevelUp(level) => Some(level),
                     _ => None,
                 },
-                channel: printed.is_channel(),
+                keyword: HandKeyword::of(printed),
                 label: candidate(t, obs, activate).label,
             }
         })

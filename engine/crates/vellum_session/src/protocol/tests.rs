@@ -302,6 +302,7 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
                                 additional_cost: None,
                             })
                             .collect(),
+                        spree: None,
                     }),
                     displays: Vec::new(),
                 }
@@ -508,6 +509,7 @@ fn optional_extra_mode_enables_done_button_and_submits_pass() {
                         additional_cost: None,
                     },
                 ],
+                spree: None,
             }),
             displays: Vec::new(),
         }

@@ -136,7 +136,7 @@ impl Priority {
                     card.ways.push(Way::Offered {
                         index: i,
                         level: None,
-                        channel: false,
+                        keyword: None,
                     });
                     card.plays |= plays;
                 }
@@ -146,7 +146,7 @@ impl Priority {
                     ways: vec![Way::Offered {
                         index: i,
                         level: None,
-                        channel: false,
+                        keyword: None,
                     }],
                     plays,
                     taps: Vec::new(),
@@ -435,7 +435,7 @@ fn in_face_order<L: Layout>(
             Way::Offered { index, .. } if activates(way, ability.ability) => Some(Way::Offered {
                 index,
                 level: ability.level,
-                channel: ability.channel,
+                keyword: ability.keyword,
             }),
             _ => None,
         }));
@@ -444,7 +444,7 @@ fn in_face_order<L: Layout>(
                 nth: ability.nth,
                 label: ability.label.clone(),
                 level: ability.level,
-                channel: ability.channel,
+                keyword: ability.keyword,
             });
         }
     }

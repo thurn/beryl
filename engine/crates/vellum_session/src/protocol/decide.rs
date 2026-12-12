@@ -96,7 +96,15 @@ pub(super) fn decision_view<L: Layout>(
     // the controller of the land it destroyed.
     let foreign = resolving.is_some_and(|e| e.controller() != d.player);
     let does = asker_does(t, resolving);
-    let prompt = prompt_view(t, obs, d, asker, what.as_deref(), foreign, does);
+    let mut prompt = prompt_view(t, obs, d, asker, what.as_deref(), foreign, does);
+    // An offer to cast asks in the words of the sentence that makes it, as "Cast the exiled
+    // card without paying its mana cost?" (`_R14oAqrau4 30:05.0`).
+    if d.prompt.purpose == Purpose::CastOffer
+        && does != Does::PlayCard
+        && let Some(question) = asker.and_then(super::rules_text::cast_offer_question)
+    {
+        prompt.subtitle = Msg::literal(question);
+    }
     // A target on a stack ability uses the fallback candidate buttons. The first candidate
     // keeps the original target, just as Decline does on a table pick.
     if d.prompt.purpose == Purpose::Retarget

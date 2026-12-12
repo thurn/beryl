@@ -365,9 +365,13 @@ impl Holes<'_> {
                 subtitle: Msg::prompt_proliferate_subtitle(),
                 ..Said::picks(Msg::prompt_proliferate_title())
             },
+            // Composed: the pick of hand cards to splice ends with Done, whether it took any or
+            // none, as an arranging browser does.
             Purpose::Splice => Said {
                 subtitle: Msg::prompt_splice_subtitle(),
-                ..Said::picks(Msg::prompt_splice_title())
+                counted: Msg::prompt_done(),
+                decline: Msg::prompt_done(),
+                ..Said::arranges(Msg::prompt_splice_title())
             },
             // Soulbond's pick of up to one creature, which a decline ends unpaired.
             Purpose::Pair => Said::picks(Msg::prompt_pair_title()).declining(),

@@ -169,8 +169,10 @@ impl Holes<'_> {
                 decline: Msg::prompt_decline(),
                 ..Said::default()
             },
+            // The subtitle is the asker's own sentence where its text has one (`decide.rs`).
             Purpose::CastOffer => Said {
                 title: Msg::prompt_cast_offer_title(),
+                subtitle: Msg::prompt_cast_offer_subtitle(),
                 confirm: Msg::prompt_cast_offer_confirm(),
                 decline: Msg::prompt_decline(),
                 ..Said::default()

@@ -65,12 +65,17 @@ pub(crate) use priority::{PassLeads, pass_words};
 #[cfg(test)]
 pub(crate) use said::Said;
 pub(crate) use said::{counted, mode_subtitle};
-pub(super) use ways::{cast_caption, improvise_caption, improvise_mana_label};
+pub(super) use ways::{cast_caption, improvise_caption, improvise_mana_label, keyword_caption};
 
 /// Tiered's rules name and its single-choice instruction, adapted from Arena's Spree chooser
 /// (`iRr-GeSF0lI 24:13.0, 36:28.5`).
 pub(super) fn tiered_words() -> (Msg, Msg) {
     (Msg::prompt_tiered_title(), Msg::prompt_tiered_subtitle())
+}
+
+/// Spree's heading and instruction (`iRr-GeSF0lI 24:13.0, 36:28.5`).
+pub(super) fn spree_words() -> (Msg, Msg) {
+    (Msg::prompt_spree_title(), Msg::prompt_spree_subtitle())
 }
 
 /// The title of a mode's target prompt: "Target a creature. (1 of 2)". `subject` is what the

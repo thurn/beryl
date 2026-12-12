@@ -446,6 +446,10 @@ pub struct ModeSelection {
     /// One face per printed mode, including modes that have no legal candidate.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<ModeOption>,
+    /// For a spell with spree, its mana cost before any mode's, in braces. The chooser then
+    /// holds the modes picked until its Pay button, which shows this cost plus theirs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spree: Option<String>,
 }
 
 /// The text and live decision index of a mode shown in the chooser.

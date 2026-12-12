@@ -30,19 +30,31 @@ pub(super) fn view(
         let labels: Vec<String> = (selection.options.iter())
             .map(|option| words.format(&option.label))
             .collect();
+        // A spree mode's cost reads "+ {1}{U}" above its face (`iRr-GeSF0lI 24:13.0`).
+        let costs: Vec<Option<String>> = (selection.options.iter())
+            .map(|option| {
+                let cost = option.additional_cost.as_deref()?;
+                Some(if selection.spree.is_some() {
+                    format!("+ {cost}")
+                } else {
+                    cost.to_owned()
+                })
+            })
+            .collect();
         let choices: Vec<_> = selection
             .options
             .iter()
+            .zip(&costs)
             .zip(&labels)
             .zip(&selection.picked)
             .zip(mode::modal_faces(prompt, selection, input))
-            .map(|(((option, label), picked), face)| {
+            .map(|((((option, cost), label), picked), face)| {
                 (
                     Choice {
                         label,
                         face: face.map(|face| Shown::Face(face, FaceSize::Full)),
                         enabled: option.candidate.is_some(),
-                        badge: (option.additional_cost.as_deref()).or_else(|| {
+                        badge: cost.as_deref().or_else(|| {
                             mode::venture_card(prompt, option, input).and_then(|(_, room)| room)
                         }),
                         selected: option.additional_cost.is_some() && *picked != 0,

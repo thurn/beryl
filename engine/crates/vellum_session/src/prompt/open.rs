@@ -9,7 +9,8 @@ use vellum_messages::Msg;
 use vellum_protocol::prompt::{ModeOption, ModeSelection};
 
 use super::wording::{
-    Does, Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word, tiered_words,
+    Does, Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word, spree_words,
+    tiered_words,
 };
 use super::{Lies, PromptView, ShapeBody, Words};
 use crate::protocol::ObjectId;
@@ -163,8 +164,20 @@ fn show_modes<L: Layout>(
         }
     }
     let indices = (0u8..).zip(modal.modes).map(|(index, _)| index);
+    // A spree spell's chooser shows its own cost beside the modes', for the running total.
+    let spree = modal
+        .spree
+        .then(|| {
+            let (entry, ..) = choosing_modes(t, obs)?;
+            let slot = entry.spell()?.slot;
+            let card = obs.card(slot)?;
+            Some(mana_text(t.def(card).face(obs.object(slot).face()).cost))
+        })
+        .flatten();
     if modal.tiered {
         (view.title, view.subtitle) = tiered_words();
+    } else if modal.spree {
+        (view.title, view.subtitle) = spree_words();
     } else {
         view.subtitle = mode_subtitle(holes.count > 1, modal.repeat, holes.most);
     }
@@ -192,6 +205,7 @@ fn show_modes<L: Layout>(
                         .then(|| mana_text(mode.cost)),
                 })
                 .collect(),
+            spree,
         }),
         displays: Vec::new(),
     };
@@ -252,6 +266,7 @@ fn show_rooms<L: Layout>(
             repeat: false,
             picked: vec![0; options.len()],
             options,
+            spree: None,
         }),
         displays: Vec::new(),
     };

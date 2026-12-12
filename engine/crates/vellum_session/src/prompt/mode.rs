@@ -13,14 +13,15 @@
 //! button answers the priority with that way, and its cancel button goes back to the
 //! priority.
 
-use vellum_engine::card::Purpose;
+use vellum_card::mana::parse_mana;
+use vellum_engine::card::{ManaCost, Part, Purpose};
 use vellum_messages::Msg;
 
-use super::held::{Clicked, Run, Step, labelled};
-use super::wording::{cast_caption, counted, improvise_caption};
-use super::{ButtonId, ButtonKind, Click, PromptButton, PromptView, ShapeBody, WayCaption};
-use crate::protocol::ObjectId;
+use super::held::{Clicked, Run, Step, Want, labelled};
+use super::wording::{cast_caption, counted, improvise_caption, keyword_caption};
+use super::{ButtonId, ButtonKind, Click, PromptButton, PromptView, ShapeBody};
 use crate::protocol::{Candidate, CandidateView, CastingCost, CastingName, DecisionView};
+use crate::protocol::{HandKeyword, ObjectId, mana_text};
 use vellum_protocol::prompt::{ModeSelection, WayDisplay};
 
 /// The state of a prompt of the mode shape.
@@ -35,6 +36,9 @@ pub(crate) struct Mode {
     confirm: Option<u16>,
     /// A single costed choice waits for confirmation before the engine advances the cast.
     stage_pick: bool,
+    /// A spree spell's chooser holds every mode picked, each press toggling one, and answers
+    /// them all with its Pay button.
+    spree: bool,
     selection: Option<ModeSelection>,
     displays: Vec<WayDisplay>,
 }
@@ -67,7 +71,7 @@ pub(crate) enum Way {
     Offered {
         index: u16,
         level: Option<u8>,
-        channel: bool,
+        keyword: Option<HandKeyword>,
     },
     /// An activated ability of the card that the priority does not offer, as a planeswalker's
     /// loyalty ability that would take more loyalty than it has
@@ -80,7 +84,7 @@ pub(crate) enum Way {
         nth: u8,
         label: Msg,
         level: Option<u8>,
-        channel: bool,
+        keyword: Option<HandKeyword>,
     },
     /// A spell or land face of the card that the priority does not offer now, such as a
     /// creature with cycling selected on the opponent's turn or without enough mana to cast
@@ -89,11 +93,12 @@ pub(crate) enum Way {
 }
 
 impl Way {
-    fn is_channel(&self) -> bool {
-        matches!(
-            self,
-            Self::Offered { channel: true, .. } | Self::Unusable { channel: true, .. }
-        )
+    /// The keyword the chooser captions the way with: channel, plot, foretell or suspend.
+    fn keyword(&self) -> Option<HandKeyword> {
+        match *self {
+            Self::Offered { keyword, .. } | Self::Unusable { keyword, .. } => keyword,
+            Self::UnusableFace { .. } => None,
+        }
     }
 }
 
@@ -192,7 +197,22 @@ impl Mode {
                     .iter()
                     .any(|option| option.additional_cost.is_some())
             });
-        let confirm = if purpose == Purpose::Modes {
+        let spree = purpose == Purpose::Modes
+            && selection
+                .as_ref()
+                .is_some_and(|selection| selection.spree.is_some());
+        let confirm = if spree {
+            buttons.push(spree_pay(selection.as_ref()));
+            if decision.cancellable {
+                buttons.push(labelled(
+                    ButtonId::Cancel,
+                    words.cancel.clone(),
+                    true,
+                    false,
+                ));
+            }
+            None
+        } else if purpose == Purpose::Modes {
             if stage_pick {
                 buttons.push(staged_submit(false));
             }
@@ -206,6 +226,7 @@ impl Mode {
             buttons,
             confirm,
             stage_pick,
+            spree,
             selection,
             displays,
         }
@@ -238,7 +259,12 @@ impl Mode {
         let casts_only = ways.iter().all(|way| {
             matches!(*way, Way::Offered { index, .. } if offered[usize::from(index)].casting.is_some())
         });
-        let has_channel = ways.iter().any(Way::is_channel);
+        let keywords: Vec<_> = ways.iter().filter_map(Way::keyword).collect();
+        let has_keyword = !keywords.is_empty();
+        // A card with a special action (plot, foretell, suspend) shows its plain cast face as a
+        // card beside the action's, as a card with two ways to cast does; a cast with a named
+        // cost shows that cost's caption below.
+        let has_special = keywords.iter().any(|keyword| keyword.is_special_action());
         let displays = ways
             .iter()
             .zip(&buttons)
@@ -247,23 +273,19 @@ impl Mode {
                     Way::Offered { level, .. } | Way::Unusable { level, .. } => level,
                     Way::UnusableFace { .. } => None,
                 };
-                let land = match *way {
-                    Way::Offered { index, .. } => offered[usize::from(index)].land,
-                    Way::UnusableFace { .. } => has_channel,
+                let face = match *way {
+                    Way::Offered { index, .. } => {
+                        let offered = &offered[usize::from(index)];
+                        offered.land
+                            || (has_special && offered.casting.as_ref().is_some_and(Vec::is_empty))
+                    }
+                    Way::UnusableFace { .. } => has_keyword,
                     Way::Unusable { .. } => false,
                 };
-                if level.is_some() || way.is_channel() || (has_channel && land) {
+                if level.is_some() || way.keyword().is_some() || (has_keyword && face) {
                     return Some(WayDisplay {
                         button: button.id,
-                        captions: way
-                            .is_channel()
-                            .then(|| WayCaption {
-                                heading: Msg::default(),
-                                name: Msg::prompt_way_channel(),
-                                casting: None,
-                            })
-                            .into_iter()
-                            .collect(),
+                        captions: way.keyword().map(keyword_caption).into_iter().collect(),
                         level,
                     });
                 }
@@ -291,6 +313,7 @@ impl Mode {
             about: vec![slot],
             confirm: None,
             stage_pick: false,
+            spree: false,
             selection: None,
             displays,
             buttons: buttons
@@ -309,6 +332,7 @@ impl Mode {
             about: vec![slot],
             confirm: None,
             stage_pick: false,
+            spree: false,
             selection: None,
             displays: vec![WayDisplay {
                 button: improvise,
@@ -344,6 +368,12 @@ impl Mode {
 
     /// What a click did to a mode prompt that lies over no other.
     pub(crate) fn clicked(&mut self, click: Click) -> Clicked {
+        if self.spree
+            && let Some(selection) = &mut self.selection
+            && let Click::Button { button } = click
+        {
+            return spree_clicked(selection, &mut self.buttons, button);
+        }
         if self.stage_pick
             && let Click::Button {
                 button: ButtonId::Option { index },
@@ -391,6 +421,65 @@ impl Mode {
             displays: self.displays.clone(),
         };
     }
+}
+
+/// A press on a spree spell's chooser: a mode's toggles it, and Pay answers with every mode
+/// picked, in printed order, and then the pass that ends the choice
+/// ([CR 702.172a](https://yawgatog.com/resources/magic-rules/#R702172a): "Spree means 'Choose
+/// one or more modes. As an additional cost to cast this spell, pay the costs associated with
+/// those modes.'").
+fn spree_clicked(
+    selection: &mut ModeSelection,
+    buttons: &mut [PromptButton],
+    button: ButtonId,
+) -> Clicked {
+    match button {
+        ButtonId::Option { index } => {
+            let Some(mode) = (selection.options.iter()).position(|o| o.candidate == Some(index))
+            else {
+                return Clicked::Same;
+            };
+            selection.picked[mode] = u8::from(selection.picked[mode] == 0);
+            if let Some(pay) = buttons.iter_mut().find(|b| b.id == ButtonId::Confirm) {
+                *pay = spree_pay(Some(selection));
+            }
+            Clicked::Changed
+        }
+        ButtonId::Confirm if selection.picked.iter().any(|&n| n > 0) => {
+            let modes = (0u64..).zip(&selection.picked).filter(|&(_, &n)| n > 0);
+            let steps = modes
+                .map(|(mode, _)| Step::One(Part::CostedMode, Want::Number(mode)))
+                .chain([Step::One(Part::CostedMode, Want::Pass)]);
+            Clicked::Answers(Run::new(Purpose::Modes, steps))
+        }
+        _ => Clicked::Same,
+    }
+}
+
+/// A spree chooser's Pay button: the spell's cost plus each picked mode's, as Arena's "Pay
+/// {1}{U}{U}" (`iRr-GeSF0lI 24:14.0`), dimmed until a mode is picked.
+fn spree_pay(selection: Option<&ModeSelection>) -> PromptButton {
+    let parse = |cost: &str| parse_mana(cost).unwrap_or_default();
+    let (total, picked) = selection.map_or((ManaCost::default(), false), |selection| {
+        let base = selection
+            .spree
+            .as_deref()
+            .map_or_else(ManaCost::default, parse);
+        let modes = (selection.options.iter().zip(&selection.picked))
+            .filter(|&(_, &n)| n > 0)
+            .filter_map(|(option, _)| option.additional_cost.as_deref());
+        let picked = selection.picked.iter().any(|&n| n > 0);
+        (
+            modes.fold(base, |total, cost| total.plus(parse(cost))),
+            picked,
+        )
+    });
+    labelled(
+        ButtonId::Confirm,
+        Msg::prompt_pay_cost_yes(mana_text(total)),
+        picked,
+        true,
+    )
 }
 
 fn staged_submit(picked: bool) -> PromptButton {

@@ -77,6 +77,11 @@ prompt-modes =
     .remaining = { $most } options remaining
     .repeat = You may choose the same option more than once, { $most } options remaining
 
+# Arena: iRr-GeSF0lI 24:13.0, 36:28.5 (the heading and instruction over a spree spell's modes).
+prompt-spree =
+    .title = Spree
+    .subtitle = Choose one or more additional costs
+
 # Composed: Tiered chooses one additional cost. Arena's Spree uses "Choose one or more
 # additional costs" (iRr-GeSF0lI 24:13.0, 36:28.5).
 prompt-tiered =
@@ -442,7 +447,7 @@ prompt-miracle =
     .title = Reveal for miracle?
 
 # Composed: modelled on proliferate's prompt above, because no recording shows a card spliced.
-# Each pick reveals a card from the hand, and Submit 0 casts the spell with none.
+# Each pick reveals a card from the hand, and Done casts the spell with those picked or none.
 prompt-splice =
     .title = Splice
     .subtitle = Choose cards to splice

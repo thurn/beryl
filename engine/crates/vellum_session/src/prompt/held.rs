@@ -420,6 +420,8 @@ pub(crate) enum Want {
     Number(u64),
     /// No more picks.
     Done,
+    /// The pass that ends a choice, as a spree spell's choice of modes once one is picked.
+    Pass,
     /// Yes or no.
     Yes,
     No,
@@ -600,6 +602,7 @@ impl Step {
                 vellum_engine::Number::try_from_u64(*n).and_then(|n| position(Opt::Number(n)))
             }
             Step::One(_, Want::Done) => position(Opt::Done),
+            Step::One(_, Want::Pass) => position(Opt::Pass),
             Step::One(_, Want::Yes) => position(Opt::Yes),
             Step::One(_, Want::No) => position(Opt::No),
             Step::One(_, Want::Mana { slot, color }) => options.iter().position(

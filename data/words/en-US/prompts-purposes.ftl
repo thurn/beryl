@@ -160,10 +160,13 @@ prompt-mulligan =
     .title = Keep or mulligan?
 
 # Arena: jD7VqaT8VC8 49:52.0, 50:00.5 ("Cast that card?", under "Select Card to Cast"; "Cast that
-# card without paying its mana cost?", XYkigNjhINU 19:07.5, I3Te0m1bBFw 26:15.0). Composed:
-# `.confirm`, as Arena casts by a click on the card.
+# card without paying its mana cost?", XYkigNjhINU 19:07.5, I3Te0m1bBFw 26:15.0). The subtitle is
+# the asking card's "you may cast" sentence as a question where its text has one
+# (_R14oAqrau4 30:05.0, TbrYIs2juCw 54:45.5). Composed: `.confirm`, as Arena casts by a click
+# on the card.
 prompt-cast-offer =
-    .title = Cast that card?
+    .title = Select Card to Cast
+    .subtitle = Cast that card?
     .confirm = Cast
 
 # Arena: SN9QFe2kM4Y 28:26.0, jD7VqaT8VC8 41:50.0 ("Select Card to Cast" over "Play the exiled

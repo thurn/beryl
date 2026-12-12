@@ -125,6 +125,11 @@ prompt-way-casualty = Casualty
 
 # Arena: RwKoGGUmw2k 36:22.5, xc8o0M3H124 32:44.5 (the label over Boseiju's ability).
 prompt-way-channel = Channel
+# Composed: no recording shows plot taken as an action from the hand; the keyword, as the
+# channel caption names its ability.
+prompt-way-plot = Plot
+# Composed: as `prompt-way-plot`.
+prompt-way-suspend = Suspend
 
 # Arena: hLEgbzXzmhM 9:15.0, hLEgbzXzmhM 9:19.5 (the left-hand choice for an artifact that
 # could also produce mana).

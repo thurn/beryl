@@ -409,6 +409,43 @@ fn printed_text(name: &str) -> Option<String> {
         .and_then(|face| face.oracle_text)
 }
 
+/// The question a cast offer asks, from the printed "you may cast" sentence of the card
+/// `asker` names, as Arena words it: "Cast the exiled card without paying its mana cost?" for
+/// "... you may cast the exiled card without paying its mana cost if that spell's mana value is
+/// 4 or less." (`_R14oAqrau4 30:05.0`), and "Cast a spell from among cards exiled this way
+/// without paying its mana cost?" (`TbrYIs2juCw 54:45.5`). The sentence stops before a
+/// condition that starts with "if", and reminder text is not read. None where the printed
+/// text says no such sentence.
+pub(crate) fn cast_offer_question(asker: &str) -> Option<String> {
+    question_in(&printed_text(asker)?)
+}
+
+/// [`cast_offer_question`] of the printed text `printed`.
+fn question_in(printed: &str) -> Option<String> {
+    let mut said = String::with_capacity(printed.len());
+    let mut depth = 0u32;
+    for c in printed.chars() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            _ if depth == 0 => said.push(c),
+            _ => {}
+        }
+    }
+    let lower = said.to_lowercase();
+    let start = lower.find("you may cast ")? + "you may ".len();
+    let sentence = &said[start..];
+    let end = [". ", ".\n", " if "]
+        .iter()
+        .filter_map(|stop| sentence.find(stop))
+        .chain([sentence.trim_end().trim_end_matches('.').len()])
+        .min()?;
+    let clause = sentence[..end].trim_end_matches('.');
+    let mut chars = clause.chars();
+    let first = chars.next()?;
+    Some(format!("{}{}?", first.to_uppercase(), chars.as_str()))
+}
+
 /// The printed ability word on the paragraph that supplies this ability, if any.
 pub(super) fn ability_word(
     t: &GameTable,
@@ -481,6 +518,37 @@ mod tests {
         assert_eq!(
             paragraphs("Atop the library.", at(AbilityClass::Triggered)),
             0
+        );
+    }
+
+    #[test]
+    fn a_cast_offer_asks_its_may_cast_sentence() {
+        assert_eq!(
+            question_in(
+                "Bargain (You may sacrifice an artifact as you cast this spell.)\n\
+                 Search your library for a card, exile it face down, then shuffle. If this \
+                 spell was bargained, you may cast the exiled card without paying its mana \
+                 cost if that spell's mana value is 4 or less. Put the exiled card into your \
+                 hand if it wasn't cast this way."
+            )
+            .as_deref(),
+            Some("Cast the exiled card without paying its mana cost?")
+        );
+        assert_eq!(
+            question_in(
+                "When this creature enters, target opponent exiles the top card of their \
+                 library. You may cast a spell from among cards exiled this way without \
+                 paying its mana cost."
+            )
+            .as_deref(),
+            Some("Cast a spell from among cards exiled this way without paying its mana cost?")
+        );
+        // Reminder text is not read: miracle's offer keeps its own words.
+        assert_eq!(
+            question_in(
+                "Miracle {R} (You may cast this card for its miracle cost when you draw it.)"
+            ),
+            None
         );
     }
 

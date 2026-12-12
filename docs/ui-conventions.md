@@ -1695,6 +1695,12 @@ recordings do not show them.
   trigger stands at the right edge with a line curving to its controller's
   avatar; the streamer sees no question while the opponent answers (pE4XSNi-nZc
   46:22.5, pE4XSNi-nZc 47:47.0, pE4XSNi-nZc 50:06.0).
+- **Choosing cards to splice.** As a spell is cast, the caster picks cards to
+  splice onto it from their hand in the pick prompt, headed "Splice" over
+  "Choose cards to splice", with "Done" to cast with those picked or none. Each
+  card picked is revealed to the opponent with the existing reveal. The
+  recordings show splice only as text and Through the Breach cast without a
+  splice.
 - **Choosing the deck.** The New Game screen chooses each player's deck from a
   dropdown: Your Deck on the left and Opponent's Deck on the right, each a
   button showing the chosen deck that opens the list of decks under it, with the
@@ -1977,6 +1983,13 @@ recordings do not show them.
   two players' creature rows, the graveyard above it and the exile pile below
   it. The battlefield rows beside the column start right of it, and the phone's
   prompt pill keeps clear of it. The per-player pile places stay empty.
+- **Special actions from the hand.** Pressing a hand card with plot, foretell or
+  suspend opens the choice of ways to use it, as a card with two ways to cast
+  does: its cast face as a card, dimmed when it cannot be cast now, beside one
+  card for each special action captioned "Plot", "Foretell" or "Suspend" as
+  Boseiju's ability is captioned "Channel". Choosing one pays its cost, exiles
+  the card at once and leaves priority with its player. No recording shows a
+  special action taken from the hand.
 - **Taking back one mode.** The recordings only show cancelling the whole cast.
   Cancel discards the picks and returns the spell to hand.
 - **Text-changed cards.** A spell or permanent whose text or type line was
@@ -2040,6 +2053,12 @@ recordings do not show them.
   their hand, as a card put onto the battlefield from a hand does at any time.
   Arena's opponent seat is filmed only for a revealed Devourer of Destiny, which
   stands in the Revealed Cards pile.
+- **The owner's madness offer.** When a card with madness is discarded and its
+  trigger resolves, its owner is asked "Cast <card> for its madness cost?",
+  answered "Take Action" or "Decline", over the card in exile. On yes the spell
+  is cast for its madness cost and the opponent sees it cast from exile, as
+  Fiery Temper's trigger and cast are seen from the opponent's side. The
+  recordings show only the opponent's side.
 - **The phone.** It plays what the desktop plays; its layout and gestures are
   Vellum's own. Every motion is one of the desktop's verbs between the phone's
   places. A card flies between your hand's fan, the stack at the right of the

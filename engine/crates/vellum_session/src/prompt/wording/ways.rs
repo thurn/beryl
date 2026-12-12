@@ -4,7 +4,7 @@
 use vellum_messages::Msg;
 use vellum_protocol::prompt::WayCaption;
 
-use crate::protocol::{CastingCost, CastingName};
+use crate::protocol::{CastingCost, CastingName, HandKeyword};
 
 /// The name of the casting option `kind`, where Arena labels one.
 fn cast_name(kind: CastingName) -> Option<Msg> {
@@ -59,6 +59,22 @@ pub(in crate::prompt) fn improvise_caption() -> WayCaption {
     WayCaption {
         heading: Msg::prompt_way_pay_with(),
         name: Msg::prompt_way_improvise(),
+        casting: None,
+    }
+}
+
+/// The line over a hand-activated ability in the choice of ways to use a card: "Channel"
+/// (`RwKoGGUmw2k 36:22.5`), and the special actions "Plot", "Foretell" and "Suspend", which
+/// no recording shows taken (composed, listed under "Special actions from the hand").
+pub(in crate::prompt) fn keyword_caption(keyword: HandKeyword) -> WayCaption {
+    WayCaption {
+        heading: Msg::default(),
+        name: match keyword {
+            HandKeyword::Channel => Msg::prompt_way_channel(),
+            HandKeyword::Plot => Msg::prompt_way_plot(),
+            HandKeyword::Foretell => Msg::prompt_way_foretell(),
+            HandKeyword::Suspend => Msg::prompt_way_suspend(),
+        },
         casting: None,
     }
 }
