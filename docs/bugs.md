@@ -25,6 +25,7 @@ fixed in the same session. Newest first.
   `random_pick_replay::a_paused_resolution_replays_its_random_pick_in_every_determinization`.
   More generally, a run of a paused body must take every random outcome from its
   record, never from the state's streams.
+
 - **A foretold spell was offered with no legal target.** In a four-seat
   Commander game a search's rollout aborted at an empty Target question:
   priority had offered a foretold Kaya's Onslaught whose only creature had
