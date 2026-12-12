@@ -118,7 +118,6 @@ impl<L: Layout> Scene<'_, L> {
             registers: self.registers,
             words: self.words,
             direct_words: self.direct_words,
-            paid: self.paid,
         };
         read(&theirs)
     }
@@ -327,7 +326,8 @@ impl<L: Layout> Scene<'_, L> {
 
     /// Whether the ability's cost took an object that has since left its zone (see CR 400.7).
     fn paid_gone(&self) -> bool {
-        self.paid.is_some_and(|paid| !self.s.is_current(paid))
+        self.paid_object()
+            .is_some_and(|paid| !self.s.is_current(paid))
     }
 
     /// What `read` says of the object the ability's cost took as it last existed, from the row
@@ -335,7 +335,7 @@ impl<L: Layout> Scene<'_, L> {
     #[cold]
     #[inline(never)]
     fn departed_paid(&self, read: impl Fn(&vellum_kernel::state::LastKnown<L>) -> i64) -> i64 {
-        self.paid
+        self.paid_object()
             .and_then(|object| self.s.last_known(object))
             .map_or(0, read)
     }
