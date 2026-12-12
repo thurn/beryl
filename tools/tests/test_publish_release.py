@@ -164,6 +164,20 @@ def test_a_push_publishes_staging_to_the_public_channel(tmp_path: Path) -> None:
     assert not any(k.startswith("installers/") for k in store.objects)
 
 
+def test_a_push_uploads_the_download_site_of_the_running_checkout(
+    tmp_path: Path,
+) -> None:
+    site = tmp_path / "data" / "site"
+    site.mkdir(parents=True)
+    (site / "releases.js").write_text("// reads releases.json\n")
+    store = MemoryStore()
+    push(make_release(tmp_path), store)
+
+    data, _, content_type, _ = store.objects["releases.js"]
+    assert data == b"// reads releases.json\n"
+    assert content_type.startswith("application/javascript")
+
+
 def test_each_push_takes_the_next_serial_and_uploads_only_new_files(
     tmp_path: Path,
 ) -> None:

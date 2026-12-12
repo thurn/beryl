@@ -18,7 +18,9 @@ that same manifest, uploads the installed host's files to `files/<sha256>` and l
 `installers/<platform>/host.json`, which every later `push` copies into its manifest as the `host`
 field and the files of group `host`. It uploads the disk image to `installers/<platform>/<sha12>/<serial>/` and points
 `installers/<platform>/latest.json`, which the download page reads, at it. Both add the version to
-`releases.json`, which the releases page lists (`history`). A host refuses a library
+`releases.json`, which the releases page lists (`history`), and then upload the download site
+under `data/site/` of the checkout running the tools (`page`), so the pages never fall behind
+the `releases.json` format these tools write. A host refuses a library
 built for another C interface major version, so each major has its own channel file
 (`manifest.channel_key`). The first build of a new major must be an `installer`, and the hosts
 installed before it keep polling their own major's file, which a later push of that major can
@@ -51,6 +53,7 @@ from . import (
     history,
     manifest,
     minisign,
+    page,
     pack_macos,
     pack_windows,
     patches,
@@ -553,6 +556,17 @@ def publish(
         r.step(f"recorded serial {serial} in {history.KEY}")
     except history.HistoryError as e:
         r.step(f"{history.KEY} not updated: {e}")
+    # The site comes from the checkout running these tools, not from the commit just built: its
+    # pages read the `releases.json` these tools write, and pushing an older commit again to
+    # undo a bad push must not bring back pages that cannot read it. Like the history, a site
+    # that cannot be uploaded is reported, and `publish page` uploads it later.
+    try:
+        sent = page.publish_page(
+            store, site_dir=r.repo / "data" / "site", out=lambda _: None
+        )
+        r.step(f"uploaded {len(sent)} download site files")
+    except (OSError, ValueError) as e:
+        r.step(f"download site not uploaded: {e}")
     return m
 
 
