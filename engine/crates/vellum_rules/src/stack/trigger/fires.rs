@@ -425,6 +425,19 @@ pub(super) fn fires<L: Layout>(
             let amount = amount.to_layout::<L::Count>().ok_or_else(Full::here)?;
             Some(info(None, player, amount))
         }
+        // A player who loses 0 life has no life loss event, as one who gains 0 has no life gain
+        // event (see CR 119.9).
+        MatchedEvent::LifeLost { player, amount } => {
+            let ClassifiedTrigger::LifeLost = classified else {
+                return Ok(None);
+            };
+            if !whose(player) || amount <= L::Life::ZERO {
+                return Ok(None);
+            }
+            // More life than the trigger's amount holds continues the game in `Large`.
+            let amount = amount.to_layout::<L::Count>().ok_or_else(Full::here)?;
+            Some(info(None, player, amount))
+        }
         MatchedEvent::CountersPut {
             object,
             kind,

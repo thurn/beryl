@@ -52,6 +52,7 @@ pub(super) fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &MatchedEvent
         | MatchedEvent::Tapped { .. }
         | MatchedEvent::Untapped { .. }
         | MatchedEvent::LifeGained { .. }
+        | MatchedEvent::LifeLost { .. }
         | MatchedEvent::CountersPut { .. }
         | MatchedEvent::Cycled { .. }
         | MatchedEvent::Crime { .. }
@@ -149,6 +150,7 @@ pub(super) fn batch<L: Layout>(
         | MatchedEvent::Tapped { .. }
         | MatchedEvent::Untapped { .. }
         | MatchedEvent::LifeGained { .. }
+        | MatchedEvent::LifeLost { .. }
         | MatchedEvent::CountersPut { .. }
         | MatchedEvent::Cycled { .. }
         | MatchedEvent::Crime { .. }

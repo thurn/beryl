@@ -282,13 +282,19 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         TriggerEvent::DealsDamage => vec![Recipe::Attack(P0)],
         TriggerEvent::IsDealtDamage { to, .. } => opening::dealt_damage(event, to),
         TriggerEvent::GainsLife => on(event, Recipe::GainLifeBeside),
+        // The opponent is dealt damage by a spell, which makes them lose that much life.
+        TriggerEvent::LosesLife if players(event.whose).contains(&P1) => {
+            vec![Recipe::DamagePlayer]
+        }
         // These trigger as an instruction runs, which the recipes of its ability reach: a
         // reflexive ability, a designation taken, a room ventured into, counters put, an exploit,
         // a sacrifice (such as an activation with a sacrifice cost), a permanent becoming
         // monstrous and a transform (also as day and night change; only "this" enters or
         // transforms). Miracle's ability triggers as its own card is revealed while drawn, which
-        // no recipe of another object reaches. No recipe yet takes a card out of a graveyard.
-        TriggerEvent::LeavesGraveyard
+        // no recipe of another object reaches. No recipe yet takes a card out of a graveyard,
+        // or makes the source's controller lose life.
+        TriggerEvent::LosesLife
+        | TriggerEvent::LeavesGraveyard
         | TriggerEvent::DiesOrExiled
         | TriggerEvent::BecomesMonstrous
         | TriggerEvent::TurnedFaceUp

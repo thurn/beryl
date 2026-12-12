@@ -44,6 +44,7 @@ pub(crate) use exploits::exploited;
 use fires::fires;
 pub(crate) use look_back::match_look_back;
 use look_back::{keep_last_known, look_back, look_back_kinds};
+pub(crate) use secondary::life_lost;
 pub(crate) use state::match_states;
 pub(super) use step::begins;
 use times::times;

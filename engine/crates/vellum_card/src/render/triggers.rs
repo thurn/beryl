@@ -3,7 +3,7 @@
 
 use super::Ctx;
 use super::designations::roman;
-use super::filters::{Kind, zone_name};
+use super::filters::{Kind, names_noncreatures, zone_name};
 use super::words::{ordinal, step_name};
 use crate::continuous::{Draws, Duration};
 use crate::effect::{Amount, Comparison, Condition, Objects, Players};
@@ -247,6 +247,7 @@ impl Ctx {
                 format!("whenever {} {card}", player_verb("draw"))
             }
             TriggerEvent::GainsLife => format!("whenever {} life", player_verb("gain")),
+            TriggerEvent::LosesLife => format!("whenever {} life", player_verb("lose")),
             // "When Dark Depths has no ice counters on it": the object is the subject.
             TriggerEvent::State(&Condition::Compare(
                 Amount::Counters(Objects::This, kind),
@@ -414,6 +415,7 @@ impl Ctx {
             | TriggerEvent::Reflexive
             | TriggerEvent::Takes(_)
             | TriggerEvent::GainsLife
+            | TriggerEvent::LosesLife
             | TriggerEvent::Miracle
             | TriggerEvent::Room(_)
             | TriggerEvent::LastCounterRemoved(_)
@@ -555,6 +557,7 @@ impl Ctx {
             | TriggerEvent::Reflexive
             | TriggerEvent::Takes(_)
             | TriggerEvent::GainsLife
+            | TriggerEvent::LosesLife
             | TriggerEvent::CombatDamageBatch
             | TriggerEvent::PutIntoGraveyard { .. }
             | TriggerEvent::LeavesGraveyard
@@ -741,58 +744,5 @@ fn drawn_card(draws: Draws, whose: Players) -> String {
         }
         (Draws::Nth(n), Players::You) => format!("your {} card each turn", ordinal(n)),
         (Draws::Nth(n), _) => format!("their {} card each turn", ordinal(n)),
-    }
-}
-
-/// Whether `filter` names card types other than creature, so that what it accepts is not
-/// said to die: `Some(true)` for "creature or artifact", `Some(false)` for "creature", and
-/// `None` where it names no card type.
-fn names_noncreatures(filter: &crate::Filter) -> Option<bool> {
-    use crate::{Filter, Types};
-    match filter {
-        Filter::Types(types) => Some(!types.minus(Types::CREATURE).is_empty()),
-        Filter::All(filters) => filters
-            .iter()
-            .filter_map(names_noncreatures)
-            .reduce(|a, b| a && b),
-        Filter::AnyOf(filters) => filters
-            .iter()
-            .filter_map(names_noncreatures)
-            .reduce(|a, b| a || b),
-        // Other filters name no card type.
-        Filter::Any
-        | Filter::Supertypes(_)
-        | Filter::Keywords(_)
-        | Filter::SubtypeWord(_)
-        | Filter::ColorWords(_)
-        | Filter::Colorless
-        | Filter::Colored
-        | Filter::Whose(_)
-        | Filter::Owned(_)
-        | Filter::Tapped
-        | Filter::AttackedThisTurn
-        | Filter::WithCounter(_)
-        | Filter::Token
-        | Filter::Commander
-        | Filter::Named(_)
-        | Filter::SameNameAs(_)
-        | Filter::HasChosenName
-        | Filter::ManaValueAtMost(_)
-        | Filter::PowerAtMost(_)
-        | Filter::ManaValueAtMostX
-        | Filter::ManaValueAtMostPower
-        | Filter::PowerLessThanThis
-        | Filter::Renowned
-        | Filter::ManaValueIs(_)
-        | Filter::ManaValueGreaterThan(_)
-        | Filter::ManaValueAtMostOf(_)
-        | Filter::ManaCostIs(_)
-        | Filter::Not(_)
-        | Filter::InZone(_)
-        | Filter::Attacking
-        | Filter::Unblocked
-        | Filter::ToughnessAtMost(_)
-        | Filter::EnteredThisTurn
-        | Filter::PowerAtLeast(_) => None,
     }
 }

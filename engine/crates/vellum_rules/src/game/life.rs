@@ -13,6 +13,7 @@ use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::{Outcome, Run};
 use crate::layout::Layout;
+use crate::replacement::event::EventKind;
 use crate::state::{Count, State, TurnFlag};
 use crate::table::{Capability, GameTable};
 
@@ -88,6 +89,39 @@ pub(crate) fn note_life_lost<L: Layout>(
         note_life_lost_cold(s, t, player, amount.to_i64())?;
     }
     Ok(())
+}
+
+/// [`note_life_lost`] for damage dealt to `player`, in a game whose table has
+/// `Capability::LifeLost`: adds the life lost, and returns whether a "whenever a player loses
+/// life" trigger must now be matched for it, once the damage event has settled ([`lost`]).
+/// Combat damage is not: all the combat damage of a step is one life loss for each player, which
+/// the combat damage step matches after it is dealt (see CR 510.2).
+#[cold]
+#[inline(never)]
+pub(crate) fn lost_to_damage<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    player: Seat,
+    amount: L::Count,
+    combat: bool,
+) -> Result<bool, Full> {
+    note_life_lost_cold(s, t, player, amount.to_i64())?;
+    Ok(!combat && !amount.is_zero() && t.listens_anywhere().hears(EventKind::LifeLost))
+}
+
+/// Matches the "whenever a player loses life" triggers for `player` losing `amount` life to
+/// damage, which no [`crate::replacement::event::Event::LifeLoss`] says. Life lost to an effect
+/// or to a payment is matched from its own event.
+#[cold]
+#[inline(never)]
+pub(crate) fn lost<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    player: Seat,
+    amount: impl vellum_kernel::Number,
+) -> Result<(), Full> {
+    let amount = L::Life::try_from_i64(amount.to_i64()).ok_or(Full::here())?;
+    crate::stack::trigger::life_lost(s, t, player, amount)
 }
 
 #[cold]

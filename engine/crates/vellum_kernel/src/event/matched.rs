@@ -150,6 +150,12 @@ pub enum MatchedEvent<L: Layout> {
         player: Seat,
         amount: L::Life,
     },
+    /// `player` lost `amount` life: from [`Event::matched_secondary`] for an
+    /// [`Event::LifeLoss`], and from the rules for life lost to damage.
+    LifeLost {
+        player: Seat,
+        amount: L::Life,
+    },
     /// `count` counters of `kind` were put on `object` ([`Event::CountersAdded`]): from
     /// [`Event::matched_secondary`] only.
     CountersPut {
@@ -207,6 +213,7 @@ impl<L: Layout> MatchedEvent<L> {
             Self::Tapped { .. } => EventKind::Tapped,
             Self::Untapped { .. } => EventKind::Untapped,
             Self::LifeGained { .. } => EventKind::LifeGained,
+            Self::LifeLost { .. } => EventKind::LifeLost,
             Self::CountersPut { .. } => EventKind::CountersPut,
             Self::Cycled { .. } => EventKind::Cycled,
             Self::Crime { .. } => EventKind::Crime,
@@ -394,6 +401,7 @@ impl<L: Layout> Event<L> {
             Event::Tap { object } => MatchedEvent::Tapped { object },
             Event::Untap { object } => MatchedEvent::Untapped { object },
             Event::LifeGain { player, amount } => MatchedEvent::LifeGained { player, amount },
+            Event::LifeLoss { player, amount } => MatchedEvent::LifeLost { player, amount },
             Event::CountersAdded {
                 object,
                 kind,
@@ -417,7 +425,6 @@ impl<L: Layout> Event<L> {
             | Event::LibraryShuffled { .. }
             | Event::Reveal { .. }
             | Event::LookedAt(_)
-            | Event::LifeLoss { .. }
             | Event::PlayerCounters { .. }
             | Event::CountersRemoved { .. }
             | Event::Mana { .. }
@@ -625,7 +632,7 @@ mod tests {
             slot: Slot::new(0),
             incarnation: 1,
         };
-        let events: [(Event<Small>, EventKind); 4] = [
+        let events: [(Event<Small>, EventKind); 5] = [
             (Event::Tap { object }, EventKind::Tapped),
             (Event::Untap { object }, EventKind::Untapped),
             (
@@ -634,6 +641,13 @@ mod tests {
                     amount: 3,
                 },
                 EventKind::LifeGained,
+            ),
+            (
+                Event::LifeLoss {
+                    player: Seat::P1,
+                    amount: 2,
+                },
+                EventKind::LifeLost,
             ),
             (
                 Event::CountersAdded {
@@ -653,7 +667,7 @@ mod tests {
             assert!(super::super::Listens::SECONDARY.hears(kind), "{kind:?}");
         }
         assert!(matches!(
-            events[3].0.matched_secondary(),
+            events[4].0.matched_secondary(),
             Some(MatchedEvent::CountersPut { count: 2, .. })
         ));
     }

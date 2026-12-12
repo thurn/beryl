@@ -91,7 +91,8 @@ impl Scope<'_> {
                         TriggerEvent::DealsDamage
                         | TriggerEvent::DealsDamageToPlayer
                         | TriggerEvent::IsDealtDamage { .. }
-                        | TriggerEvent::GainsLife,
+                        | TriggerEvent::GainsLife
+                        | TriggerEvent::LosesLife,
                     ..
                 }) => Ok(()),
                 _ => Err(Malformed::Carried),

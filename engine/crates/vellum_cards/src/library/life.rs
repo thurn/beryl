@@ -1,10 +1,11 @@
 //! Life ([CR 119](https://yawgatog.com/resources/magic-rules/#R119)).
 
+use vellum_card::{Castings, FaceIx};
 use vellum_engine::state::CounterKind;
 use vellum_engine::{DecisionKind, TurnStep, Zone};
-use vellum_scenario::{P0, P1, Permanent, Scenario};
+use vellum_scenario::{Action, P0, P1, Permanent, Scenario};
 
-use vellum_scenario_types::{ME, THEM, advance_to};
+use vellum_scenario_types::{ME, Resolve, THEM, advance_to, wins};
 
 use crate::{names, props};
 
@@ -73,5 +74,85 @@ pub const GAINS_LIFE: &[Scenario] = &[
             ME.life(24),
             THEM.life(16),
             ME.counters(PRIDEMATE, CounterKind::PlusOne, 2),
+        ]),
+];
+
+const BLOOD: &str = names::EXQUISITE_BLOOD;
+
+/// "Whenever an opponent loses life" triggers once for each life loss event. All the combat
+/// damage of a step is dealt at once ([CR 510.2]): "all combat damage that's been assigned is
+/// dealt simultaneously", so two attackers make the defending player lose life once, and
+/// Exquisite Blood's one gain gives Ajani's Pridemate one counter. Paying life is losing it
+/// ([CR 119.4]): "If a player pays life, the payment is subtracted from their life total; in
+/// other words, the player loses that much life."
+///
+/// [CR 510.2]: https://yawgatog.com/resources/magic-rules/#R5102
+/// [CR 119.4]: https://yawgatog.com/resources/magic-rules/#R1194
+pub const LOSES_LIFE: &[Scenario] = &[
+    Scenario::new("Two attackers' combat damage triggers Exquisite Blood once")
+        .interaction(&[PRIDEMATE])
+        .battlefield(
+            P0,
+            &[BLOOD, PRIDEMATE, names::GRIZZLY_BEARS, names::GRIZZLY_BEARS],
+        )
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(names::GRIZZLY_BEARS),
+            ME.attacks_with(names::GRIZZLY_BEARS),
+            ME.done_attacking(),
+            advance_to(1, TurnStep::PostcombatMain),
+            THEM.life(16),
+            ME.life(24),
+            ME.counters(PRIDEMATE, CounterKind::PlusOne, 1),
+        ]),
+    Scenario::new("An opponent paying life for Snuff Out triggers Exquisite Blood")
+        .interaction(&[names::SNUFF_OUT])
+        .battlefield(P0, &[BLOOD])
+        .permanents(P0, &[Permanent::new(names::GRIZZLY_BEARS).tapped()])
+        .battlefield(P1, &[names::SWAMP])
+        .hand(P1, &[names::SNUFF_OUT])
+        .actions(&[
+            advance_to(2, TurnStep::PrecombatMain),
+            Action::Cast {
+                player: P1,
+                card: names::SNUFF_OUT,
+                face: FaceIx::FRONT,
+                costs: Castings::only(0),
+            },
+            THEM.life(16),
+            Resolve,
+            ME.life(24),
+            Resolve,
+            ME.has(Zone::Graveyard, names::GRIZZLY_BEARS, 1),
+        ]),
+    Scenario::new("An opponent losing life to their Thoughtseize triggers Exquisite Blood")
+        .interaction(&[names::THOUGHTSEIZE])
+        .battlefield(P0, &[BLOOD])
+        .hand(P0, &[props::ARTIFACT.card])
+        .battlefield(P1, &[names::SWAMP])
+        .hand(P1, &[names::THOUGHTSEIZE])
+        .actions(&[
+            advance_to(2, TurnStep::PrecombatMain),
+            THEM.casts(names::THOUGHTSEIZE),
+            THEM.targets_player(ME),
+            Resolve,
+            THEM.life(18),
+            Resolve,
+            ME.life(22),
+            ME.has(Zone::Graveyard, props::ARTIFACT.card, 1),
+        ]),
+    // Both players lose life at once: at 0 life, Exquisite Blood's controller loses the game
+    // as a state-based action before its trigger can resolve (see CR 704.5a).
+    Scenario::new("Exquisite Blood's controller at 0 life loses before its trigger resolves")
+        .interaction(&[names::BLOOD_TOLL_HARPY])
+        .life(P0, 1)
+        .battlefield(P0, &[BLOOD, names::SWAMP, names::SWAMP, names::SWAMP])
+        .hand(P0, &[names::BLOOD_TOLL_HARPY])
+        .actions(&[
+            ME.casts(names::BLOOD_TOLL_HARPY),
+            Resolve,
+            Resolve,
+            wins(THEM),
         ]),
 ];

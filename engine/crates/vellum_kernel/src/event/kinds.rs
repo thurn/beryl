@@ -119,6 +119,10 @@ pub enum EventKind {
     /// A player gaining life ([`crate::event::Event::LifeGain`]). No ability is classified
     /// under it yet.
     LifeGained,
+    /// A player losing life: to an effect or by paying it ([`crate::event::Event::LifeLoss`]),
+    /// or to damage, which the rules match as such once for each noncombat damage event and
+    /// once for all the combat damage of a step.
+    LifeLost,
     /// A permanent being sacrificed: a zone change ([`crate::event::Event::ZoneChange`]) for
     /// [`Reason::Sacrifice`], matched before the permanent moves (see CR 603.10a). An exploit
     /// trigger is indexed under it too, though no zone change matches one.
@@ -172,6 +176,7 @@ impl Listens {
         EventKind::Tapped.bit()
             | EventKind::Untapped.bit()
             | EventKind::LifeGained.bit()
+            | EventKind::LifeLost.bit()
             | EventKind::CountersPut.bit(),
     );
 

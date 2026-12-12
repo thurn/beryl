@@ -50,6 +50,14 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
     {
         found |= Capability::CardsDrawn.bit();
     }
+    // The life each player lost this turn is how the rules find what all the combat damage
+    // of a step made a player lose, for "whenever an opponent loses life".
+    if ability
+        .trigger()
+        .is_some_and(|trigger| trigger.event == TriggerEvent::LosesLife)
+    {
+        found |= Capability::LifeLost.bit();
+    }
     if ability.cost().parts().iter().any(is_counter_payment) {
         found |= Capability::PlayerCounters.bit();
     }

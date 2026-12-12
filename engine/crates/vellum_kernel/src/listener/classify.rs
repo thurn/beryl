@@ -143,6 +143,8 @@ pub enum ClassifiedTrigger {
     CastOrCopy,
     /// A player gains life ([`TriggerEvent::GainsLife`]).
     LifeGained,
+    /// A player loses life ([`TriggerEvent::LosesLife`]).
+    LifeLost,
     /// Counters of a kind, or any with `None`, are put on a permanent
     /// ([`TriggerEvent::CountersPut`]). Whether it triggers once per counter or once per
     /// placement is the trigger's `batched`.
@@ -215,6 +217,7 @@ impl ClassifiedTrigger {
             TriggerEvent::CommitsCrime => Self::Crime,
             TriggerEvent::CastsOrCopies => Self::CastOrCopy,
             TriggerEvent::GainsLife => Self::LifeGained,
+            TriggerEvent::LosesLife => Self::LifeLost,
             TriggerEvent::CountersPut(kind) => Self::CountersPut(kind),
             TriggerEvent::Transforms => Self::Transformed,
             TriggerEvent::EntersOrTransformsInto => Self::Enters(EntersTrigger::EntersOrTransforms),
@@ -256,6 +259,7 @@ impl ClassifiedTrigger {
             Self::Crime => EventKind::Crime,
             Self::CastOrCopy => EventKind::SpellCopied,
             Self::LifeGained => EventKind::LifeGained,
+            Self::LifeLost => EventKind::LifeLost,
             Self::CountersPut(_) => EventKind::CountersPut,
             Self::Transformed => EventKind::Transformed,
         }

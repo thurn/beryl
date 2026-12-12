@@ -344,6 +344,8 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         Event::Step(_) => Event::Step(TurnStep::Upkeep),
         // Another event about a player alone.
         Event::GainsLife => Event::Draws(vellum_card::Draws::Each),
+        // The other way a life total changes.
+        Event::LosesLife => Event::GainsLife,
         Event::MainPhase => Event::Step(TurnStep::PrecombatMain),
         Event::ClassLevel(level) => Event::ClassLevel(if level == u8::MAX {
             level - 1

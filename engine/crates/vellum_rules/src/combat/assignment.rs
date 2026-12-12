@@ -29,6 +29,7 @@ use crate::table::{Capability, GameTable};
 
 mod batch;
 mod exact_damage;
+mod life_lost;
 
 pub(crate) use exact_damage::decision as exact_decision;
 
@@ -552,6 +553,7 @@ fn deal_keeping<L: Layout>(
     // Only a game with a card that listens for the batch keeps who was dealt damage by whom.
     let batches = t.listens_anywhere().hears(EventKind::CombatDamageBatch);
     let keeps_lifelink = tally.keeps_lifelink();
+    let lost_before = life_lost::before(s, t);
     let mut dealt_to: PerPlayer<L, Bitboard<L::Slot>> = Table::filled(Bitboard::EMPTY);
     // The permanents whose shield counters' prevention effect has removed a counter in this
     // step. It is one prevention effect (see [CR 122.1c]): "One or more shield counters on a
@@ -618,6 +620,9 @@ fn deal_keeping<L: Layout>(
     sink.apart();
     dealt?;
     tally.offer(s, t)?;
+    if let Some(before) = lost_before {
+        life_lost::announce(s, t, &before)?;
+    }
     if batches {
         batch::announce(s, t, sink, &dealt_to)?;
     }

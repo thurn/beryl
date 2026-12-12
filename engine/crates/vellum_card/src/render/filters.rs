@@ -11,8 +11,10 @@ use crate::ids::Zone;
 use crate::target::{Abilities, TargetKind, TargetSpec};
 use crate::{BasicLandTypes, Types};
 
+mod card_types;
 mod divided;
 mod zone;
+pub(super) use card_types::names_noncreatures;
 use zone::in_stack;
 pub(super) use zone::zone_of;
 

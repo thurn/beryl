@@ -236,6 +236,8 @@ fn apply<L: Layout, const GAIN: bool>(
         Keywords::NONE
     };
     let mut counters_on = None;
+    // The player who lost life to noncombat damage, in a game with a trigger on it.
+    let mut lost_life = None;
     let e = match to {
         // A player whose life total can't change is still dealt the damage, and loses no life
         // (see [CR 119.8](https://yawgatog.com/resources/magic-rules/#R1198)): "If an effect says
@@ -248,8 +250,11 @@ fn apply<L: Layout, const GAIN: bool>(
             // Damage from a source with infect loses no life (see CR 120.3a).
             let loses_life = !keywords.contains(Keywords::INFECT)
                 && rule_change::life_can_change(game.state, game.table, p);
-            if loses_life {
-                life::note_life_lost(game.state, game.table, p, amount)?;
+            if loses_life
+                && game.table.can(Capability::LifeLost)
+                && life::lost_to_damage(game.state, game.table, p, amount, combat)?
+            {
+                lost_life = Some(p);
             }
             game.state
                 .damage_player(source, p, amount, combat, loses_life)?
@@ -283,6 +288,9 @@ fn apply<L: Layout, const GAIN: bool>(
         }
     };
     game.settle(e)?;
+    if let Some(player) = lost_life {
+        life::lost(game.state, game.table, player, amount)?;
+    }
     if !keywords.is_empty() {
         damage_counters(game, to, counters_on, amount, keywords)?;
     }

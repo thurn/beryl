@@ -175,6 +175,7 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         | ClassifiedTrigger::Draw(_)
         | ClassifiedTrigger::DesignationTaken(_)
         | ClassifiedTrigger::LifeGained
+        | ClassifiedTrigger::LifeLost
         // The criminal.
         | ClassifiedTrigger::Crime => (About::Nothing, true),
         ClassifiedTrigger::State(_) => (About::Nothing, false),
@@ -313,6 +314,7 @@ fn delayed(trigger: &Trigger, kind: EventKind) -> Result<Option<EventKind>, Unma
         | EventKind::Tapped
         | EventKind::Untapped
         | EventKind::LifeGained
+        | EventKind::LifeLost
         | EventKind::Sacrificed
         | EventKind::Cycled
         | EventKind::CountersPut
@@ -509,6 +511,7 @@ pub fn granted_kind(ability: &Ability) -> Option<EventKind> {
                 | EventKind::Tapped
                 | EventKind::Untapped
                 | EventKind::LifeGained
+                | EventKind::LifeLost
                 | EventKind::Sacrificed
                 | EventKind::Cycled
                 | EventKind::CountersPut

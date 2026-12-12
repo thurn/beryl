@@ -6,8 +6,9 @@
 
 use super::match_kind;
 use crate::fixed::Full;
+use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::replacement::event::Event;
+use crate::replacement::event::{Event, MatchedEvent};
 use crate::state::State;
 use crate::table::GameTable;
 
@@ -28,4 +29,18 @@ pub(super) fn secondary<L: Layout>(
         match_kind(s, t, &m)?;
     }
     Ok(())
+}
+
+/// Matches `player` losing `amount` life to damage against the "whenever a player loses life"
+/// triggers. Damage is not an [`Event::LifeLoss`], so the damage rules call this for the life
+/// it made a player lose, in a game whose abilities listen for it.
+#[cold]
+#[inline(never)]
+pub(crate) fn life_lost<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    player: Seat,
+    amount: L::Life,
+) -> Result<(), Full> {
+    match_kind(s, t, &MatchedEvent::LifeLost { player, amount })
 }

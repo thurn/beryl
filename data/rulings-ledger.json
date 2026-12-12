@@ -3100,6 +3100,23 @@
       ]
     }
   ],
+  "Exquisite Blood": [
+    {
+      "published_at": "2012-05-01",
+      "hash": "b5f8e98f5844",
+      "scenario": [
+        "Two attackers' combat damage triggers Exquisite Blood once",
+        "An opponent paying life for Snuff Out triggers Exquisite Blood"
+      ]
+    },
+    {
+      "published_at": "2012-05-01",
+      "hash": "a20adfad4daa",
+      "scenario": [
+        "Exquisite Blood's controller at 0 life loses before its trigger resolves"
+      ]
+    }
+  ],
   "Eye of Ugin": [
     {
       "published_at": "2010-03-01",

@@ -9,6 +9,7 @@ use crate::ids::{TurnStep, Zone};
 
 mod counters;
 mod damage;
+mod event;
 mod identity;
 mod room;
 mod subject;
@@ -417,6 +418,22 @@ pub enum TriggerEvent {
     /// [CR 119.9]: https://yawgatog.com/resources/magic-rules/#R1199
     /// [CR 702.15e]: https://yawgatog.com/resources/magic-rules/#R70215e
     GainsLife,
+    /// "Whenever [whose] loses life": a player loses life, once for each life loss event.
+    /// Life lost to an effect ([CR 119.3]), to damage ([CR 119.2]): "Damage dealt to a player
+    /// normally causes that player to lose that much life.", and to paying life ([CR 119.4]):
+    /// "If a player pays life, the payment is subtracted from their life total; in other words,
+    /// the player loses that much life." all count. A source's noncombat damage to a player is
+    /// one event, and all the combat damage a player is dealt in one step is one, since it is
+    /// dealt at once ([CR 510.2]): "all combat damage that's been assigned is dealt
+    /// simultaneously." Losing 0 life is no event. No subject. The player is the one who lost
+    /// life ("that player"), and the amount how much ("that much", [`crate::Amount::Carried`]).
+    /// Exquisite Blood's and Bloodthirsty Conqueror's "Whenever an opponent loses life".
+    ///
+    /// [CR 119.2]: https://yawgatog.com/resources/magic-rules/#R1192
+    /// [CR 119.3]: https://yawgatog.com/resources/magic-rules/#R1193
+    /// [CR 119.4]: https://yawgatog.com/resources/magic-rules/#R1194
+    /// [CR 510.2]: https://yawgatog.com/resources/magic-rules/#R5102
+    LosesLife,
     /// "Whenever one or more [kind] counters are put on [subject]", or with `None` any kind of
     /// counter: counters put on a permanent, including those it is given as it enters
     /// ([CR 122.6]). Without [`Trigger::batched`] it triggers once for each counter put
@@ -437,34 +454,6 @@ pub enum TriggerEvent {
     /// the face that has the ability up, or it transforms to that face (see CR 701.27).
     /// Brutal Cathar's, Tovolar's Huntmaster's and Hound Tamer's.
     EntersOrTransformsInto,
-}
-
-impl TriggerEvent {
-    /// Whether this trigger listens for a player finishing the cast of a spell.
-    pub const fn is_cast(self) -> bool {
-        matches!(self, Self::Casts | Self::CastsFrom(_))
-    }
-
-    /// Whether the effect may refer to the player named by this event as "that player".
-    pub const fn names_a_player(self) -> bool {
-        self.is_cast()
-            || matches!(
-                self,
-                Self::Discards
-                    | Self::PlaysLand
-                    | Self::DealsCombatDamageToPlayer(_)
-                    | Self::DealsDamageToPlayer
-                    | Self::Takes(_)
-                    | Self::CombatDamageBatch
-                    | Self::BecomesTargetOfSpellOrAbility
-                    | Self::GainsLife
-            )
-    }
-
-    /// Whether this cast trigger accepts a spell cast from `origin`.
-    pub fn matches_cast_from(self, origin: Zone) -> bool {
-        matches!(self, Self::Casts) || matches!(self, Self::CastsFrom(zone) if zone == origin)
-    }
 }
 
 impl Trigger {
@@ -609,6 +598,11 @@ impl Trigger {
     /// "Whenever [whose] gain life" ([`TriggerEvent::GainsLife`]).
     pub const fn gains_life(whose: Players) -> Trigger {
         Trigger::of(TriggerEvent::GainsLife, Subject::A(Filter::Any)).whose(whose)
+    }
+
+    /// "Whenever [whose] loses life" ([`TriggerEvent::LosesLife`]).
+    pub const fn loses_life(whose: Players) -> Trigger {
+        Trigger::of(TriggerEvent::LosesLife, Subject::A(Filter::Any)).whose(whose)
     }
 
     /// "Whenever [whose] attack."

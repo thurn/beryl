@@ -365,6 +365,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ),
     ("life", names::RAMPAGING_FEROCIDON, life::CANT_GAIN_LIFE),
     ("life", names::AJANIS_PRIDEMATE, life::GAINS_LIFE),
+    ("life", names::EXQUISITE_BLOOD, life::LOSES_LIFE),
     (
         "devotion",
         names::PURPHOROS_GOD_OF_THE_FORGE,
