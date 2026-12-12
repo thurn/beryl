@@ -68,6 +68,8 @@ fixed in the same session. Newest first.
 
 - **Client tickets that changed a desktop profile could land only on a Mac.**
   A Linux worker finished a Commander desktop layout change to
+- **Client tickets that changed a desktop profile could land only on a Mac.** A
+  Linux worker finished a Commander desktop layout change to
   `data/client/profiles/desktop.json`, and its landing gate ended incomplete,
   asking for a cached macOS pass of each `client-interface` check whose digest
   the profile changed. The ticket waited hours for a Mac, and the Mac that took
