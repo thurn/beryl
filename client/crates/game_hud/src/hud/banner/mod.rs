@@ -12,6 +12,8 @@
 //!   phone's prompt pill, which the phone lays out in the same band between the opponent's
 //!   permanents and the player's. What the prompt asks matters more than the step it is asked
 //!   in, and the phone has no free row to move either into.
+//! - The banner also stands down while a notice banner (`floats::BANNER`), such as a spell's
+//!   title, has a line of text in its place, so that the two never draw text over each other.
 //! - The thinking indicator beneath the opponent's orb lies in the banner's space, so it hides
 //!   while the banner is up and at a manual table. The prepared float
 //!   supplies the Baseline spinner. Enhanced draws orbiting comets at the same anchor.
@@ -283,7 +285,12 @@ impl Banner {
         let popup = layer.float_rect(floats::LIFE_CHANGE[index(Side::OPPONENT)]);
         let show = self
             .wanted
-            .filter(|_| visible && up && !layer.screen_text_meets(place))
+            .filter(|_| {
+                visible
+                    && up
+                    && !layer.screen_text_meets(place)
+                    && !layer.float_text_meets(floats::BANNER, place)
+            })
             .filter(|&(detail, _)| {
                 !popup.is_some_and(|popup| {
                     layer.prepared_text_meets(

@@ -265,6 +265,11 @@
     "seat": 1
   },
   {
+    "seed": 19,
+    "deck": "legacy-deadguy-ale",
+    "seat": 0
+  },
+  {
     "seed": 20,
     "deck": "forgetful-fish",
     "seat": 0
