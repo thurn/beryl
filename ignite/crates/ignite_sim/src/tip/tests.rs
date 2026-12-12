@@ -557,6 +557,46 @@ inputs = ["core"]
 }
 
 #[test]
+fn a_round_that_builds_a_product_ends_and_moves_master() {
+    let mut f = fixture(&[("unit:a", 34.0, false)]);
+    f.snapshot_mut().manifests.push(Manifest {
+        moment: "to".to_owned(),
+        commit_sha: "repo0".to_owned(),
+        path: "checks/a.toml".to_owned(),
+        text: r#"
+[product.p]
+build = "make"
+inputs = ["src"]
+outputs = ["out"]
+
+[family.unit]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+needs = ["p"]
+list = "list"
+run = "run {checks}"
+inputs = ["core"]
+"#
+        .to_owned(),
+    });
+    let mut run = Run::new(f.build(), &Scenario::default());
+    run.land(0, 1.0, false);
+    run.run(4.0);
+    assert_eq!(run.started(Verb::Build).len(), 1);
+    assert_eq!(
+        run.moves(),
+        [
+            Logged::GreenMoved {
+                commit: CommitId(0)
+            },
+            master(0),
+            ended(0, true)
+        ]
+    );
+}
+
+#[test]
 fn a_failed_round_moves_master_to_the_newest_ancestor_with_passing_results() {
     // T0 lands and passes. Then T3, which changes only `docs`, and T1, which breaks `unit:a`,
     // land together.

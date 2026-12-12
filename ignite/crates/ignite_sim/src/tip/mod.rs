@@ -284,6 +284,8 @@ impl Tip {
                 let m = &mut self.machines[machine];
                 if let Some(round) = &mut m.round {
                     m.built.insert(product, round.commit);
+                    // The build is one of the commands the round's first step waits for.
+                    round.pending = round.pending.saturating_sub(1);
                 }
                 self.advance(now, machine, state, parts, fx);
             }

@@ -1,0 +1,50 @@
+# The held-out validation run: today's policy (baseline.toml) over 2026-12-08 00:00 PT to
+# 2026-12-10 12:00 PT, the window no fitted parameter reads, with historical supply and the
+# settings that really changed earlier in the snapshot, so that the warm-up and calibration days
+# leave the run in the state history was in.
+#
+# Run as: ignite-sim validate ignite/sim/validation/held-out.toml
+#
+# Each change takes effect when the machines first made a record with an Ignite release that
+# contains it (the `ignite` column of the hub's `records`), not when it landed:
+# - the freeze switched off by 98cec1a: first made by the hub's machine 2026-12-02 8:54 PM PT;
+# - the freeze switched on again by da8cb9d4ca: first made 2026-12-04 12:21 PM PT;
+# - shared tip builds by e2db07dcdd: on every tip host by 2026-12-05 7:18 AM PT.
+# The deterministic tip selection of 703ad6d3b3 is in force throughout, because the simulator
+# calls today's code. Every knob not set here keeps its default, which is today's policy.
+
+[sim]
+seeds = 5
+supply = "historical"
+from = "2026-12-08T00:00:00-08:00"
+to = "2026-12-10T12:00:00-08:00"
+fit_to = "2026-12-08T00:00:00-08:00"
+
+[classify]
+not_product_labels = [
+  "regression", "flaky", "test-only-regression", "count-creep", "justiciar",
+  "patrol", "machine", "ignite", "improvement", "maintenance", "docs",
+]
+not_product_label_prefixes = ["check:"]
+not_product_subjects = ["style", "test", "docs", "chore", "ci", "wip", "revert"]
+product_paths = ["engine/", "client/", "data/"]
+not_product_paths = ["data/efficiency-changes.json"]
+test_path_regex = '(^|/)tests?(/|\.rs$)|_tests?\.(rs|py)$|/fixtures?/|/goldens?/'
+
+[land]
+recheck_on_overlap = ["source:file-length"]
+
+[tip]
+shared_builds = false
+
+[[change]]
+at = "2026-12-02T20:54:00-08:00"
+set = { "upkeep.freeze_after_hours" = "off" }
+
+[[change]]
+at = "2026-12-04T12:21:00-08:00"
+set = { "upkeep.freeze_after_hours" = 6 }
+
+[[change]]
+at = "2026-12-05T07:18:00-08:00"
+set = { "tip.shared_builds" = true }

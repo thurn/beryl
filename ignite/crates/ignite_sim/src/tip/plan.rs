@@ -193,12 +193,17 @@ impl Catalog {
                 carried: false,
             })
             .collect();
+        // Family figures are the same for every check of a family: computing them once per
+        // family keeps a round linear in its checks (a family has up to about 2,000).
+        let mut families: BTreeMap<&str, FamilyFigures> = BTreeMap::new();
         let scored: Vec<GateCheck> = names
             .iter()
             .filter_map(|name| {
                 let record = frozen.get(name.as_str())?;
-                let listing = self.listing(&record.family);
-                Some(scored(frozen, state, name, record, ran, listing))
+                let family = families
+                    .entry(record.family.as_str())
+                    .or_insert_with(|| FamilyFigures::new(frozen, state, &record.family, self));
+                Some(scored(state, name, record, ran, family))
             })
             .collect();
         let budget = Budget {
@@ -257,25 +262,47 @@ pub(super) fn family_checks<'a>(
         .map(|(name, _)| name.clone())
 }
 
-/// `record` as the gate's scorer reads it, with the family's start-up `listing_s`.
+/// What the gate's scorer reads of a check's family: its failure rate, median cost and
+/// start-up, under `checks.replace`.
+struct FamilyFigures {
+    rate: f64,
+    median_billions: f64,
+    listing_s: f64,
+}
+
+impl FamilyFigures {
+    fn new(frozen: &CheckBook, state: &State, family: &str, catalog: &Catalog) -> Self {
+        let share = state.scenario.checks.cost_share(family);
+        let (mut runs, mut failures, mut costs) = (0u64, 0u64, Vec::new());
+        for (_, r) in frozen.family(family) {
+            for area in r.areas.values() {
+                runs += u64::from(area.runs);
+                failures += u64::from(area.failures);
+            }
+            costs.push(r.cost.billions(BILLIONS_PER_CPU_SECOND) * share);
+        }
+        costs.sort_by(f64::total_cmp);
+        FamilyFigures {
+            rate: if runs == 0 {
+                0.0
+            } else {
+                failures as f64 / runs as f64
+            },
+            median_billions: costs.get(costs.len() / 2).copied().unwrap_or(0.0),
+            listing_s: catalog.listing(family),
+        }
+    }
+}
+
+/// `record` as the gate's scorer reads it, with its family's figures.
 fn scored(
-    frozen: &CheckBook,
     state: &State,
     name: &CheckName,
     record: &CheckRecord,
     ran: &BTreeMap<String, Ran>,
-    listing_s: f64,
+    family: &FamilyFigures,
 ) -> GateCheck {
     let share = state.scenario.checks.cost_share(&record.family);
-    let (mut runs, mut failures, mut costs) = (0u64, 0u64, Vec::new());
-    for (_, r) in frozen.family(&record.family) {
-        for area in r.areas.values() {
-            runs += u64::from(area.runs);
-            failures += u64::from(area.failures);
-        }
-        costs.push(r.cost.billions(BILLIONS_PER_CPU_SECOND) * share);
-    }
-    costs.sort_by(f64::total_cmp);
     let placed = state.scenario.stage.get(&record.family);
     GateCheck {
         check: name.clone(),
@@ -288,13 +315,9 @@ fn scored(
             areas: record.areas.clone(),
             median_cost: Cost::Billions(record.cost.billions(BILLIONS_PER_CPU_SECOND) * share),
         }),
-        family_rate: if runs == 0 {
-            0.0
-        } else {
-            failures as f64 / runs as f64
-        },
-        family_median_cost: Cost::Billions(costs.get(costs.len() / 2).copied().unwrap_or(0.0)),
-        family_startup: Cost::CpuSeconds(listing_s),
+        family_rate: family.rate,
+        family_median_cost: Cost::Billions(family.median_billions),
+        family_startup: Cost::CpuSeconds(family.listing_s),
         needs: Vec::new(),
         group: None,
         regression: None,

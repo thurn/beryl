@@ -443,13 +443,22 @@ fn startups<'a>(
 }
 
 /// What `startups` would add for the members of `unit` that run, without paying them.
+///
+/// It sums the same members in the same order as `startups`, but keeps only the families new
+/// to `started` instead of cloning it: `choose` calls this for every unit left on each pass once
+/// the budget is spent, and a clone of `started` there made a gate of a few thousand checks
+/// quadratic in time.
 fn unpaid(input: &GateInput<'_>, unit: &Unit<'_>, started: &BTreeSet<&str>) -> f64 {
-    let mut seen = started.clone();
-    startups(
-        input,
-        unit.members.iter().copied().filter(|m| !m.cached),
-        &mut seen,
-    )
+    let mut new: BTreeSet<&str> = BTreeSet::new();
+    unit.members
+        .iter()
+        .filter(|m| !m.cached)
+        .filter(|m| {
+            let family = m.check.family();
+            !started.contains(family) && new.insert(family)
+        })
+        .map(|m| m.family_startup.billions(input.billions_per_cpu_second))
+        .sum()
 }
 
 /// Chooses among `units` greedily by score until the best score left is below the threshold or
@@ -471,35 +480,44 @@ fn choose<'a>(
     let mut spent_out = false;
     // The families whose start-up an earlier gate of the change paid for a check it chose.
     let mut paid_started: BTreeSet<&str> = BTreeSet::new();
-    loop {
-        let best = units
-            .iter()
-            .enumerate()
-            .filter(|(_, unit)| !spent_out || unit.run_cost + unpaid(input, unit, started) <= 0.0)
-            .map(|(index, unit)| (index, unit.score()))
-            .max_by(|(a, a_score), (b, b_score)| {
-                a_score
-                    .total_cmp(b_score)
-                    .then_with(|| units[*b].name().cmp(units[*a].name()))
-            });
-        let Some((index, score)) = best else { break };
+    // A unit's score does not change while choosing, so the units are sorted once, best first
+    // (highest score, then the smallest name), and scanned in that order: the first eligible
+    // unit in the scan is the best eligible one. Searching for the best afresh after every pick
+    // made a gate of a few thousand checks quadratic in time.
+    units.sort_by(|a, b| {
+        b.score()
+            .total_cmp(&a.score())
+            .then_with(|| a.name().cmp(b.name()))
+    });
+    let mut taken = vec![false; units.len()];
+    let mut index = 0;
+    while index < units.len() {
+        let unit = &units[index];
+        if taken[index] || (spent_out && unit.run_cost + unpaid(input, unit, started) > 0.0) {
+            index += 1;
+            continue;
+        }
+        let score = unit.score();
         if score < budget.threshold {
             break;
         }
         // A unit that adds nothing always fits. Charges for checks an earlier gate chose
         // (`paid_cost`) are never refused, so they can take the spending past the limit; a free
         // unit refused then would stay eligible and be chosen again forever. With this, each
-        // pass takes a unit, stops, or sets `spent_out` once.
-        let adds = units[index].run_cost + unpaid(input, &units[index], started);
+        // unit is taken, stops the choice, or sets `spent_out` once.
+        let adds = unit.run_cost + unpaid(input, unit, started);
         if adds > 0.0 && plan.scored_cost + plan.paid_cost + adds > limit {
+            // Every unit before this one is taken, and this one is no longer eligible.
             spent_out = true;
+            index += 1;
             continue;
         }
-        let unit = units.swap_remove(index);
+        taken[index] = true;
+        let families = started.len();
         let running = unit.members.iter().copied().filter(|m| !m.cached);
         plan.scored_cost += unit.run_cost + startups(input, running, started);
-        plan.paid_cost += paid_charge(input, &unit, started, &mut paid_started);
-        for member in unit.members {
+        plan.paid_cost += paid_charge(input, unit, started, &mut paid_started);
+        for member in &unit.members {
             let planned = Planned {
                 check: member.check.clone(),
                 why: Why::Scored,
@@ -512,7 +530,19 @@ fn choose<'a>(
                 plan.run.push(planned);
             }
         }
+        // Once spent out, a unit passed over earlier may cost nothing now that this one started
+        // a family (one whose start-up is free), so the scan begins again from the best.
+        index = if spent_out && started.len() > families {
+            0
+        } else {
+            index + 1
+        };
     }
+    let units: Vec<Unit<'a>> = units
+        .into_iter()
+        .zip(taken)
+        .filter_map(|(unit, taken)| (!taken).then_some(unit))
+        .collect();
 
     let mut left: Vec<(bool, f64, &Unit<'_>)> = units
         .iter()

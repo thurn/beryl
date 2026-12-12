@@ -33,7 +33,7 @@ pub(super) struct Round {
     pub(super) commit: CommitId,
     phase: Phase,
     /// Commands of the current step still running.
-    pending: u32,
+    pub(super) pending: u32,
     /// Culprit searches of the round still running.
     pub(super) searching: u32,
     /// A check failed before `master` could move.
