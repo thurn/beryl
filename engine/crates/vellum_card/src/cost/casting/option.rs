@@ -521,7 +521,8 @@ impl CastingOption {
                 Some((cost, crate::FaceIx::DOWN))
             }
             CastingOption::Disguise(cost) => Some((cost, crate::FaceIx::DOWN_WARD)),
-            CastingOption::Kicker { .. }
+            CastingOption::Gift
+            | CastingOption::Kicker { .. }
             | CastingOption::Offspring(_)
             | CastingOption::Impending { .. }
             | CastingOption::Overload { .. }
