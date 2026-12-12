@@ -6031,6 +6031,18 @@
       ]
     }
   ],
+  "Magda, Brazen Outlaw": [
+    {
+      "published_at": "2021-02-05",
+      "hash": "337100909767",
+      "covered": "Trigger::BECOMES_TAPPED"
+    },
+    {
+      "published_at": "2021-02-05",
+      "hash": "29997581fe62",
+      "untestable": "The ruling says Magda gives no way to tap Dwarves; nothing in her definition could contradict it."
+    }
+  ],
   "Magda, the Hoardmaster": [
     {
       "published_at": "2024-04-12",
@@ -7481,6 +7493,40 @@
       ]
     }
   ],
+  "Pain Seer": [
+    {
+      "published_at": "2014-02-01",
+      "hash": "282ab49ea4dc",
+      "covered": "Amount::ManaValue"
+    },
+    {
+      "published_at": "2014-02-01",
+      "hash": "312a78385aab",
+      "covered": "Trigger::BECOMES_UNTAPPED"
+    },
+    {
+      "published_at": "2014-02-01",
+      "hash": "468cc2bd8c38",
+      "covered": "Amount::ManaValue"
+    },
+    {
+      "published_at": "2014-02-01",
+      "hash": "30f68ec75617",
+      "scenario": [
+        "Pain Seer untapping reveals the top card, takes it and loses its mana value"
+      ]
+    },
+    {
+      "published_at": "2014-02-01",
+      "hash": "ee43d9e1572a",
+      "covered": "Trigger::BECOMES_UNTAPPED"
+    },
+    {
+      "published_at": "2014-02-01",
+      "hash": "6c56b592cdee",
+      "untestable": "Pain Seer's inspired ability has no optional cost."
+    }
+  ],
   "Painter's Servant": [
     {
       "published_at": "2026-09-01",
@@ -8519,6 +8565,39 @@
       "published_at": "2024-07-26",
       "hash": "78709fb74231",
       "untestable": "Scrapshooter's gift is given by its enters trigger, so a countered Scrapshooter never enters. The vellum_rules test gift::a_countered_promised_spell_gives_no_gift counters a promised instant."
+    }
+  ],
+  "Screaming Nemesis": [
+    {
+      "published_at": "2024-09-20",
+      "hash": "ae378669d1af",
+      "covered": "PlayerRules::CANT_GAIN_LIFE"
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "35445e37a9dd",
+      "scenario": [
+        "Screaming Nemesis dealt damage hits the opponent and stops their life gain"
+      ]
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "7ee4c38d7bb7",
+      "scenario": [
+        "Screaming Nemesis dealt damage hits the opponent and stops their life gain"
+      ]
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "1e68c4708617",
+      "scenario": [
+        "Screaming Nemesis dealt damage hits the opponent and stops their life gain"
+      ]
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "7da32d677de4",
+      "covered": "Trigger::IS_DEALT_DAMAGE"
     }
   ],
   "Scrubland": [

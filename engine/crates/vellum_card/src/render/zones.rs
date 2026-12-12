@@ -390,6 +390,8 @@ impl Ctx {
         let (mut clauses, used) = if let Some(clauses) = self.revealed_until_into_graveyard(effects)
         {
             (clauses, 2)
+        } else if let Some(clauses) = self.revealed_top_into_hand(effects) {
+            (clauses, 2)
         } else {
             (self.revealed_hand_choose(effects)?, 3)
         };

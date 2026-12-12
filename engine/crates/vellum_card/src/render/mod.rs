@@ -142,6 +142,9 @@ struct Ctx {
     /// Set from `discarded` once the text names this object after the discard, so "it" would
     /// mean this object: "those" is then "the discarded card".
     those_named: Option<bool>,
+    /// Whether the text just named the one card revealed from the top of a library, so "those"
+    /// is "that card": "You lose life equal to that card's mana value."
+    revealed_card: bool,
     carried_tokens_plural: Option<bool>,
     /// What the text calls the card one player picked from a hand and put onto the battlefield
     /// ([`Ctx::hidden_put`]), when a later instruction refers to it: "that creature" in "That
@@ -269,6 +272,7 @@ impl Ctx {
             this_is_it: false,
             discarded: None,
             those_named: None,
+            revealed_card: false,
             carried_tokens_plural: None,
             put_from_hand: None,
             done_this_way: None,
@@ -301,6 +305,7 @@ impl Ctx {
         self.this_is_it = false;
         self.discarded = None;
         self.those_named = None;
+        self.revealed_card = false;
         self.done_this_way = None;
         self.paid_this_way = None;
         self.exiled_this_way = None;
