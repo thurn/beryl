@@ -148,6 +148,18 @@ def queue_answer(
             raise Unsupported(f"counter payment {n} outside XMage's integer range")
         exporter.emit(f'setChoice({who}, "X={n}");')
         return
+    if action.get("purpose", p.purpose) == "cost-choice":
+        # XMage's OrCost asks `chooseUse` between its first two payable costs, yes for the
+        # first, in the card's order, as Vellum's alternatives are numbered.
+        n = cast(int, pick["n"])
+        if n > 1:
+            raise Unsupported("a choice among more than two costs")
+        exporter.emit(f"setChoice({who}, {'true' if n == 0 else 'false'});")
+        return
+    if action.get("purpose", p.purpose) == "blight" and card is not None:
+        # XMage's BlightCost chooses the creature with `choose`, from the choice queue.
+        exporter.emit(f"setChoice({who}, {java_string(p.object_name(card))});")
+        return
     if action.get("purpose", p.purpose) in ("replicate", "multikicker"):
         # XMage's ReplicateAbility, and KickerAbility for multikicker, loop `chooseUse` until
         # the player says false.
@@ -769,3 +781,24 @@ def forced_answers(exporter: Exporter, p: Position) -> None:
     for answer in p.forced[forced:]:
         exporter.forced(answer, p)
     unchanged_targets(exporter, p)
+
+
+def settled_blight(exporter: Exporter, action: Json, p: Position) -> None:
+    """XMage's `OrCost` asks "Blight N or pay {M}?" wherever a creature can be blighted, and
+    Vellum asks only where both can be paid: where it did not ask, it blighted, so answer yes.
+    Its own answer, where it asked, follows the cast."""
+    card, face = cast(str, action["card"]), cast(int, action["face"])
+    if (
+        not exporter.cards.blight_first(card, face)
+        or p.creatures[cast(int, action["player"])] == 0
+    ):
+        return
+    who = exporter.player(action["player"])
+    at = exporter.index + 1
+    while at < len(exporter.actions) and exporter.actions[at]["action"] == "Answer":
+        if exporter.trace[at].kind == "Priority":
+            break
+        if exporter.trace[at].purpose == "cost-choice":
+            return
+        at += 1
+    exporter.emit(f"setChoice({who}, true);")

@@ -35,6 +35,7 @@ import forge.game.card.CounterType;
 import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
 import forge.game.cost.Cost;
+import forge.game.cost.CostBlight;
 import forge.game.cost.CostDiscard;
 import forge.game.cost.CostExile;
 import forge.game.cost.CostPayment;
@@ -1005,6 +1006,7 @@ public final class VellumForgeHarness {
                     chosen = forge.game.GameActionUtil.addOptionalCosts(chosen, picked);
                 }
             }
+            chosen = withAdditionalCostChoice(chosen, step);
             chosen.setActivatingPlayer(player);
             splicing = new ArrayList<>();
             splicedCast = step.has("splice");
@@ -1092,6 +1094,62 @@ public final class VellumForgeHarness {
                         getType().split(";"), payer, ability.getHostCard(), ability);
                 candidates = CardLists.filter(candidates, CardPredicates.canExiledBy(ability, effect));
                 return super.payAsDecided(payer, scriptedCostCards(this, ability, candidates, picks), ability, effect);
+            }
+        }
+
+        /**
+         * A spell whose additional cost is one of several ("blight 2 or pay {1}") is a spell for
+         * each alternative in Forge (`GameActionUtil.getAdditionalCostSpell`), and its basic spell
+         * pays none of them. Take the one Vellum paid: the alternative at the index of its
+         * "cost-choice" answer where it asked, and otherwise the only one it could pay, the first
+         * Forge can pay: the blight where a creature can be blighted. The blight's creature is
+         * the script's where Vellum asked ("blight-cost").
+         */
+        SpellAbility withAdditionalCostChoice(SpellAbility spell, JsonObject step) {
+            List<SpellAbility> alternatives = forge.game.GameActionUtil.getAdditionalCostSpell(spell);
+            if (alternatives.size() == 1 && alternatives.get(0) == spell) {
+                return spell;
+            }
+            ArrayDeque<JsonObject> blight = step.has("blight-cost") ? costPicks(step, "blight-cost") : null;
+            SpellAbility chosen;
+            if (step.has("cost-choice")) {
+                int index = step.get("cost-choice").getAsInt();
+                if (index >= alternatives.size()) {
+                    throw new StepFailed("alternative " + index + " of " + alternatives);
+                }
+                chosen = alternatives.get(index);
+            } else {
+                // Forge lists the alternatives it can pay, in the card's order, as Vellum does.
+                chosen = alternatives.get(0);
+            }
+            if (blight != null) {
+                Cost payment = chosen.getPayCosts().copy();
+                payment.getCostParts().replaceAll(part -> part instanceof CostBlight cost
+                        ? new ScriptedBlight(cost, blight) : part);
+                chosen.setPayCosts(payment);
+            }
+            return chosen;
+        }
+
+        /** The AI chooses the creature to blight internally. Use the script's choice. */
+        private final class ScriptedBlight extends CostBlight {
+            private final ArrayDeque<JsonObject> picks;
+
+            ScriptedBlight(CostBlight cost, ArrayDeque<JsonObject> picks) {
+                super(cost.getAmount());
+                this.picks = picks;
+            }
+
+            @Override
+            public boolean payAsDecided(Player payer, PaymentDecision decision, SpellAbility ability, boolean effect) {
+                JsonObject pick = picks.poll();
+                if (pick == null) {
+                    throw new StepFailed("missing scripted blight for " + this);
+                }
+                CardCollection candidates = CardLists.getValidCards(payer.getCardsIn(ZoneType.Battlefield),
+                        "Creature.YouCtrl".split(";"), payer, ability.getHostCard(), ability);
+                Card card = (Card) resolvePick(pick, List.copyOf(candidates));
+                return super.payAsDecided(payer, PaymentDecision.card(card), ability, effect);
             }
         }
 

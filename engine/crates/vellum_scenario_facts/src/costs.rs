@@ -15,6 +15,8 @@ pub(super) fn cost_facts(cost: &Cost) -> Option<CostFacts> {
 pub(super) fn part_facts(part: &CostPart) -> PartFacts {
     let action = |done: CostAction| match done {
         CostAction::RemoveCounter(kind) => ("RemoveCounter".to_owned(), Some(variant(&kind))),
+        // Blight's: the kind here, and how many in `amount`.
+        CostAction::PutCounters(kind, _) => ("PutCounters".to_owned(), Some(variant(&kind))),
         _ => (variant(&done), None),
     };
     match *part {
@@ -50,6 +52,9 @@ pub(super) fn part_facts(part: &CostPart) -> PartFacts {
                 other: chosen.other,
                 ..PartFacts::default()
             };
+            if let CostAction::PutCounters(_, n) = done {
+                out.amount = Some(i16::from(n));
+            }
             match chosen.measure {
                 Measure::Count(n) | Measure::AtLeast(n) => out.count = Some(n),
                 Measure::TotalPower(n) => out.total_power = Some(n),
