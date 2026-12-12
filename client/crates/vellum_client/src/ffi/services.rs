@@ -6,7 +6,6 @@
 
 use std::cell::RefCell;
 use std::ffi::{CString, c_char};
-use std::path::Path;
 
 use app_client::settings::WindowMode;
 use kit_ui::input::{Input, NavPhase, PadButton, PadDirection, PadEvent, PadMove, PadStick};
@@ -208,7 +207,7 @@ pub unsafe extern "C" fn vellum_crash_monitor(socket: *const c_char) -> u32 {
             return VELLUM_STATUS_FAILED;
         };
         #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
-        match vellum_telemetry::minidump::serve(Path::new(&socket)) {
+        match vellum_telemetry::minidump::serve(std::path::Path::new(&socket)) {
             Ok(()) => VELLUM_STATUS_OK,
             Err(error) => {
                 super::report(&error);
