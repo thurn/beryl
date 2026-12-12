@@ -190,8 +190,14 @@ fn a_delegate_no_running_daemon_serves_is_refused_at_once_naming_their_versions(
         panic!("expected a refusal, got {refused:?}");
     };
     assert!(message.contains("`efficiency` delegate yet"), "{message}");
-    assert!(message.contains("0be0f08cd (mac), 0be0f08cd (mac2)"), "{message}");
-    assert!(message.contains("without adding `needs:fleet`"), "{message}");
+    assert!(
+        message.contains("0be0f08cd (mac), 0be0f08cd (mac2)"),
+        "{message}"
+    );
+    assert!(
+        message.contains("without adding `needs:fleet`"),
+        "{message}"
+    );
 
     let id = hub
         .submit(&ticket(), &a, &request("video"), &daemons, later)
