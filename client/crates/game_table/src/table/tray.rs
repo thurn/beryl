@@ -549,6 +549,11 @@ impl Table {
             object.pose = between(&from, &object.pose, share);
         }
         self.clip_tray_card(object, clip);
+        // A card buried in a fan's end stack is left undrawn at rest. While the tray's cards
+        // move, it is drawn, since it may be on its way into or out of the stack.
+        if moving.is_none() && self.tray_buried(slot) {
+            object.visible = false;
+        }
         moving.is_some()
     }
 

@@ -170,6 +170,13 @@ impl Table {
             .is_some_and(|(grid, index)| grid.tucked(index))
     }
 
+    /// Whether the card in `slot` lies in the stack at an end of a scrolling fan where nothing of
+    /// it shows (`ScreenView::buried`), so that it is not drawn.
+    pub(in crate::table) fn tray_buried(&self, slot: usize) -> bool {
+        self.tray_grid_item(slot)
+            .is_some_and(|(grid, index)| grid.buried(index))
+    }
+
     /// The grid holding the card in `slot`, and the card's index within it.
     fn tray_grid_item(&self, slot: usize) -> Option<(&TrayGrid, usize)> {
         let at = (self.tray.poses.iter()).position(|(card, _)| usize::from(card.0) == slot)?;

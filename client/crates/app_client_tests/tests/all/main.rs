@@ -41,6 +41,7 @@ mod driver;
 mod elements;
 mod faces;
 mod failure_notice;
+mod fan_scroll;
 mod flat_layer;
 mod flat_text;
 mod focus_look;

@@ -205,6 +205,12 @@ impl TrayGrid {
     pub fn tucked(&self, index: usize) -> bool {
         self.view.tucked(self.item(index))
     }
+
+    /// Whether nothing of the grid's card `index` shows under the top of the stack at an end of
+    /// a fan (`ScreenView::buried`).
+    pub fn buried(&self, index: usize) -> bool {
+        self.view.buried(self.item(index))
+    }
 }
 
 /// A tray laid out on the stage, as the web's `Laid`: where each card lies, in the order of the

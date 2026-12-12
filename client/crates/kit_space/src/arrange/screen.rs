@@ -209,6 +209,16 @@ impl ScreenView {
         self.placed(index).is_some_and(|placed| placed.tucked)
     }
 
+    /// Whether item `index` lies in the stack at an end of a fan at the very place of the
+    /// stack's top item and of the item between them, so that nothing of it shows even while
+    /// the top item is raised. A caller may leave such an item undrawn: a long fan stacks most
+    /// of its items this way, and drawing each one under the others costs the GPU every frame
+    /// it scrolls.
+    #[must_use]
+    pub fn buried(&self, index: usize) -> bool {
+        self.placed(index).is_some_and(|placed| placed.buried)
+    }
+
     /// Where item `index` of a fan with stacked ends shows at the current scroll, in the
     /// layout's units. None for any other layout.
     #[expect(clippy::cast_precision_loss, reason = "a fan holds a few dozen items")]
@@ -264,10 +274,16 @@ impl ScreenView {
         let hidden = |under: usize| under + 1 < count && at_x(under + 1) - at_x(under) < press;
         let tucked = left.is_some_and(|left| index < left || (index == left && hidden(index)))
             || right.is_some_and(|right| index > right || (index + 1 == right && hidden(index)));
+        // The items of a stack farther from the spread than `stacked` all lie where its top
+        // does. The one next to the top stays drawn, to show under the top while it is raised.
+        let same = |at: usize| (at_x(at) - x).abs() < f32::EPSILON;
+        let buried = left.is_some_and(|left| index + 2 <= left && same(left))
+            || right.is_some_and(|right| index >= right + 2 && same(right));
         Some(Placed {
             item: placed,
             back,
             tucked,
+            buried,
         })
     }
 
@@ -311,6 +327,8 @@ struct Placed {
     back: f32,
     /// Whether it lies under the top of the stack at an end (`ScreenView::tucked`).
     tucked: bool,
+    /// Whether nothing of it shows under the stack's top (`ScreenView::buried`).
+    buried: bool,
 }
 
 /// Sizing and spacing for equal screen-facing rectangles.
