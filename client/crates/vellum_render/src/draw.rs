@@ -15,6 +15,7 @@ use crate::slots::Slot;
 /// into and the meshes, in a target `width` by `height` physical pixels.
 pub(crate) struct Draws<'a> {
     pub(crate) frame: &'a Frame,
+    pub(crate) menu: Option<&'a crate::menu::Menu>,
     /// How many of the frame's records the instance buffer holds.
     pub(crate) kept: u32,
     pub(crate) slot: &'a Slot,
@@ -30,23 +31,6 @@ pub(crate) struct Draws<'a> {
 }
 
 impl Draws<'_> {
-    /// Records the runs whose pass `wanted` accepts into `pass`, each with the pipeline of its
-    /// pass from `pipelines`, and returns how many draw calls it recorded. Bind group 0 is set
-    /// here; any other group the pipelines use is set by the caller.
-    pub(crate) fn record(
-        &self,
-        pass: &mut wgpu::RenderPass<'_>,
-        pipelines: &Pipelines,
-        wanted: impl Fn(Pass) -> bool,
-    ) -> u32 {
-        self.record_part(
-            pass,
-            0..self.kept,
-            |run| wanted(run.pass).then(|| &pipelines[run.pass as usize]),
-            (self.width, self.height),
-        )
-    }
-
     /// Records the runs for which `pipeline` returns a pipeline into `pass`, and returns how
     /// many draw calls it recorded.
     pub(crate) fn record_with<'p>(
@@ -191,7 +175,7 @@ pub(crate) fn baseline_pass(
         multiview_mask: None,
     });
     count::begin(counter, &mut pass);
-    let draw_calls = draws.record(&mut pass, pipelines, |_| true);
+    let draw_calls = draws.record_menu(&mut pass, pipelines, 0..draws.kept);
     count::end(counter, &mut pass);
     draw_calls
 }
@@ -231,12 +215,7 @@ pub(crate) fn over_pass(
         multiview_mask: None,
     });
     count::begin(counter, &mut pass);
-    let calls = draws.record_part(
-        &mut pass,
-        at..draws.kept,
-        |run| Some(&pipelines[run.pass as usize]),
-        (draws.width, draws.height),
-    );
+    let calls = draws.record_menu(&mut pass, pipelines, at..draws.kept);
     count::end(counter, &mut pass);
     calls
 }

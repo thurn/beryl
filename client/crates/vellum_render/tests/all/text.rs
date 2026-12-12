@@ -414,3 +414,118 @@ fn an_icon_is_tinted_on_its_ink_and_empty_in_its_hole() {
         );
     }
 }
+
+/// A pale label on a focused row, optionally under an opaque popup. Use the
+/// same physical sample points at both display scales.
+fn menu_row(renderer: &mut Renderer, glyph: Draw, scale: f32, popup: bool) -> Vec<u8> {
+    use kit_base::geometry::Rect;
+    use kit_base::paint::MenuSurface;
+    use kit_frame::frame::{ElementId, NameRef, Place, Resolved, Role, StateBits};
+
+    let rect = Rect {
+        x: 20.0 / scale,
+        y: 40.0 / scale,
+        width: 160.0 / scale,
+        height: 120.0 / scale,
+    };
+    let clip = Rect {
+        x: 35.0 / scale,
+        y: 0.0,
+        width: 165.0 / scale,
+        height: 200.0 / scale,
+    };
+    let mut frame = Frame::with_capacity(2, 10, 64);
+    let mut builder = FrameBuilder::new(&mut frame, Tier::Baseline, crate::card());
+    builder.camera(camera());
+    let (band, floor) = background([12, 16, 20]);
+    builder.draw(band, floor);
+    let face = |builder: &mut FrameBuilder, kind, id| {
+        builder.resolved(
+            "box",
+            Resolved {
+                id: ElementId(id),
+                parent: u32::MAX,
+                role: Role::Button,
+                name: NameRef::default(),
+                place: Place::Layer,
+                pose: None,
+                corners: [Vec2::ZERO; 4],
+                depth: 0.0,
+                opacity: 1.0,
+                clip: Some(clip),
+                interactive: true,
+                state: StateBits(if id == 1 { StateBits::FOCUSED } else { 0 }),
+                face: None,
+                count: 1,
+                annotations: Default::default(),
+            },
+        );
+        builder.menu_face(kind, rect, 6.0, scale, id == 1, |b| {
+            // Magenta makes an accidentally retained fallback visible.
+            b.draw(
+                Band::Layer,
+                Draw::panel(
+                    over(Vec2::new(20.0, 40.0), Vec2::new(160.0, 120.0)),
+                    [255, 0, 255, 255],
+                    [0; 4],
+                    Vec2::new(160.0, 120.0),
+                    6.0,
+                    0.0,
+                ),
+            );
+        });
+    };
+    face(&mut builder, MenuSurface::Button, 1);
+    builder.draw(Band::Layer, glyph);
+    if popup {
+        face(&mut builder, MenuSurface::Popup, 2);
+    }
+    let frame = builder.finish();
+    let mut target = Target::offscreen(renderer, SIDE, SIDE);
+    renderer.render(frame, &mut target);
+    renderer.read(&target)
+}
+
+#[test]
+fn menu_rims_stop_at_the_clip_and_a_popup_covers_the_sharp_label() {
+    let (page, cells) = rasterize("P");
+    let Upload::AtlasPage { page: number, .. } = &page.upload else {
+        panic!("the glyph worker sends a page");
+    };
+    let rect = cells[0].rect;
+    let size = Vec2::new(f32::from(rect[2]), f32::from(rect[3]));
+    let glyph = Draw::glyph(
+        over(Vec2::new(80.0, 70.0), size),
+        [255; 4],
+        Sprite {
+            page: *number,
+            rect,
+        },
+    );
+    for limits in BOTH {
+        let mut renderer = Renderer::headless(limits, crate::lighting()).expect("a GPU adapter");
+        assert!(renderer.upload_page(&page));
+        for scale in [1.0, 2.0] {
+            let pixels = menu_row(&mut renderer, glyph, scale, false);
+            assert_near(at(&pixels, 34, 100), [12, 16, 20], 1, "outside the clip");
+            let rim = at(&pixels, 100, 40);
+            assert!(
+                rim[2] > 220 && rim[1] > 155,
+                "a bright rim at {scale}: {rim:?}"
+            );
+            let spill = at(&pixels, 100, 36);
+            assert!(spill[2] > spill[0] + 10, "violet beyond the rim: {spill:?}");
+            let covered = menu_row(&mut renderer, glyph, scale, true);
+            let mut ink = 0;
+            for y in 70..120 {
+                for x in 80..130 {
+                    if at(&pixels, x, y).into_iter().all(|channel| channel > 245) {
+                        ink += 1;
+                        assert!(at(&covered, x, y).into_iter().all(|channel| channel < 90));
+                    }
+                }
+            }
+            assert!(ink > 30, "glyph had only {ink} fully inked pixels");
+        }
+    }
+}

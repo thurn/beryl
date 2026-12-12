@@ -12,6 +12,7 @@ mod faces;
 mod faults;
 mod gpu_timing;
 mod inset;
+mod menu;
 mod mesh;
 mod panel_blur;
 mod pipeline;

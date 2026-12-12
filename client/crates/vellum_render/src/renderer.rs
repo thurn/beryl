@@ -71,6 +71,7 @@ pub struct Renderer {
     pub(crate) queue: wgpu::Queue,
     pub(crate) format: wgpu::TextureFormat,
     pipelines: Pipelines,
+    menu: Option<crate::menu::Menu>,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     /// The buffers frames write their uniforms and records into, with their bind groups.
@@ -189,6 +190,7 @@ impl Renderer {
             faces,
             atlas,
             table_images: None,
+            menu: None,
             waiting: Waiting::default(),
             freed_full: None,
             depth: None,
@@ -371,6 +373,11 @@ impl Renderer {
             self.rebind();
         }
         let lit = self.lit_by(frame);
+        if !frame.menu_faces.is_empty() && lit.is_none() {
+            self.menu
+                .get_or_insert_with(|| crate::menu::Menu::new(&self.device, self.format))
+                .write(&self.queue, frame, size.display);
+        }
         let mut uniforms = [0_u8; UNIFORM_BUFFER as usize];
         let written = write_uniforms(frame, size, lit.as_ref(), &mut uniforms);
         // A client made with `Config::LARGEST` never writes more records than the buffer holds.
@@ -411,6 +418,10 @@ impl Renderer {
             .and_then(|(timer, tick, _)| timer.begin(*tick));
         let draws = Draws {
             frame,
+            menu: self
+                .menu
+                .as_ref()
+                .filter(|_| !enhanced && !frame.menu_faces.is_empty()),
             kept,
             slot,
             vertices: &self.vertices,
@@ -426,13 +437,7 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         // With a backdrop filter, the records before it are drawn offscreen, then filtered into
         // `view`, and the rest of the flat layer is drawn over them.
-        let backdrop = frame
-            .backdrop
-            .filter(|backdrop| {
-                backdrop.at <= draws.kept
-                    && (backdrop.panel.is_none() || (enhanced && backdrop.at < draws.kept))
-            })
-            .map(|backdrop| size.backdrop(backdrop));
+        let backdrop = active_backdrop(frame, size, kept, enhanced);
         let offscreen = backdrop.map(|backdrop| {
             if let (Some(_), Some(blur)) = (backdrop.panel, &mut self.panel_blur) {
                 blur.source(&self.device, [width, height])
@@ -608,3 +613,18 @@ fn bind_groups(
 }
 
 const _: () = assert!(size_of::<kit_frame::frame::Draw>() as u64 == RECORD);
+
+/// A bounded blur needs an Enhanced target and a panel record after the split.
+fn active_backdrop(
+    frame: &Frame,
+    size: SceneSize,
+    kept: u32,
+    enhanced: bool,
+) -> Option<kit_frame::frame::Backdrop> {
+    frame
+        .backdrop
+        .filter(|backdrop| {
+            backdrop.at <= kept && (backdrop.panel.is_none() || (enhanced && backdrop.at < kept))
+        })
+        .map(|backdrop| size.backdrop(backdrop))
+}

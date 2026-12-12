@@ -72,7 +72,7 @@ impl Card {
             .height((self.height * ratio::AMETHYST_ACTION_HEIGHT).max(size::AMETHYST_TARGET))
             .min_width(0.0)
             .shrink(0.0)
-            .radius(self.scale * size::AMETHYST_RADIUS / 2.0)
+            .radius(self.scale * size::AMETHYST_RADIUS)
             .background(color::AMETHYST_FIELD)
             .background_image(vec![gradient::AMETHYST_FACE])
             .border((color::AMETHYST_SILVER, size::AMETHYST_HAIRLINE))
