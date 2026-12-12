@@ -566,8 +566,12 @@ fn a_check_whose_command_was_killed_after_its_pass_is_run_again_not_cached() {
     assert_eq!(world.launcher.commands("runner").len(), 2);
 }
 
+/// A failure the run confirmed is stored for its inputs, so the reply's `rerun` hint is a plain
+/// `ignite test`, which runs the check once a fix changes its inputs and otherwise answers from
+/// the cache without running it. Only the cached answer names `--rerun`, which runs it again on
+/// the same inputs. Both replies name the file that holds the failure's whole output.
 #[test]
-fn a_failing_check_tells_the_agent_to_rerun_with_the_flag_that_bypasses_the_cache() {
+fn a_failure_names_its_output_and_only_a_cached_one_asks_for_rerun() {
     let world = jsonl_world();
     world
         .launcher
@@ -584,18 +588,37 @@ fn a_failing_check_tells_the_agent_to_rerun_with_the_flag_that_bypasses_the_cach
         wait_s: 1,
         pid: None,
     };
+    let output_line = |text: &str| {
+        text.lines()
+            .find_map(|line| line.trim().strip_prefix("output in "))
+            .map(str::to_owned)
+    };
 
     let reply = verb.run(&world.ctx, &request(&["unit:b"]));
 
     assert!(
-        reply.text.contains("rerun    ignite test --rerun unit:b"),
+        reply.text.contains("rerun    ignite test unit:b\n"),
         "{}",
         reply.text
     );
-    // The cached failure answers without the flag and is run again with it.
+    let output = output_line(&reply.text).expect("the failure names its output");
+    assert!(std::path::Path::new(&output).is_file(), "{output}");
+
+    // The same names on the same inputs answer from the cache without running the check.
     world.launcher.script("unit:b", &[Some("pass")]);
+    let runs = world.launcher.commands("runner").len();
     let cached_again = verb.run(&world.ctx, &request(&["unit:b"]));
     assert_eq!(cached_again.exit, Exit::CheckFailed);
+    assert_eq!(world.launcher.commands("runner").len(), runs);
+    assert!(
+        cached_again
+            .text
+            .contains("rerun    ignite test --rerun unit:b"),
+        "{}",
+        cached_again.text
+    );
+    assert_eq!(output_line(&cached_again.text), Some(output));
+
     let rerun = verb.run(&world.ctx, &request(&["unit:b", "--rerun"]));
     assert_eq!(rerun.exit, Exit::Success, "{}", rerun.text);
 }

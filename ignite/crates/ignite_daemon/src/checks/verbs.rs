@@ -119,12 +119,23 @@ impl Verb for TestVerb {
         lines.extend(unlisted_lines(&run, &unmatched));
         lines.extend(found.held_line());
         if let Some(first) = run.failures.first() {
-            lines.push((
-                "rerun".to_owned(),
-                format!("ignite test --rerun {}", first.check),
-            ));
+            lines.push(("rerun".to_owned(), rerun_hint(first)));
         }
         reply(&run, render(&lines))
+    }
+}
+
+/// The command that runs `failure`'s check again after the agent's fix. A failure this run
+/// confirmed is stored for its inputs on this machine, so a plain `ignite test` runs the check
+/// once an edit changes them and otherwise answers at once with the same failure and output.
+/// Only a failure the cache answered needs `--rerun` to run again on the same inputs. In the
+/// week to 2026-12-12, the hint `ignite test --rerun <check>` after every failure led agents to
+/// run about 120 checks again with nothing edited since the run that failed them.
+fn rerun_hint(failure: &super::Failure) -> String {
+    if failure.message.as_deref() == Some(crate::cache::FAILED_BEFORE) {
+        format!("ignite test --rerun {}", failure.check)
+    } else {
+        format!("ignite test {}", failure.check)
     }
 }
 
@@ -683,6 +694,13 @@ pub(super) fn failure_lines(run: &CheckRun) -> Vec<(String, String)> {
             .collect();
         if !detail.is_empty() {
             lines.push((String::new(), detail.join("  ")));
+        }
+        // The whole output, so the agent reads it instead of running the check again with
+        // `--json` or `--rerun` to see more than the summary line.
+        if let Some(output) = failure.output.as_deref()
+            && std::path::Path::new(output).is_file()
+        {
+            lines.push((String::new(), format!("output in {output}")));
         }
     }
     if run.failures.len() > SHOWN_FAILURES {

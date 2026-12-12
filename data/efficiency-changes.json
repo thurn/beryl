@@ -2175,5 +2175,10 @@
     "label": "`vellum_cli specs-check --digests`, the listing of the `script` check family, hashes the protocol JSON of every view each moment showed. The serialization was generic code compiled in `vellum_cli` at `opt-level = 0`, about a fifth of the listing's CPU. It now lives in `vellum_protocol` (`ViewDigest`), which the test profile builds at `opt-level = 1`. A full listing of 9,750 digests fell from 2.72 to 2.36 trillion instructions on jarvis, and the digests were unchanged. Almost every `script` row in a landing gate is one full listing, and there were about 1,500 such rows in the week to Dec 11, so the expected saving is about 18 core-hours a week.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "After a failed check, the `rerun` hint of `ignite test` is a plain `ignite test <check>` and every failure names its saved output file. Before, every failure suggested `ignite test --rerun`, which bypasses the result cache, and no failure line said where the whole output was. In the week to Dec 12, agents on the fleet machines ran the same names again about 380 times with nothing edited between, a median of 4 seconds after the earlier run ended. About 120 of those runs used `--rerun` or `--json` after a failed or cache-answered run, at 3.2 core-hours of the CPU joined to a tool call. Scaled up for the record-commands that could not be joined to a tool call (about half of them), the expected saving is about 6 core-hours a week, and about 0.2 of the 5.98 `ignite test` commands per landing.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

@@ -2424,7 +2424,15 @@ one global view save work:
   look up before they run.
 - A failure is reused on the machine that produced it, with a pointer to its
   saved output. `--rerun` forces a fresh run, and builds again over a remembered
-  build failure.
+  build failure. Each failure in a reply has an `output in <file>` line naming
+  the saved output while the file exists. The `rerun` line of `ignite test`
+  names `--rerun` only for a failure the cache answered. After a failure the run
+  has just confirmed, it is a plain `ignite test <check>`. That command runs the
+  check once a fix changes its inputs, and otherwise answers at once from the
+  cache. In the week to 2026-12-12, when every failure's hint named `--rerun`,
+  agents ran about 120 checks again with nothing edited since the run that
+  failed them. Many of those runs were piped through `grep` or `head` to find
+  output that the reply had not named.
 - A failure from another machine is not trusted to block. The check runs once
   here first. If it passes here, the failure belongs to that machine's own
   state, such as a stale cache or a broken tool: the pass is stored, and the
