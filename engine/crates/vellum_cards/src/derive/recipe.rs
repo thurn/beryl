@@ -5,15 +5,17 @@ use std::cell::RefCell;
 
 use vellum_card::mana::Kinds;
 use vellum_card::{
-    Ability, AbilityKind, Amount, Behavior, CardDef, CastNumber, ChosenKind, Comparison, Condition,
-    CounterKind, Designation, Draws, Effect, Filter, Governed, ManaChange, Node, Objects, Players,
-    Replaced, Rewrite, Seat, SpellCost, Subject, Taken, TargetKind, Trigger, TriggerEvent,
+    Ability, AbilityCost, AbilityKind, AbilitySources, Amount, Behavior, CardDef, CastNumber,
+    ChosenKind, Comparison, Condition, CounterKind, Designation, Draws, Effect, Filter, Governed,
+    ManaChange, Node, Objects, Players, Replaced, Rewrite, Seat, SpellCost, Subject, Taken,
+    TargetKind, Trigger, TriggerEvent,
 };
 use vellum_engine::{TurnStep, Zone};
 use vellum_scenario::{Counters, P0, P1};
 
 use super::position::Place;
 
+mod ability_costs;
 mod delayed;
 mod designation;
 mod graveyard;
@@ -96,6 +98,11 @@ enum Recipe {
     WithoutPermanent(Filter),
     ObserveState,
     EmptyHand,
+    /// Player 0 activates Jayemdae Tome's ability, whose cost a static ability of the source
+    /// reduces: after casting the source on the Tome when `attach`, as an Aura it enchants.
+    ActivateReduced {
+        attach: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -499,6 +506,13 @@ fn rule_and_layer_recipes(ability: &Ability, place: Place, recipes: &mut Vec<Rec
                 recipes.push(Recipe::Attack(P0));
             }
             Governed::UntapInUntapStep(_) => recipes.push(Recipe::BeginTurnWithTappedSource),
+            Governed::AbilityCosts(AbilityCost { sources, .. }) => match sources {
+                AbilitySources::AttachedTo => {
+                    recipes.push(Recipe::ActivateReduced { attach: true });
+                }
+                AbilitySources::Any => recipes.push(Recipe::ActivateReduced { attach: false }),
+                AbilitySources::Matching(_) | AbilitySources::Named(_) => {}
+            },
             Governed::CastSpells(_)
                 if matches!(place, Place::Battlefield(_)) && rule.limits_cast_mana_value() =>
             {

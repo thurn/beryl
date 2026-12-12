@@ -81,7 +81,7 @@ impl Opening {
         setup.permanents = Vec::leak([setup.permanents, &[Permanent::new(card)]].concat());
     }
 
-    fn admit(&mut self, def: &CardDef, card: &'static str) {
+    pub(super) fn admit(&mut self, def: &CardDef, card: &'static str) {
         if card != def.name && !props::ALL.iter().any(|prop| prop.card == card) {
             self.start.interaction = Vec::leak([self.start.interaction, &[card]].concat());
         }
@@ -631,6 +631,9 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             }
             out.cast(def, P0, props::PLANESWALKER.card);
             out
+        }
+        Recipe::ActivateReduced { attach } => {
+            super::ability_costs::activate_reduced(def, place, attach)
         }
         Recipe::ExileCreature => {
             let mut out = new("exile a creature");

@@ -92,6 +92,10 @@ fn reductions_in_force<L: Layout>(
                 && (!lost || maker_of(s, t, maker, id).is_some())
                 && own_condition_holds(s, t, maker, id)
             {
+                #[cfg(debug_assertions)]
+                if let Some((_, ability)) = maker_of(s, t, maker, id) {
+                    crate::coverage::hit(ability);
+                }
                 out.less = out.less.saturating_add(u32::from(cost.less));
                 out.min_mana = out.min_mana.max(cost.min_mana);
             }
