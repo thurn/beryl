@@ -81,8 +81,9 @@ fixed in the same session. Newest first.
   that ability. Prevention: the checked shift. No test builds a stack of 65
   entries, because only a `Large` game can hold one and no deck produces it.
 
-- **Client tickets that changed a desktop profile could land only on a Mac.**
-  A Linux worker finished a Commander desktop layout change to
+- **Client tickets that changed a desktop profile could land only on a Mac.** A
+  Linux worker finished a Commander desktop layout change to
+
 - **Client tickets that changed a desktop profile could land only on a Mac.** A
   Linux worker finished a Commander desktop layout change to
   `data/client/profiles/desktop.json`, and its landing gate ended incomplete,
