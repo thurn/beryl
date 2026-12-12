@@ -77,6 +77,7 @@ impl<L: Layout> Scene<'_, L> {
             Condition::Paired(names) => {
                 let objects = self.objects(names);
                 !objects.is_empty() && objects.all(|slot| self.s.paired_with(slot).is_some())
+            }
             // See CR 608.2h: a source that has left the battlefield is asked whether it was
             // saddled from the row kept as it left (`look_back::keep_saddled_sources`), and one
             // with no row was not.
