@@ -328,6 +328,7 @@ impl Ctx {
                 noun.kinds = vec!["Ring-bearer".to_owned()];
                 noun.suffix(self.controls(*players, true));
             }
+            Filter::FaceDown => noun.adjectives.push("face-down".to_owned()),
             Filter::PowerAtLeast(n) => noun.suffix(format!("with power {n} or greater")),
             Filter::ToughnessAtMost(n) => noun.suffix(format!("with toughness {n} or less")),
             // "With mana cost {0} or {1}", as Urza's Saga says.
@@ -456,6 +457,7 @@ impl Ctx {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::RingBearer(_)
+            | Filter::FaceDown
             | Filter::ManaValueIs(_)
             | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)

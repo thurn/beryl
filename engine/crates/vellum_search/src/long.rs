@@ -50,7 +50,7 @@ use std::hash::{Hash, Hasher};
 use std::str::FromStr;
 use vellum_engine::{Large, Layout, SlotId, Small};
 
-use vellum_engine::card::{FaceIx, Purpose};
+use vellum_engine::card::Purpose;
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
     Bitboard, Candidates, Choice, Decision, DecisionKind, GameTable, Observation, Opt, Outcome,
@@ -2111,7 +2111,7 @@ fn keys<L: Layout>(
 /// Whether taking an option shows everyone the card it names.
 fn shows<L: Layout>(opt: Opt<L>) -> bool {
     match opt {
-        Opt::Cast { face, .. } => face != FaceIx::DOWN,
+        Opt::Cast { face, .. } => !face.is_face_down(),
         Opt::PlayLand(_) | Opt::TurnFaceUp(_) => true,
         _ => false,
     }

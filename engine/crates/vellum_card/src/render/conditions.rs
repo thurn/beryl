@@ -59,6 +59,9 @@ impl Ctx {
             Condition::Monstrous(objects) => self.designated(objects, "monstrous", true),
             Condition::Renowned(objects) => self.designated(objects, "renowned", true),
             Condition::Paired(objects) => self.paired(objects, true),
+            Condition::WasControlledBy(objects, players) => {
+                self.was_controlled(objects, players, true)
+            }
             Condition::WonFlip => "you win the flip".to_owned(),
             Condition::WonClash => "you win".to_owned(),
             Condition::HasChosenName(Objects::Those) if self.done_this_way.is_some() => format!(
@@ -327,6 +330,9 @@ impl Ctx {
             Condition::Monstrous(objects) => self.designated(objects, "monstrous", false),
             Condition::Renowned(objects) => self.designated(objects, "renowned", false),
             Condition::Paired(objects) => self.paired(objects, false),
+            Condition::WasControlledBy(objects, players) => {
+                self.was_controlled(objects, players, false)
+            }
             Condition::WonFlip => "you lose the flip".to_owned(),
             Condition::WonClash => "you lose".to_owned(),
             Condition::DrewInDrawStep(players) => format!(
@@ -740,6 +746,7 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::Renowned
         | Filter::Unpaired
         | Filter::RingBearer(_)
+        | Filter::FaceDown
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

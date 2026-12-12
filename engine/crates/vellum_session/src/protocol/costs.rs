@@ -76,7 +76,9 @@ pub(super) fn casting_options(options: impl Iterator<Item = CastingOption>) -> O
                 CastingOption::Flashback { .. } => Msg::prompt_candidate_with_flashback(),
                 CastingOption::Mutate { cost, .. } => Msg::prompt_candidate_with_mutate(mana(cost)),
                 CastingOption::Buyback(cost) => Msg::prompt_candidate_with_buyback(mana(cost)),
-                CastingOption::Morph(_) => Msg::prompt_candidate_face_down(),
+                CastingOption::Morph(_)
+                | CastingOption::Megamorph(_)
+                | CastingOption::Disguise(_) => Msg::prompt_candidate_face_down(),
                 CastingOption::Fuse | CastingOption::Replicate(_)
                 // No label until each mechanism is built and its words are chosen.
                 | CastingOption::Madness(_)

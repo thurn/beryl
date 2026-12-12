@@ -43,7 +43,7 @@ impl<L: Layout> Copiable<L> {
     #[inline]
     pub(super) fn other_half(self, t: &GameTable) -> Option<&'static Face> {
         (self.off_stack
-            && self.face != FaceIx::DOWN
+            && !self.face.is_face_down()
             && matches!(self.shape(t), Shape::Split { .. }))
         .then(|| t.def(self.card).face(FaceIx::BACK))
     }

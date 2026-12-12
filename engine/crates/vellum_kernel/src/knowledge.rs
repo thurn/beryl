@@ -136,7 +136,7 @@ impl<L: Layout> State<L> {
                 sharer,
                 slot,
                 card: object.card,
-                face: if object.face() == FaceIx::DOWN {
+                face: if object.face().is_face_down() {
                     FaceIx::FRONT
                 } else {
                     object.face()

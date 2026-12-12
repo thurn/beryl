@@ -17,8 +17,8 @@ use vellum_kernel::reference::Permanent;
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    CastingOption, Chosen, Cost, CostAction, CostPart, FaceIx, ManaCost, Measure, Part, Prompt,
-    Purpose, Types,
+    CastingOption, Chosen, Cost, CostAction, CostPart, ManaCost, Measure, Part, Prompt, Purpose,
+    Types,
 };
 use crate::casting::parts;
 use crate::continuous::layers;
@@ -35,8 +35,8 @@ use crate::stack::trigger;
 use crate::state::{FaceUpPayment, PayingObjects, Pending, State};
 use crate::table::GameTable;
 
-/// The manifest and morph costs that can turn this permanent face up. Paying the manifest
-/// cost means ([CR 701.40b](https://yawgatog.com/resources/magic-rules/#R70140b)): "show all
+/// The manifest and face-down-cast costs that can turn this permanent face up, in that order.
+/// Paying the manifest cost means ([CR 701.40b](https://yawgatog.com/resources/magic-rules/#R70140b)): "show all
 /// players that the card representing that permanent is a creature card and what that card's
 /// mana cost is, pay that cost, then turn the permanent face up. ... (If the card representing
 /// that permanent isn't a creature card or it doesn't have a mana cost, it can't be turned
@@ -64,22 +64,42 @@ fn face_up_costs<L: Layout>(
         return [None, None];
     }
     // CR 702.37e: "show all players what the permanent’s morph cost would be if it were
-    // face up, pay that cost, then turn the permanent face up."
-    let morph = front.casting.iter().find_map(|option| {
-        if let CastingOption::Morph(cost) = option {
-            Some(*cost)
-        } else {
-            None
-        }
-    });
+    // face up, pay that cost, then turn the permanent face up." A megamorph cost is a morph
+    // cost (see CR 702.37b), and disguise's is paid the same way (see CR 702.168d).
+    let morph = front
+        .casting
+        .iter()
+        .find_map(|option| option.face_down_cast().map(|(cost, _)| cost));
     // CR 701.40c: "If a card with morph is manifested, its controller may turn that card
     // face up using either the procedure described in rule 702.37e ... or the procedure
-    // described above to turn a manifested permanent face up."
-    let manifest = (!s.morphed(permanent.slot())
+    // described above to turn a manifested permanent face up." The same holds of disguise
+    // (see CR 701.40d) and of a cloaked card (see CR 701.58c, CR 701.58d).
+    let manifest = (s.manifested(permanent.slot())
         && front.types.contains(Types::CREATURE)
         && !front.cost.is_zero())
     .then(|| Cost::mana(front.cost.with_x(0)));
+    // Paying the face-down cast's cost does all that paying the same mana cost would, and
+    // more for megamorph, so a second way to pay the same is not offered.
+    if manifest.is_some() && manifest == morph {
+        return [None, morph];
+    }
     [manifest, morph]
+}
+
+/// Whether paying `cost` to turn the face-down permanent in `slot` face up pays its megamorph
+/// cost: the card's megamorph cost is `cost`, which [`face_up_costs`] offers for no other way
+/// when the two are equal.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "a face-down card turns face up with its front face"
+)]
+fn pays_megamorph<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot, cost: Cost) -> bool {
+    s.card_def(t, slot).is_some_and(|def| {
+        def.front()
+            .casting
+            .iter()
+            .any(|option| matches!(option, CastingOption::Megamorph(c) if *c == cost))
+    })
 }
 
 /// Appends the special actions turning a face-down permanent `player` controls face up, for
@@ -97,7 +117,7 @@ pub(crate) fn face_up_options<L: Layout>(
         return Ok(());
     }
     for &slot in s.battlefield() {
-        if s.object(slot).face() != FaceIx::DOWN || s.controller(slot) != player {
+        if !s.object(slot).face().is_face_down() || s.controller(slot) != player {
             continue;
         }
         let permanent = s
@@ -533,6 +553,15 @@ fn pay_other_parts<L: Layout>(
     s.settle_question();
     // A mana ability that paid the cost may have sacrificed it.
     if let Some(permanent) = s.permanent(permanent.into()) {
+        // CR 702.37b: "As this permanent is turned face up, put a +1/+1 counter on it if its
+        // megamorph cost was paid to turn it face up." Put on as it turns, it is there before
+        // any ability that triggers on its turning face up.
+        if pays_megamorph(s, t, slot, cost) {
+            // The keyword's static ability puts it, so an effect does.
+            let mut game = Game::new(s, t, sink);
+            let plus_one = crate::state::CounterKind::PlusOne;
+            crate::zones::counters::add(&mut game, permanent, plus_one, 1u8.into(), true)?;
+        }
         s.turn_face_up(t, permanent);
         layers::refresh(s, t, sink)?;
         crate::game::designations::check_permanents(s, t, sink)?;
@@ -580,7 +609,7 @@ fn turn_up_if_used<L: Layout>(
     sink: &mut Sink<L>,
     slot: L::Slot,
 ) -> Result<(), Full> {
-    if s.object(slot).face() != FaceIx::DOWN || !s.turns_up_when_used(slot) {
+    if !s.object(slot).face().is_face_down() || !s.turns_up_when_used(slot) {
         return Ok(());
     }
     let Some(permanent) = s.permanent_at(slot) else {

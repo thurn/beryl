@@ -230,7 +230,7 @@ impl<L: Layout> State<L> {
             let known_by = |p: Seat| self.knows(p, slot);
             // See CR 406.3: a card exiled face down is known to whom its instructions let look
             // at it, which need not be anyone.
-            if o.face == FaceIx::DOWN {
+            if o.face.is_face_down() {
                 check(
                     o.zone == Zone::Exile
                         || (matches!(o.zone, Zone::Battlefield | Zone::Stack)
@@ -345,7 +345,7 @@ impl<L: Layout> State<L> {
                 // See CR 723.3c: the exiled copy has the inset's characteristics.
                 face: if o.zone == Zone::Exile && self.prepare_source(slot).is_some() {
                     FaceIx::BACK
-                } else if o.zone == Zone::Exile && o.face == FaceIx::DOWN {
+                } else if o.zone == Zone::Exile && o.face.is_face_down() {
                     // See CR 406.3: a card may be exiled face down.
                     FaceIx::DOWN
                 } else {

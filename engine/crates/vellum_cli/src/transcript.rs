@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use vellum_engine::card::{CastingOption, FaceIx, ObjectAbility, Types};
+use vellum_engine::card::{CastingOption, ObjectAbility, Types};
 use vellum_engine::event::{Event, Reason, Recipient};
 use vellum_engine::state::ObjectRef;
 use vellum_engine::{
@@ -330,7 +330,7 @@ fn list(items: &[String]) -> String {
 /// name, by its card's, and a copy of one, a token with no name (CR 708.2), as such.
 fn name<L: Layout>(t: &GameTable, s: &State<L>, slot: L::Slot) -> String {
     match s.object(slot).face() {
-        FaceIx::DOWN => format!("face-down {}", s.definition_name(t, slot)),
+        face if face.is_face_down() => format!("face-down {}", s.definition_name(t, slot)),
         _ => match s.definition(slot).name(t) {
             "" => "nameless token".to_owned(),
             name => name.to_owned(),
@@ -413,7 +413,7 @@ fn option<L: Layout>(t: &GameTable, s: &State<L>, o: Opt<L>) -> String {
         Opt::Block(slot) => format!("block with {}", named(slot)),
         Opt::Lethal(slot) => format!("lethal to {}", named(slot)),
         Opt::Cast { slot, face, costs } => {
-            if face == vellum_engine::card::FaceIx::DOWN {
+            if face.is_face_down() {
                 return "cast a face-down spell".to_owned();
             }
             let spell = s.copiable(slot).turned(t, face);
@@ -471,7 +471,9 @@ fn option_words(option: CastingOption) -> &'static str {
         CastingOption::Escape { .. } => " with escape",
         CastingOption::Flashback { .. } => " with flashback",
         CastingOption::Mutate { .. } => " for mutate",
-        CastingOption::Morph(_) => " face down",
+        CastingOption::Morph(_) | CastingOption::Megamorph(_) | CastingOption::Disguise(_) => {
+            " face down"
+        }
         CastingOption::Fuse => " fused",
         CastingOption::Prototype { .. } => " prototyped",
         CastingOption::Miracle(_) => " for miracle",

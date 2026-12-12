@@ -607,7 +607,7 @@ fn cast_candidate<L: Layout>(
         t,
         obs,
         slot,
-        if face == FaceIx::DOWN {
+        if face.is_face_down() {
             FaceIx::FRONT
         } else {
             face
@@ -615,7 +615,7 @@ fn cast_candidate<L: Layout>(
     ));
     let mut casting_costs = Vec::new();
     let mut pays_nothing_more = false;
-    let options = if face == FaceIx::DOWN {
+    let options = if face.is_face_down() {
         casting_costs.push(CastingCost {
             kind: CastingName::Morph,
             mana: mana_text(ManaCost::generic(3)),

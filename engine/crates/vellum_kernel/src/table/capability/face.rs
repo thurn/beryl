@@ -544,7 +544,9 @@ fn casting_capabilities(face: &Face) -> Capabilities {
         found
             | match option {
                 CastingOption::Mutate { .. } => Capability::Merges.bit(),
-                CastingOption::Morph(_) => Capability::Morph.bit(),
+                CastingOption::Morph(_)
+                | CastingOption::Megamorph(_)
+                | CastingOption::Disguise(_) => Capability::Morph.bit(),
                 CastingOption::Escape { .. }
                 | CastingOption::Flashback { .. }
                 | CastingOption::Disturb(_)

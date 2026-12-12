@@ -150,6 +150,7 @@ pub(super) fn spells(filter: Filter) -> &'static str {
         | Filter::Renowned
         | Filter::Unpaired
         | Filter::RingBearer(_)
+        | Filter::FaceDown
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

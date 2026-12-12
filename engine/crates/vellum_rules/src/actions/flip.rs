@@ -2,8 +2,8 @@
 //!
 //! Implements: CR 710.4
 
+use vellum_card::Objects;
 use vellum_card::definition::Shape;
-use vellum_card::{FaceIx, Objects};
 
 use crate::bitboard::Bitboard;
 use crate::continuous::layers;
@@ -32,7 +32,7 @@ pub(crate) fn instruction<L: Layout>(
         if object.flags().has(Flag::Flipped) {
             continue;
         }
-        let use_alternative = object.face() != FaceIx::DOWN
+        let use_alternative = !object.face().is_face_down()
             && game.state.copiable(slot).shape(game.table) == Shape::Flip;
         game.state.flip_permanent(permanent, use_alternative);
         affected.insert(slot);

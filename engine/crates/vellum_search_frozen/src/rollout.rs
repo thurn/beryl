@@ -396,6 +396,8 @@ impl Policy<'_> {
                 | CastingOption::Flashback { .. }
                 | CastingOption::Mutate { .. } => 10,
                 CastingOption::Morph(_)
+                | CastingOption::Megamorph(_)
+                | CastingOption::Disguise(_)
                 | CastingOption::Fuse
                 | CastingOption::Prototype { .. }
                 | CastingOption::Miracle(_)

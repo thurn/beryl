@@ -354,10 +354,9 @@ pub enum Effect {
     /// +1/+1 counter on the exploring permanent and may put the revealed card into their
     /// graveyard."
     Explore(Objects),
-    /// "[Player] manifests dread"
-    /// ([CR 701.62a](https://yawgatog.com/resources/magic-rules/#R70162a)): "Look at the top
-    /// two cards of your library. Manifest one of them, then put the cards you looked at that
-    /// were not manifested this way into your graveyard."
+    /// "[Player] manifests dread" ([CR 701.62a](https://yawgatog.com/resources/magic-rules/#R70162a)):
+    /// "Look at the top two cards of your library. Manifest one of them, then put the cards you
+    /// looked at that were not manifested this way into your graveyard."
     ManifestDread(Players),
     /// "[Player] amasses [subtype] [count]" (see CR 701.47a): create the subtype's Army token
     /// if needed, choose an Army creature, put the counters on it, then add the subtype
@@ -379,9 +378,8 @@ pub enum Effect {
     FlipCoin(Players),
     /// "Players play a Magic subgame, using their libraries as their decks." The players who did
     /// not win are available to the next instruction as [`Players::SubgameNonwinners`]. Under
-    /// [CR 730.1a](https://yawgatog.com/resources/magic-rules/#R7301a), "The main game is
-    /// temporarily discontinued while the subgame is in progress. It resumes when the subgame
-    /// ends."
+    /// [CR 730.1a](https://yawgatog.com/resources/magic-rules/#R7301a), "The main game is temporarily
+    /// discontinued while the subgame is in progress. It resumes when the subgame ends."
     Subgame,
     /// "This deals [amount] damage to [recipients]", to each of them
     /// ([CR 120.1](https://yawgatog.com/resources/magic-rules/#R1201)): "Objects can deal damage to
@@ -797,4 +795,6 @@ pub enum Effect {
     RollDie(super::Roll),
     /// "[Player] creates [count] X/X [token] tokens, where X is [size]" ([`super::SizedTokens`]).
     CreateSizedTokens(&'static super::SizedTokens),
+    /// "Manifest" or "cloak" cards ([`super::face_down::Manifest`]; see CR 701.40, CR 701.58).
+    Manifest(super::face_down::Manifest),
 }

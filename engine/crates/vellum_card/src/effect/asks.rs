@@ -149,6 +149,7 @@ impl Effect {
             | Effect::ShuffleInto { .. }
             | Effect::Draw { .. }
             | Effect::Mill { .. }
+            | Effect::Manifest(_)
             | Effect::GainLife { .. }
             | Effect::LoseLife { .. }
             | Effect::CreateTokens { .. }
@@ -291,6 +292,7 @@ impl Effect {
             | Effect::DiscardUpTo { .. }
             | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
+            | Effect::Manifest(_)
             | Effect::Scry { .. }
             | Effect::Surveil { .. }
             | Effect::Explore(_)

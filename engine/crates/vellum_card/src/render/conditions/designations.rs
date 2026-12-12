@@ -18,6 +18,23 @@ impl Ctx {
     pub(super) fn paired(&mut self, objects: Objects, is: bool) -> String {
         self.designated(objects, "paired with another creature", is)
     }
+
+    /// "You controlled it", or with `did` false, "you didn't control it": `players` having
+    /// controlled `objects` as they last were on the battlefield.
+    pub(super) fn was_controlled(
+        &mut self,
+        objects: Objects,
+        players: &crate::Players,
+        did: bool,
+    ) -> String {
+        let who = self.player(*players);
+        let what = self.objects(objects);
+        if did {
+            format!("{who} controlled {what}")
+        } else {
+            format!("{who} didn't control {what}")
+        }
+    }
 }
 
 /// "You're the monarch", "you aren't the monarch", "an opponent has the initiative": `who`

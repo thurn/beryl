@@ -22,6 +22,7 @@ use crate::facade::{
     CardTable, Choice, Decision, DecisionKind, GameTable, Opt, PlayerSet, Profile, Scratch, State,
     actions::coins, zones::library, zones::tokens,
 };
+use vellum_card::FaceDownWay;
 use vellum_card::effect::build::{scry, you};
 use vellum_kernel::format::Format;
 
@@ -417,7 +418,7 @@ fn any_card_is_manifested_for_any_player() {
         .next()
         .expect("a card in hand");
     let mut game = Game::new(&mut s, &t, &mut x.events);
-    manifest::manifest(&mut game, card, p.other()).unwrap();
+    manifest::manifest(&mut game, card, p.other(), FaceDownWay::Manifest, true).unwrap();
     crate::facade::continuous::layers::refresh(&mut s, &t, &mut x.events).unwrap();
     let o = s.object(card);
     assert_eq!((o.zone(), o.face()), (Zone::Battlefield, FaceIx::DOWN));

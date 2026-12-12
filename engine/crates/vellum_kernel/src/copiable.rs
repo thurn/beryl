@@ -376,7 +376,7 @@ impl<L: Layout> Copiable<L> {
     #[must_use]
     pub fn turned(self, t: &GameTable, face: FaceIx) -> Copiable<L> {
         debug_assert!(
-            face == FaceIx::DOWN || usize::from(face.get()) < t.def(self.card).faces.len()
+            face.is_face_down() || usize::from(face.get()) < t.def(self.card).faces.len()
         );
         Copiable {
             face,
@@ -560,7 +560,7 @@ impl<L: Layout> Copiable<L> {
             return self.with_addition(Addition::every_ability(card, face));
         }
         let mut values = Copiable::of_face(card, face);
-        if self.face != FaceIx::DOWN {
+        if !self.face.is_face_down() {
             values = values.with_addition(Addition::every_ability(self.card, self.face))?;
         }
         for addition in self.additions().filter(|a| a.is_every_ability()) {
@@ -578,7 +578,7 @@ impl<L: Layout> Copiable<L> {
     /// The face facts for scans of printed abilities.
     #[inline]
     pub fn printed_facts(self, t: &GameTable) -> Option<FaceFacts> {
-        (self.face != FaceIx::DOWN).then(|| self.facts(t))
+        (!self.face.is_face_down()).then(|| self.facts(t))
     }
 
     /// The rule changes the static abilities of the face that is up make, by their numbers
@@ -617,7 +617,7 @@ impl<L: Layout> Copiable<L> {
     /// [CR 708.2a]: https://yawgatog.com/resources/magic-rules/#R7082a
     #[inline]
     pub fn may_listen(self, t: &GameTable) -> Listens {
-        if self.face == FaceIx::DOWN {
+        if self.face.is_face_down() {
             Listens::NONE
         } else {
             t.listens(self.card)
@@ -630,7 +630,7 @@ impl<L: Layout> Copiable<L> {
     /// [CR 708.2a]: https://yawgatog.com/resources/magic-rules/#R7082a
     #[inline]
     pub fn layer_inputs(self, t: &GameTable) -> Inputs {
-        if self.face == FaceIx::DOWN {
+        if self.face.is_face_down() {
             Inputs::NONE
         } else {
             t.facts(self.card, self.face).inputs
@@ -644,7 +644,7 @@ impl<L: Layout> Copiable<L> {
     /// [CR 708.2a]: https://yawgatog.com/resources/magic-rules/#R7082a
     #[inline]
     pub fn may_replace(self, t: &GameTable) -> Replaces {
-        if self.face == FaceIx::DOWN {
+        if self.face.is_face_down() {
             Replaces::NONE
         } else {
             t.replaces(self.card)
@@ -738,7 +738,7 @@ impl<L: Layout> Copiable<L> {
     /// [CR 110.5]: https://yawgatog.com/resources/magic-rules/#R1105
     #[inline]
     pub fn record(self, t: &GameTable) -> (L::Card, FaceIx) {
-        if self.face == FaceIx::DOWN {
+        if self.face.is_face_down() {
             (t.face_down_copy::<L>(), FaceIx::FRONT)
         } else {
             (self.card, self.face)

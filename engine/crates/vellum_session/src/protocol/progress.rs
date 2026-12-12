@@ -1,6 +1,6 @@
 //! Public counts shown when either player inspects a permanent.
 
-use vellum_card::{Ability, Amount, Comparison, Condition, FaceIx, Filter, Objects, Players};
+use vellum_card::{Ability, Amount, Comparison, Condition, Filter, Objects, Players};
 use vellum_engine::filter::Evaluate as _;
 use vellum_engine::static_ability::{GraveyardScope, state_condition};
 use vellum_engine::{
@@ -16,7 +16,7 @@ pub(super) fn of<L: Layout>(
     slot: L::Slot,
 ) -> Vec<ConditionProgress> {
     let object = obs.object(slot);
-    if object.zone() != Zone::Battlefield || object.face() == FaceIx::DOWN || object.is_phased_out()
+    if object.zone() != Zone::Battlefield || object.face().is_face_down() || object.is_phased_out()
     {
         return Vec::new();
     }

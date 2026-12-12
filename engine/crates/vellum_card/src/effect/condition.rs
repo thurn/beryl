@@ -222,6 +222,14 @@ pub enum Condition {
         players: Players,
         at_least: u8,
     },
+    /// "If you controlled it": each of the objects is, or was as it last existed on the
+    /// battlefield, controlled by one of the players. An object an earlier instruction moved
+    /// is read from its last known information ([CR 608.2h]): "if it's no longer in that zone,
+    /// or if the effect has moved it from a public zone to a hidden zone, the effect uses the
+    /// object's last known information." Unyielding Gatekeeper and Hotshot Investigators.
+    ///
+    /// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
+    WasControlledBy(Objects, &'static Players),
 }
 
 impl Condition {
@@ -266,7 +274,8 @@ impl Condition {
             | Condition::Cast(objects)
             | Condition::Monstrous(objects)
             | Condition::Renowned(objects)
-            | Condition::Paired(objects) => objects.needs_a_resolution(),
+            | Condition::Paired(objects)
+            | Condition::WasControlledBy(objects, _) => objects.needs_a_resolution(),
             Condition::Not(condition) => condition.needs_a_resolution(),
             Condition::All(conditions) | Condition::Any(conditions) => {
                 let mut i = 0;
@@ -317,6 +326,7 @@ impl Condition {
             | Condition::Monstrous(objects)
             | Condition::Renowned(objects)
             | Condition::Paired(objects)
+            | Condition::WasControlledBy(objects, _)
             | Condition::HasChosenName(objects) => objects.names_paid(),
             Condition::Not(condition) => condition.names_paid(),
             Condition::All(conditions) | Condition::Any(conditions) => {
@@ -357,6 +367,7 @@ impl Condition {
                 | Condition::Monstrous(_)
                 | Condition::Renowned(_)
                 | Condition::Paired(_)
+                | Condition::WasControlledBy(..)
                 | Condition::HasChosenName(_)
                 | Condition::WonFlip
                 | Condition::WonClash

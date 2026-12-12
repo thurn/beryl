@@ -503,7 +503,7 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
         if auras && from == Zone::Graveyard {
             unattach_from(s, slot);
         }
-        let down = (from == Zone::Stack && entry.face == FaceIx::DOWN).then(|| face_down(s, slot));
+        let down = (from == Zone::Stack && entry.face.is_face_down()).then(|| face_down(s, slot));
         s.move_object(sink, slot, dest, place)?;
         if dest == Zone::Battlefield {
             let permanent = s

@@ -8,7 +8,6 @@ use std::cell::OnceCell;
 use crate::bitboard::Bitboard;
 use crate::layout::Layout;
 use crate::state::{State, Zone};
-use vellum_card::FaceIx;
 
 /// Collapses interchangeable objects to one candidate each, the lowest slot (§7.2): objects
 /// that differ only in their incarnation and timestamp lead to the same game. Everything
@@ -70,7 +69,7 @@ pub fn collapse_in_order<L: Layout>(
         // The signature holds the card, so objects of other cards are told apart without
         // building theirs.
         let of_card = |k: L::Slot| s.definition(k).key() == s.definition(slot).key();
-        if s.object(slot).face() == FaceIx::DOWN || !kept.any(of_card) {
+        if s.object(slot).face().is_face_down() || !kept.any(of_card) {
             kept.insert(slot);
             continue;
         }

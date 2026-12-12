@@ -13,7 +13,7 @@ use crate::state::State;
 use crate::table::{Capability, GameTable};
 
 use super::ways::{Ways, can_fuse};
-use super::{From, Situation, has_morph, refused};
+use super::{From, Situation, face_down_face, refused};
 
 /// Whether the card could be cast fused or face down at this time. Keep these checks out
 /// of the scan of potential spells in a game that has neither keyword.
@@ -32,7 +32,7 @@ pub(super) fn in_time<L: Layout, const TARGETS: bool>(
     from: From,
 ) -> bool {
     (t.can(Capability::Morph)
-        && has_morph(def.front())
+        && face_down_face(def.front()).is_some()
         && super::in_time(s, t, now, &FACE_DOWN, from))
         || (can_fuse(s, def, now.player, slot)
             && super::in_time(s, t, now, def.face(FaceIx::FUSED), from))
@@ -105,11 +105,11 @@ pub(super) fn casts<L: Layout>(
     def: &CardDef,
     ways: Ways,
 ) -> impl Iterator<Item = (FaceIx, Castings)> {
-    let morph =
-        t.can(Capability::Morph) && ways.plain && !ways.alternative && has_morph(def.front());
+    let down = face_down_face(def.front());
+    let morph = t.can(Capability::Morph) && ways.plain && !ways.alternative && down.is_some();
     let fuse = can_fuse(s, def, player, slot);
     [
-        (morph, FaceIx::DOWN, Castings::NONE),
+        (morph, down.unwrap_or(FaceIx::DOWN), Castings::NONE),
         (fuse, FaceIx::FUSED, Castings::FUSE),
     ]
     .into_iter()

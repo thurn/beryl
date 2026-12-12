@@ -37,6 +37,11 @@ impl Effect {
                     player: Players::You,
                     ..
                 } | Effect::ManifestDread(Players::You)
+                    | Effect::Manifest(crate::Manifest {
+                        player: Players::You,
+                        cards: crate::Objects::LibraryTop { .. },
+                        ..
+                    })
             )
         })
     }
@@ -168,6 +173,7 @@ impl Effect {
             | Effect::DiscardUpTo { .. }
             | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
+            | Effect::Manifest(_)
             | Effect::Scry { .. }
             | Effect::Surveil { .. }
             | Effect::Explore(_)

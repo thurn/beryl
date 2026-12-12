@@ -46,7 +46,13 @@ pub fn manifest_dread<L: Layout>(
         None
     } else {
         let card = choices::pick(game, resolution, player, legal, prompt)?;
-        manifest(game, card, player)?;
+        manifest(
+            game,
+            card,
+            player,
+            vellum_card::FaceDownWay::Manifest,
+            false,
+        )?;
         Some(card)
     };
     let rest = top.filter(|slot| game.state.object(slot).zone() == Zone::Library);

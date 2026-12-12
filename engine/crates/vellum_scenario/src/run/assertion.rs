@@ -1,6 +1,6 @@
 //! Checks the facts a scenario asserts at an open decision or at the end of the game.
 
-use vellum_engine::card::{FaceIx, Types};
+use vellum_engine::card::Types;
 use vellum_engine::{Layout, Outcome, Seat, Step, Zone, ZoneKey, view};
 
 use super::Runner;
@@ -56,7 +56,7 @@ impl<L: Layout> Runner<L> {
                 card,
                 count,
             } => tally(
-                self.permanent_count(player, card, |slot| s.object(slot).face() == FaceIx::DOWN),
+                self.permanent_count(player, card, |slot| s.object(slot).face().is_face_down()),
                 count,
             ),
             Assertion::Attacking {

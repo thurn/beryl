@@ -355,7 +355,7 @@ impl<L: Layout> Board<'_, L> {
     pub fn set_face(&mut self, slot: L::Slot, face: FaceIx) {
         debug_assert_eq!(self.0.object(slot).zone, Zone::Battlefield);
         self.0.object_mut(slot).face = face;
-        if face == FaceIx::DOWN {
+        if face.is_face_down() {
             let controller = self.0.object(slot).base_controller;
             for other in self.0.players().without(controller).in_seat_order() {
                 self.0.knowledge[other.index()].remove(slot);

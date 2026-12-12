@@ -704,6 +704,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::GetEmblem { player, .. }
         | Effect::Amass { player, .. }
         | Effect::ManifestDread(player)
+        | Effect::Manifest(crate::Manifest { player, .. })
         | Effect::FlipCoin(player)
         | Effect::WinGame(player)
         | Effect::TakeDesignation { player, .. }

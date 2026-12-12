@@ -107,7 +107,7 @@ impl<'a, L: Layout> Observation<'a, L> {
         let mut o = self.state.object(slot).clone();
         if !self.knows(slot) {
             o.card = L::Card::FIRST;
-            if o.face != FaceIx::DOWN {
+            if !o.face.is_face_down() {
                 o.face = FaceIx::FRONT;
             }
         }
@@ -278,7 +278,7 @@ impl<'a, L: Layout> Observation<'a, L> {
     /// Face-down objects have publicly known characteristics. Other unknown cards have no
     /// visible characteristics to match.
     pub fn matches(&self, t: &GameTable, filter: &Filter, slot: L::Slot, words: &Words) -> bool {
-        (self.knows(slot) || self.state.object(slot).face == FaceIx::DOWN)
+        (self.knows(slot) || self.state.object(slot).face.is_face_down())
             && filter.matches(self.state, t, slot, self.viewer, words)
     }
 
@@ -539,7 +539,7 @@ impl<L: Layout> State<L> {
     /// if it was cast face down at all.
     fn face_down_evidence(&self, slot: L::Slot) -> Option<FaceDownEvidence> {
         let o = self.object(slot);
-        if o.face != FaceIx::DOWN {
+        if !o.face.is_face_down() {
             return None;
         }
         // A card cast through Illusionary Mask remembers that it turns face up as it is used,
@@ -572,7 +572,7 @@ impl FaceDownEvidence {
             Self::Morph => front
                 .casting
                 .iter()
-                .any(|option| matches!(option, vellum_card::CastingOption::Morph(_))),
+                .any(|option| option.face_down_cast().is_some()),
             Self::Creature => front.types.intersects(vellum_card::Types::CREATURE),
         }
     }

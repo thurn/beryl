@@ -87,7 +87,7 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
     if def.shape == crate::definition::Shape::Designation(crate::PlayerDesignation::CitysBlessing) {
         return "You have the city's blessing for the rest of the game.".to_owned();
     }
-    let fuse = def.shape.has_fuse() && face != FaceIx::DOWN && face != FaceIx::FUSED;
+    let fuse = def.shape.has_fuse() && !face.is_face_down() && face != FaceIx::FUSED;
     let name = def.face_name(face);
     let face = def.face(face);
     let mut ctx = Ctx::of_face(face, name);
@@ -465,6 +465,15 @@ pub fn render_casting_option(def: &CardDef, face: FaceIx, option: CastingOption)
         .or_else(|| casting_line(&mut ctx, types, option, false))
 }
 
+/// The keyword line of a face-down cast, "Morph {2}{W}{W}" or "Disguise—Discard a card.".
+fn face_down_line(ctx: &mut Ctx, keyword: &str, cost: Cost) -> String {
+    if cost.parts().is_empty() {
+        format!("{keyword} {}", mana_text(cost.mana))
+    } else {
+        format!("{keyword}—{}.", capitalized(&ctx.cost_text(&cost)))
+    }
+}
+
 /// The mana two mana abilities add together, when Oracle text prints them as one: the same
 /// cost, the same amount and no restriction, as "{T}: Add {W} or {U}." says either
 /// ([CR 106.3](https://yawgatog.com/resources/magic-rules/#R1063)).
@@ -605,14 +614,9 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
         CastingOption::Overload { cost, .. } => (false, format!("Overload {}", mana_text(cost))),
         // CR 702.140a: "Mutate [cost]", the first line of a mutating creature card.
         CastingOption::Mutate { cost, .. } => (true, format!("Mutate {}", mana_text(cost))),
-        CastingOption::Morph(cost) => {
-            let line = if cost.parts().is_empty() {
-                format!("Morph {}", mana_text(cost.mana))
-            } else {
-                format!("Morph—{}.", capitalized(&ctx.cost_text(&cost)))
-            };
-            (false, line)
-        }
+        CastingOption::Morph(cost) => (false, face_down_line(ctx, "Morph", cost)),
+        CastingOption::Megamorph(cost) => (false, face_down_line(ctx, "Megamorph", cost)),
+        CastingOption::Disguise(cost) => (false, face_down_line(ctx, "Disguise", cost)),
         CastingOption::Dash(cost) => (
             false,
             format!(

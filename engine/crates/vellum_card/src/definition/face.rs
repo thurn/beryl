@@ -3,7 +3,7 @@
 
 use crate::ability::{Ability, AbilityKind};
 use crate::characteristics::{Colors, Keywords, Subtypes, Supertypes, Types};
-use crate::cost::{CastingOption, Castings, CostPart};
+use crate::cost::{CastingOption, Castings, Cost, CostPart};
 use crate::definition::{CardDef, FaceIx, Shape, card};
 use crate::effect::CopyException;
 use crate::index::{AbilityIx, GrantIx};
@@ -437,12 +437,24 @@ impl Face {
 /// effect that put it onto the battlefield face down": "a 2/2 face-down creature with no text,
 /// no name, no subtypes, and no mana cost." These are its copiable values, applied in layer 1b
 /// ([CR 613.2b](https://yawgatog.com/resources/magic-rules/#R6132b)): "Face-down spells and
-/// permanents have their characteristics modified as defined in rule 708.2." The only
-/// face-down permanents are manifested ones (CR 701.40a), which list the same values.
+/// permanents have their characteristics modified as defined in rule 708.2." A manifested
+/// permanent (CR 701.40a) and a morph or megamorph spell list the same values.
 pub static FACE_DOWN: Face = Face {
     types: Types::CREATURE,
     power: Some(2),
     toughness: Some(2),
+    ..Face::EMPTY
+};
+
+/// What a cloaked or disguised permanent is, the face [`FaceIx::DOWN_WARD`]: [`FACE_DOWN`]'s
+/// values with ward {2} ([CR 702.168b](https://yawgatog.com/resources/magic-rules/#R702168b)):
+/// "It becomes a 2/2 face-down creature card with ward {2}, no name, no subtypes, and no mana
+/// cost."
+pub static FACE_DOWN_WARD: Face = Face {
+    types: Types::CREATURE,
+    power: Some(2),
+    toughness: Some(2),
+    abilities: &[Ability::ward(Cost::mana(ManaCost::generic(2)))],
     ..Face::EMPTY
 };
 

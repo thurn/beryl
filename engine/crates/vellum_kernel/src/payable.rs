@@ -267,7 +267,7 @@ pub(crate) fn check(def: &CardDef) -> Result<(), Unpayable> {
             }
         }
         let options = face.casting.iter().flat_map(|option| {
-            if let vellum_card::CastingOption::Morph(cost) = option {
+            if let Some((cost, _)) = option.face_down_cast() {
                 cost.parts()
             } else {
                 option.parts()

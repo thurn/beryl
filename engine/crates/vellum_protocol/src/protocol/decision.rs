@@ -61,7 +61,11 @@ impl From<CastingOption> for CastingName {
             CastingOption::Alternative { .. } => CastingName::Alternative,
             CastingOption::Escape { .. } => CastingName::Escape,
             CastingOption::Mutate { .. } => CastingName::Mutate,
-            CastingOption::Morph(_) => CastingName::Morph,
+            // A megamorph cost is a morph cost (CR 702.37b), and disguise is the same face-down
+            // cast with ward {2}: the client shows each as a face-down cast.
+            CastingOption::Morph(_) | CastingOption::Megamorph(_) | CastingOption::Disguise(_) => {
+                CastingName::Morph
+            }
             CastingOption::Fuse => CastingName::Fuse,
             CastingOption::Prototype { .. } => CastingName::Prototype,
             CastingOption::Miracle(_) => CastingName::Miracle,

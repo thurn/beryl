@@ -1371,7 +1371,9 @@ impl Expert<'_> {
                 | CastingOption::Emerge { cost: c, .. }
                 | CastingOption::Bestow(c)
                 | CastingOption::Disturb(c) => cost = i32::from(c.mana_value()),
-                CastingOption::Morph(_) => cost = 3,
+                CastingOption::Morph(_)
+                | CastingOption::Megamorph(_)
+                | CastingOption::Disguise(_) => cost = 3,
                 CastingOption::Fuse | CastingOption::Prototype { .. } => (),
             }
         }

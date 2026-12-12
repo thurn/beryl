@@ -399,7 +399,7 @@ fn apply_layers<L: Layout>(
         let copy = object.flags().has(Flag::Copy);
         let counters = object.counters();
         has_pt_counters |= counters.plus_one != counters.minus_one;
-        if object.face() == FaceIx::DOWN {
+        if object.face().is_face_down() {
             face_down.insert(slot);
         }
         let what = s.definition(slot);

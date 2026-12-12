@@ -34,8 +34,6 @@ pub use crate::store::{Duration, Stored};
 pub use crate::trackers::{Count, GameFlag, Tracked, Tracker, Trackers, TurnFlag};
 pub use crate::turn::Turn;
 
-use vellum_card::FaceIx;
-
 use crate::bitboard::Bitboard;
 use crate::decision::Outcome;
 use crate::event::{Listens, Replaces};
@@ -635,7 +633,7 @@ impl<L: Layout> State<L> {
         let def = t.def(self.card(slot));
         let object = self.object(slot);
         match object.face {
-            FaceIx::DOWN => def.name,
+            face if face.is_face_down() => def.name,
             _ if object.zone != Zone::Stack
                 && matches!(def.shape, vellum_card::definition::Shape::Split { .. }) =>
             {

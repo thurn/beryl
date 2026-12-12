@@ -38,6 +38,7 @@ impl Filter {
             | Filter::PowerLessThanThis
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::FaceDown
             | Filter::InZone(_) => {}
             Filter::Whose(players) | Filter::Owned(players) | Filter::RingBearer(players) => {
                 players.walk(visit);
@@ -213,6 +214,10 @@ impl Condition {
             | Condition::Paired(objects)
             | Condition::HasChosenName(objects) => {
                 objects.walk(visit);
+            }
+            Condition::WasControlledBy(objects, players) => {
+                objects.walk(visit);
+                players.walk(visit);
             }
             Condition::MeldPair(partner) => partner.walk(visit),
             Condition::Not(condition) => condition.walk(visit),

@@ -1,6 +1,6 @@
 //! Records what an oracle exporter needs about the position before each scripted action.
 
-use vellum_engine::card::{FaceIx, Purpose, Types};
+use vellum_engine::card::{Purpose, Types};
 use vellum_engine::chance::Random;
 use vellum_engine::event::Event;
 use vellum_engine::state::{CastStep, Pending};
@@ -142,14 +142,14 @@ impl<L: Layout> Runner<L> {
             .s
             .battlefield()
             .iter()
-            .filter(|&&slot| self.s.object(slot).face() == FaceIx::DOWN)
+            .filter(|&&slot| self.s.object(slot).face().is_face_down())
             .map(|&slot| self.name(slot))
             .collect();
         let morphed = self
             .s
             .battlefield()
             .iter()
-            .filter(|&&slot| self.s.object(slot).face() == FaceIx::DOWN && self.s.morphed(slot))
+            .filter(|&&slot| self.s.object(slot).face().is_face_down() && self.s.morphed(slot))
             .map(|&slot| self.name(slot))
             .collect();
         let creatures = self.creature_counts(step);

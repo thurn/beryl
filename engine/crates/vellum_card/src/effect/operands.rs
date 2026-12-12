@@ -236,6 +236,12 @@ impl Effect {
             // This object, and the partner it melds with.
             Effect::Meld(partner) => Operands::of_objects(&Objects::This).filter(Some(partner)),
             // The player who will control the permanents.
+            Effect::Manifest(super::Manifest {
+                player, cards, ..
+            }) => Operands {
+                players: Some(player),
+                ..Operands::of_objects(cards)
+            },
             Effect::ReturnTransformed { cards: objects, under }
             | Effect::PutOntoBattlefield(PutOnto { objects, under, .. }) => Operands {
                 others: under.as_ref(),

@@ -4,7 +4,7 @@
 mod bestow;
 mod face;
 pub use bestow::BESTOW_ENCHANT;
-pub use face::{FACE_DOWN, Face, FaceAbility, FaceUse, FlavorWord, ObjectAbility};
+pub use face::{FACE_DOWN, FACE_DOWN_WARD, Face, FaceAbility, FaceUse, FlavorWord, ObjectAbility};
 
 /// How a card's printed characteristics are divided. Sagas, Classes, Cases and levelers
 /// have one face with abilities that depend on counters or designations. A prototype card is
@@ -142,10 +142,15 @@ impl CardDef {
     }
 
     /// The face at `face`, or for [`FaceIx::DOWN`] the characteristics every face-down
-    /// permanent has, [`FACE_DOWN`].
+    /// permanent has, [`FACE_DOWN`], and for [`FaceIx::DOWN_WARD`] those of a cloaked or
+    /// disguised one, [`FACE_DOWN_WARD`].
     pub fn face(&self, face: FaceIx) -> &'static Face {
-        if face == FaceIx::DOWN {
-            return &FACE_DOWN;
+        if face.is_face_down() {
+            return if face == FaceIx::DOWN_WARD {
+                &FACE_DOWN_WARD
+            } else {
+                &FACE_DOWN
+            };
         }
         &self.faces[usize::from(face.0)]
     }
@@ -219,6 +224,22 @@ impl FaceIx {
     /// out." Its characteristics are [`FACE_DOWN`]'s, whichever card it is, so every reader
     /// of [`CardDef::face`] sees what a face-down permanent has.
     pub const DOWN: FaceIx = FaceIx(u8::MAX);
+    /// Face down with ward {2}: a cloaked permanent
+    /// ([CR 701.58a](https://yawgatog.com/resources/magic-rules/#R70158a)): "To cloak a card,
+    /// turn it face down. It becomes a 2/2 face-down creature card with ward {2}, no name, no
+    /// subtypes, and no mana cost." A card cast with disguise is the same
+    /// ([CR 702.168a](https://yawgatog.com/resources/magic-rules/#R702168a)): "You may cast
+    /// this card as a 2/2 face-down creature with ward {2}, no name, no subtypes, and no mana
+    /// cost by paying {3} rather than paying its mana cost." Its characteristics are
+    /// [`FACE_DOWN_WARD`]'s. Every test of whether a face is down asks
+    /// [`FaceIx::is_face_down`], which this face and [`FaceIx::DOWN`] both answer.
+    pub const DOWN_WARD: FaceIx = FaceIx(u8::MAX - 1);
+
+    /// Whether this is a face-down face, [`FaceIx::DOWN`] or [`FaceIx::DOWN_WARD`].
+    #[inline]
+    pub const fn is_face_down(self) -> bool {
+        self.0 >= FaceIx::DOWN_WARD.0
+    }
 
     /// The index in [`CardDef::faces`], as wire formats write it.
     pub const fn get(self) -> u8 {
@@ -239,6 +260,26 @@ pub static FACE_DOWN_COPY: CardDef = CardDef {
     name: "",
     shape: Shape::Single,
     faces: std::slice::from_ref(&FACE_DOWN),
+    tokens: &[],
+};
+
+/// [`FACE_DOWN_COPY`]'s twin for a copy of a permanent whose face is [`FaceIx::DOWN_WARD`]:
+/// one face, [`FACE_DOWN_WARD`], whose ward {2} is one of the copiable values the cloak or
+/// disguise lists (CR 708.2, quoted at [`FACE_DOWN_COPY`]).
+pub static FACE_DOWN_WARD_COPY: CardDef = CardDef {
+    name: "",
+    shape: Shape::Single,
+    faces: std::slice::from_ref(&FACE_DOWN_WARD),
+    tokens: &[],
+};
+
+/// The card that holds [`FACE_DOWN_WARD`], so a game's table can number its ward ability and
+/// index the listener of a permanent whose face is [`FaceIx::DOWN_WARD`]. A table holds it only
+/// when some face of the game can be cast with disguise or cloaks a card.
+pub static FACE_DOWN_WARD_CARD: CardDef = CardDef {
+    name: "",
+    shape: Shape::Single,
+    faces: std::slice::from_ref(&FACE_DOWN_WARD),
     tokens: &[],
 };
 

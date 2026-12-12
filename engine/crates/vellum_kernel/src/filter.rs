@@ -191,7 +191,8 @@ impl Evaluate for Filter {
             | Filter::PowerLessThanThis
             | Filter::Unpaired
             | Filter::Renowned
-            | Filter::RingBearer(_) => combined(self, s, t, slot, you, words, x),
+            | Filter::RingBearer(_)
+            | Filter::FaceDown => combined(self, s, t, slot, you, words, x),
         }
     }
 }
@@ -252,6 +253,7 @@ fn combined<L: Layout>(
                 is_for(players, controller, you) && s.ring_bearer(controller) == Some(slot)
             }
         }
+        Filter::FaceDown => s.object(slot).on_battlefield() && s.object(slot).face().is_face_down(),
         Filter::Any
         | Filter::Types(_)
         | Filter::Supertypes(_)
@@ -337,6 +339,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::Renowned
         | Filter::Unpaired
         | Filter::RingBearer(_)
+        | Filter::FaceDown
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
@@ -487,6 +490,7 @@ fn matches_printed(
         | Filter::Renowned
         | Filter::Unpaired
         | Filter::RingBearer(_)
+        | Filter::FaceDown
         | Filter::InZone(_) => false,
     }
 }
@@ -603,6 +607,7 @@ fn direct_mana_value_is(filter: &Filter) -> usize {
         | Filter::Renowned
         | Filter::Unpaired
         | Filter::RingBearer(_)
+        | Filter::FaceDown
         | Filter::ManaValueAtMostOf(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::InZone(_) => 0,

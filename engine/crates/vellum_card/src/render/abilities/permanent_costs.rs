@@ -84,6 +84,8 @@ const fn keyword(option: OptionKind) -> &'static str {
         OptionKind::Escape => "escape",
         OptionKind::Mutate => "mutate",
         OptionKind::Morph => "morph",
+        OptionKind::Megamorph => "megamorph",
+        OptionKind::Disguise => "disguise",
         OptionKind::Fuse => "fuse",
         OptionKind::Prototype => "prototype",
         OptionKind::Dash => "dash",

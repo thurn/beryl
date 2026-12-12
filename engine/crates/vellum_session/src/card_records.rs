@@ -79,7 +79,7 @@ pub(crate) fn shown_token_printing<L: Layout>(
     slot: L::Slot,
     object: &Object<L>,
 ) -> Option<Box<str>> {
-    if object.is_token() && object.face() != FaceIx::DOWN {
+    if object.is_token() && !object.face().is_face_down() {
         token_record_key(table.cards(), table.def(obs.card(slot)?))
     } else {
         None

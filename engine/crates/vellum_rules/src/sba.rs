@@ -762,7 +762,7 @@ pub(crate) fn reveal_face_down<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>) 
     s.reveal_face_down_components();
     let reveal = |s: &mut State<L>, sink: &mut Sink<L>, slot| {
         let object = s.object(slot);
-        if object.face() == crate::card::FaceIx::DOWN
+        if object.face().is_face_down()
             && let Some(owner) = object.owner()
         {
             s.reveal(sink, owner, slot);

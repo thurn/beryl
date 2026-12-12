@@ -32,6 +32,8 @@ pub(in crate::casting) fn x_range_start(face: &Face, costs: Castings, free: bool
                 | CastingOption::Flashback { .. }
                 | CastingOption::Mutate { .. }
                 | CastingOption::Morph(_)
+                | CastingOption::Megamorph(_)
+                | CastingOption::Disguise(_)
                 | CastingOption::Fuse
                 | CastingOption::Prototype { .. }
                 | CastingOption::Miracle(_)

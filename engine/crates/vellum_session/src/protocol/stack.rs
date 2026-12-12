@@ -51,6 +51,8 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
             | CastingOption::Flashback { .. }
             | CastingOption::Mutate { .. }
             | CastingOption::Morph(_)
+            | CastingOption::Megamorph(_)
+            | CastingOption::Disguise(_)
             | CastingOption::Fuse
             | CastingOption::Prototype { .. }
             | CastingOption::Miracle(_)

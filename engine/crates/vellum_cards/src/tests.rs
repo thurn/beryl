@@ -596,7 +596,7 @@ fn a_face_down_card_is_hidden_until_it_leaves() {
             .battlefield()
             .iter()
             .copied()
-            .find(|&slot| s.object(slot).face() == FaceIx::DOWN);
+            .find(|&slot| s.object(slot).face().is_face_down());
         if let Some(slot) = face_down {
             snapcaster = Some(slot);
             let det = Observation::new(s, Seat::P1).determinize(t, &mut SplitMix64::new(3));

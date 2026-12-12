@@ -285,6 +285,7 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::Keyword(keyword) => crate::interpret::keyword::keyword(self, keyword)?,
             Effect::Mutate(objects) => crate::objects::mutate::instruction(self, objects)?,
             Effect::ManifestDread(players) => manifest_dread::instruction(self, players)?,
+            Effect::Manifest(m) => crate::actions::manifest::instruction(self, m)?,
             Effect::Amass {
                 player,
                 army,

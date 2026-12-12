@@ -5,10 +5,10 @@
 //! cycling cost that sacrifices a permanent or pays life.
 
 use vellum_engine::Layout;
+use vellum_engine::card::Types;
 use vellum_engine::card::{
     Ability, Behavior, CostAction, CostPart, Effect, Found, Players, Subject, TriggerEvent,
 };
-use vellum_engine::card::{FaceIx, Types};
 use vellum_engine::event::EventKind;
 use vellum_engine::filter::Filter;
 
@@ -57,7 +57,7 @@ impl<L: Layout> Policy<'_, L> {
                 return false;
             };
             let face = self.obs.object(slot).face();
-            if face == FaceIx::DOWN {
+            if face.is_face_down() {
                 return false;
             }
             self.t.def(card).face(face).abilities.iter().any(|ability| {

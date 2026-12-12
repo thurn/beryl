@@ -2,7 +2,7 @@
 //! ability defines them.
 
 use vellum_card::Modification;
-use vellum_engine::card::{FaceIx, Types};
+use vellum_engine::card::Types;
 use vellum_engine::{GameTable, Layout, Observation, Zone};
 
 use super::PowerToughness;
@@ -18,7 +18,7 @@ fn of<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> Optio
     if !matches!(
         o.zone(),
         Zone::Graveyard | Zone::Stack | Zone::Exile | Zone::Hand
-    ) || o.face() == FaceIx::DOWN
+    ) || o.face().is_face_down()
     {
         return None;
     }
