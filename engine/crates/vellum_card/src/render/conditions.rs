@@ -2,12 +2,11 @@
 
 use super::Ctx;
 use super::filters::{Kind, zone_name};
-use super::words::{be, how_many, list, starting, was};
+use super::words::{be, how_many, list, starting};
 use crate::CounterKind;
 use crate::effect::{Amount, Comparison, Condition, Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
-use crate::target::TargetKind;
 use designations::holding;
 pub(super) use designations::{taking, time_of_day};
 
@@ -18,6 +17,7 @@ const ECHO_DUE: &str =
 mod controls;
 mod designations;
 mod fewest;
+mod is;
 mod turn_history;
 
 impl Ctx {
@@ -193,73 +193,6 @@ impl Ctx {
             "there is {} in {whose} graveyard",
             list(&cards, "and")
         ))
-    }
-
-    /// "If that artifact is an Equipment", "if it's a land card": a permanent target said
-    /// before is "that [kind]", and a card is "it".
-    fn is_condition(&mut self, objects: Objects, filter: Filter) -> String {
-        // "If this creature isn't saddled": a status said by its adjective alone. Oracle says
-        // "is untapped" rather than "isn't tapped".
-        if let Filter::Not(inner) = filter
-            && *inner != Filter::Tapped
-            && let Some(adjective) = self.noun(*inner, Kind::Permanent).adjectives_only()
-        {
-            return format!("{} isn't {adjective}", self.objects(objects));
-        }
-        let permanent = match objects {
-            Objects::Target(n) => self
-                .targets
-                .get(n.index())
-                .copied()
-                .filter(|spec| spec.kind == TargetKind::Permanent),
-            Objects::This
-            | Objects::AttachedTo
-            | Objects::Those
-            | Objects::Each
-            | Objects::LastOfThose
-            | Objects::TriggeredOn
-            | Objects::TriggeredOnIn(_)
-            | Objects::ExiledWithThis
-            | Objects::Pair
-            | Objects::LibraryTop { .. }
-            | Objects::Matching(..)
-            | Objects::ExceptThose(_)
-            | Objects::PutOntoBattlefieldWithThis
-            | Objects::Convoked
-            | Objects::DrawnThisTurn(_)
-            | Objects::Carried
-            | Objects::CarriedYouControl
-            | Objects::All { .. }
-            | Objects::InZoneOf { .. }
-            | Objects::CardsIn { .. }
-            | Objects::Everywhere(_)
-            | Objects::Paid(_)
-            | Objects::Other(_) => None,
-        };
-        let (what, kind) = match permanent {
-            Some(spec) => {
-                let head = self.noun(kind_of(spec.filter), Kind::Permanent);
-                (
-                    format!("that {}", head.singular(Kind::Permanent)),
-                    Kind::Permanent,
-                )
-            }
-            None => (self.objects(objects), Kind::Card(None)),
-        };
-        let noun = self.noun(filter, kind);
-        let noun = noun
-            .adjectives_only()
-            .unwrap_or_else(|| noun.indefinite(kind));
-        // "If it was a permanent card": the card the instruction before moved is no longer
-        // where it was, so its condition is said in the past.
-        let moved =
-            objects == Objects::Those && permanent.is_none() && self.done_this_way.is_some();
-        let verb = if moved {
-            was(&what, self.is_plural(objects))
-        } else {
-            be(&what, self.is_plural(objects), true)
-        };
-        format!("{verb} {noun}")
     }
 
     /// What a condition about whether objects are somewhere is about: "it" for the object the
@@ -661,7 +594,7 @@ impl Ctx {
 
 /// The part of a target's filter that names what kind of object it is, for "that artifact":
 /// its card types, without "with mana value X or less" or who controls it.
-fn kind_of(filter: Filter) -> Filter {
+pub(super) fn kind_of(filter: Filter) -> Filter {
     filter.conjunction().map_or(filter, |parts| {
         parts
             .iter()
