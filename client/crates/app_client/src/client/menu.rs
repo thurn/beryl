@@ -279,7 +279,7 @@ impl Client {
         }
         if matches!(previous, Some(Location::Start(_))) {
             if sheet.is_none()
-                && (self.features.sheet.is_some() || self.features.screen != Screen::Start)
+                && (self.features.sheet.is_some() || !matches!(next, Some(Location::Start(_))))
             {
                 menu.covered = Some(old);
                 return None;
@@ -329,7 +329,7 @@ impl Client {
                 || element.role == Role::Custom("section")
         });
         let popup = self.layer.menu_open();
-        let entered = if self.features.screen == Screen::Start {
+        let entered = if self.features.screen == menu.page.screen() {
             menu.arriving.take().or_else(|| {
                 if self.features.sheet.is_none() {
                     menu.covered.take()
