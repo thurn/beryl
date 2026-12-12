@@ -335,11 +335,6 @@
     "seat": 0
   },
   {
-    "seed": 23,
-    "deck": "legacy-doomsday",
-    "seat": 1
-  },
-  {
     "seed": 25,
     "deck": "forgetful-fish",
     "seat": 0
@@ -498,11 +493,6 @@
     "seed": 32,
     "deck": "dimir-hogaak",
     "seat": 0
-  },
-  {
-    "seed": 32,
-    "deck": "dimir-hogaak",
-    "seat": 1
   },
   {
     "seed": 34,
@@ -990,11 +980,6 @@
     "seat": 1
   },
   {
-    "seed": 70,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
     "seed": 78,
     "deck": "forgetful-fish",
     "seat": 1
@@ -1340,11 +1325,6 @@
     "seat": 0
   },
   {
-    "seed": 97,
-    "deck": "legacy-omni-aluren",
-    "seat": 1
-  },
-  {
     "seed": 118,
     "deck": "forgetful-fish",
     "seat": 0
@@ -1528,11 +1508,6 @@
     "seed": 134,
     "deck": "forgetful-fish",
     "seat": 0
-  },
-  {
-    "seed": 137,
-    "deck": "forgetful-fish",
-    "seat": 1
   },
   {
     "seed": 126,
