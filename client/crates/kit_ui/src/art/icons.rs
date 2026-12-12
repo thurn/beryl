@@ -4,9 +4,9 @@ use kit_base::atlas::IconId;
 use kit_base::atlas::artwork::{Artwork, Fill, Outline, Shape};
 
 use crate::widgets::icons::{
-    BOOK, BUG, BUTTON_SIDE, CHAIN, CLOSE, EARTHBEND, FULL_CONTROL, FULL_CONTROL_SIDE, GEAR, INFO,
-    LOCK, LOCK_SIDE, LOG, MENU, MINUS, MONSTROUS, PASS_ON, PHASE_SIDE, PHASES, PLUS, SPEAKER,
-    SPEAKER_OFF, STEPS, STEPS_OUTLINED, UNDO, WARP, WHOLE,
+    BOOK, BUG, BUTTON_SIDE, CHAIN, CLOSE, EARTHBEND, EXIT, FULL_CONTROL, FULL_CONTROL_SIDE, GEAR,
+    GLINT, INFO, LOCK, LOCK_SIDE, LOG, MENU, MINUS, MONSTROUS, PASS_ON, PHASE_SIDE, PHASES, PLUS,
+    SPEAKER, SPEAKER_OFF, STEPS, STEPS_OUTLINED, UNDO, WARP, WHOLE,
 };
 
 /// The view box of the web's 24-unit icons.
@@ -128,7 +128,7 @@ const PEAK: [Shape; 3] = [
 ];
 
 /// The count of widget icons, whose IDs precede feature-supplied icons.
-pub const COUNT: u16 = 49;
+pub const COUNT: u16 = 51;
 
 /// Every widget icon, in ID order.
 pub const ALL: [Artwork; COUNT as usize] = [
@@ -584,4 +584,17 @@ pub const ALL: [Artwork; COUNT as usize] = [
             ),
         ],
     },
+    button(
+        EXIT,
+        &[stroked(
+            "M12 7V2H2V22H12V17 M8 12H22 M17 7L22 12L17 17",
+            1.65,
+        )],
+    ),
+    button(
+        GLINT,
+        &[filled(
+            "M12 4 Q13 11 20 12 Q13 13 12 20 Q11 13 4 12 Q11 11 12 4Z",
+        )],
+    ),
 ];

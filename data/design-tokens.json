@@ -915,6 +915,14 @@
         "value": 8,
         "note": "The height of a popup above the controls it covers."
       },
+      "AMETHYST_EXIT": {
+        "value": 54,
+        "note": "The diameter of the exit button outside the card."
+      },
+      "AMETHYST_EXIT_INSET": {
+        "value": 30,
+        "note": "The clearance between the exit button and the safe edges."
+      },
       "AMETHYST_REFERENCE": {
         "value": 708.75,
         "note": "The card height at the reference desktop size of 1600 by 900."
@@ -2424,6 +2432,14 @@
       "AMETHYST_FALL": {
         "value": "linear-gradient(45deg, rgb(255 255 255 / 0%) 27%, #ffffff 37%, #ffffff 63%, rgb(255 255 255 / 0%) 73%)",
         "note": "The shorter stroke of a white check mark."
+      },
+      "AMETHYST_DIVIDER": {
+        "value": "linear-gradient(90deg, rgb(214 197 255 / 0%), #e4dfff 46%, #e4dfff 54%, rgb(214 197 255 / 0%))",
+        "note": "The tapered line under the wordmark."
+      },
+      "AMETHYST_GLINT": {
+        "value": "radial-gradient(ellipse 50% 50% at 50% 50%, #f4f2fa, rgb(142 92 255 / 88%) 14%, rgb(142 92 255 / 25%) 42%, rgb(142 92 255 / 0%))",
+        "note": "The violet halo of the four-point glint."
       },
       "AMETHYST_RULE": {
         "value": "linear-gradient(90deg, rgb(214 197 255 / 60%), rgb(214 197 255 / 0%))",

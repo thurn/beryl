@@ -25,6 +25,13 @@ pub fn stub_client_icons(scale: f32, profiles: &kit_base::data::profiles::Profil
 }
 
 impl Page {
+    /// The optional first script font that the replay registered with the
+    /// text shaper. A host drawing this page needs it in its glyph atlas too.
+    #[must_use]
+    pub fn replay_font(&self) -> Option<std::sync::Arc<Vec<u8>>> {
+        self.fallback_font.clone()
+    }
+
     /// The same page at its start, with the atlas and face layers empty until a host that
     /// draws supplies its uploads.
     #[must_use]

@@ -133,6 +133,12 @@ impl Client {
         let Some(parent) = self.menu_page() else {
             return false;
         };
+        if action == MenuAction::Quit {
+            if parent == Page::Home && !self.quit_pending() {
+                self.requests.push_back(crate::command::Request::Quit);
+            }
+            return false;
+        }
         let Some(menu) = &mut self.features.menu else {
             return false;
         };
@@ -158,7 +164,7 @@ impl Client {
                 menu.page = page;
                 menu.arriving = Some(position);
             }
-            MenuAction::Preview => unreachable!(),
+            MenuAction::Preview | MenuAction::Quit => unreachable!(),
         }
         true
     }
@@ -216,6 +222,9 @@ impl Client {
             }
         } else {
             menu.restore(&mut self.layer, &Position::default());
+        }
+        if self.focus_shown() && self.features.sheet.is_none() {
+            self.layer.focus_tip();
         }
     }
 }

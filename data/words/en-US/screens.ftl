@@ -22,6 +22,9 @@ screen-single-player = Single Player
 # Composed: the manual table directory.
 screen-multiplayer = Multiplayer
 
+# Composed: the accessible name and tooltip for the desktop exit button.
+screen-quit-game = Quit Game
+
 # Composed: the application information page.
 screen-about = About
 

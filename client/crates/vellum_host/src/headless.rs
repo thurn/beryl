@@ -24,6 +24,10 @@ pub trait HeadlessPage: Sized {
     fn scale(&self) -> f32;
     /// The lights, shadow map and bloom the renderer draws the scene with.
     fn lighting(&self) -> Lighting;
+    /// The optional first script font, already used to shape this page.
+    fn replay_font(&self) -> Option<std::sync::Arc<Vec<u8>>> {
+        None
+    }
     fn frame(&mut self) -> &Frame;
     fn prepare_assets(&mut self, assets: &mut Assets, renderer: &mut Renderer);
 }
@@ -39,6 +43,10 @@ impl HeadlessPage for Page {
 
     fn lighting(&self) -> Lighting {
         self.data().lighting
+    }
+
+    fn replay_font(&self) -> Option<std::sync::Arc<Vec<u8>>> {
+        Page::replay_font(self)
     }
 
     fn frame(&mut self) -> &Frame {
@@ -75,6 +83,9 @@ impl<P: HeadlessPage> Headless<P> {
         let pixels = |points: f32| (points * scale).round().max(1.0) as u32;
         let target = Target::offscreen(&renderer, pixels(width), pixels(height));
         let assets = Assets::start(scans, ImageOrigin::Nowhere.origins(), || {});
+        if let Some(font) = page.replay_font() {
+            assets.register_replay_font(font);
+        }
         Ok(Self {
             page,
             renderer,

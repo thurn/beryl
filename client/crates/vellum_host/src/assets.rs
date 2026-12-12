@@ -287,6 +287,15 @@ impl Assets {
         self.cache_maintenance.observe(input);
     }
 
+    /// Replays register one optional font immediately after the bundled files.
+    /// The page has already registered it for layout, so only the worker needs it.
+    #[cfg(feature = "headless")]
+    pub(crate) fn register_replay_font(&self, bytes: Arc<Vec<u8>>) {
+        let first = u8::try_from(kit_base::typography::fonts::ALL.len())
+            .expect("the replay has a script font index");
+        self.glyphs.register_font(first, bytes);
+    }
+
     /// Registers a script font file at run time in the client's text shaper, the glyph worker,
     /// and the card-frame typesetters, returning the file index assigned to it.
     ///

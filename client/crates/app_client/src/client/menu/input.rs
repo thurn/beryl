@@ -209,6 +209,9 @@ impl Client {
                 self.menu_take_focus();
                 self.move_menu(nav);
                 self.reveal_layer_focus();
+                if self.features.sheet.is_none() {
+                    self.layer.focus_tip();
+                }
             }
             Nav::Inspect | Nav::Group(_) | Nav::Primary => {}
         }

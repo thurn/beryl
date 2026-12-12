@@ -7,12 +7,15 @@ mod options;
 pub use controls::{checkbox, disclosure, icon, info, section, text_field, with_help};
 pub use options::{list, option};
 
-use crate::element::{Align, Element, Justify, Overflow, Position, TextAlign, column, row, text};
-use crate::widgets::{button, screen::whole_window};
+use crate::element::{
+    Align, Element, Justify, Overflow, Position, Shown, TextAlign, column, row, text,
+};
+use crate::widgets::{button, icons, screen::whole_window};
 use kit_base::geometry::Window;
 use kit_base::paint::MenuSurface;
 use kit_base::tokens::{color, gradient, ratio, shadow, size, space, type_style};
 use kit_base::typography::TypeStyle;
+use kit_frame::frame::Role;
 
 /// The scroll position of this region belongs to the current menu page.
 pub const BODY: &str = "menu body";
@@ -89,7 +92,9 @@ impl Card {
         let gap = (self.height * ratio::AMETHYST_ACTION_GAP).min(free / (2.0 * spaces));
         let top = (self.height * ratio::AMETHYST_MASTHEAD)
             .min((free - spaces * gap).max(self.height * ratio::AMETHYST_SHORT_HEADER));
-        let inset = self.width * (1.0 - ratio::AMETHYST_ACTION_WIDTH) / 2.0;
+        let inset = (self.width * (1.0 - ratio::AMETHYST_ACTION_WIDTH) / 2.0
+            - size::AMETHYST_HAIRLINE)
+            .max(0.0);
         let header = column()
             .height(top - gap)
             .justify_content(Justify::Center)
@@ -101,7 +106,8 @@ impl Card {
                     .text_align(TextAlign::Center)
                     .fit(true)
                     .min_width(0.0),
-            );
+            )
+            .child(divider(inset, gap));
         let mut body = column().gap(gap).children(actions);
         body.style.padding = [gap, inset, gap, inset];
         self.assemble(header, body, None)
@@ -185,6 +191,28 @@ impl Card {
         root.style.padding = [safe.top, safe.right, safe.bottom, safe.left];
         whole_window(self.window.size, root)
     }
+}
+
+/// The divider sits above the first action without consuming space in the
+/// wordmark's line box. Its reflection never takes focus or a pointer hit.
+fn divider(inset: f32, gap: f32) -> Element {
+    let side = f32::from(icons::BUTTON_SIDE);
+    let mut glint = Element::new(Role::Icon)
+        .width(side)
+        .height(side)
+        .background_image(vec![gradient::AMETHYST_GLINT])
+        .color(color::AMETHYST_TEXT)
+        .passes(true);
+    glint.shows = Some(Shown::Icon(icons::GLINT, icons::BUTTON_SIDE));
+    row()
+        .position(Position::Absolute)
+        .inset([None, Some(inset), Some(gap), Some(inset)])
+        .height(size::AMETHYST_HAIRLINE)
+        .background_image(vec![gradient::AMETHYST_DIVIDER])
+        .align_items(Align::Center)
+        .justify_content(Justify::Center)
+        .passes(true)
+        .child(glint)
 }
 
 /// Use exactly the travel of the menu slider's larger thumb.

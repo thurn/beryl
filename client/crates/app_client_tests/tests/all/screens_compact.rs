@@ -593,6 +593,9 @@ fn menu_card_preserves_its_shape_and_touch_targets_across_rotation_and_insets() 
                 draw.texture_array() == kit_frame::frame::TextureArray::TableImages
             })
         );
+        if size != wide {
+            assert!(page.try_find("button \"Quit Game\"").is_err());
+        }
         let card = page.find("region \"menu\"").rect();
         assert!(inside_of(card, size, safe));
         assert!(

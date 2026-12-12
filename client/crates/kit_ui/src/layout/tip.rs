@@ -48,6 +48,17 @@ impl Layer {
         self.hover_target(row, wanted);
     }
 
+    /// Keyboard and controller focus can open the same hint as a pointer.
+    /// A change of focus also clears a former pointer target.
+    pub fn focus_tip(&mut self) {
+        let wanted = self.focused.and_then(|id| {
+            let node = self.find(id)?;
+            let tip = self.tooltip_of(&node.element.name, node.element.role)?;
+            Some((tip, id))
+        });
+        self.hover_target(None, wanted);
+    }
+
     /// Updates hover presentation from the pointer's already resolved screen node.
     pub fn hover_target(&mut self, row: Option<ElementId>, wanted: Option<(ElementId, ElementId)>) {
         if row != self.pointed {

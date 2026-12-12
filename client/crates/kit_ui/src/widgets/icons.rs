@@ -38,6 +38,10 @@ pub const MONSTROUS: IconId = IconId(47);
 /// A chain of three links, the corner badge of a permanent that skips its next untap step
 /// (`table::badges`). It stands for the blue chain MTG Arena draws across an exerted card.
 pub const CHAIN: IconId = IconId(48);
+/// A door and an outward arrow for leaving the application.
+pub const EXIT: IconId = IconId(49);
+/// A four-point reflection at the center of a divider.
+pub const GLINT: IconId = IconId(50);
 /// The corner badges' icons, each drawn at [`LOCK_SIDE`].
 pub const CORNER_MARKS: [IconId; 6] = [LOCK, BOOK, WARP, EARTHBEND, MONSTROUS, CHAIN];
 /// The atlas size of the corner badges' icons, in logical points: large enough that a

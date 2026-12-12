@@ -301,6 +301,32 @@ fn cards_show_the_scans_in_the_cache_prepared_on_other_threads() {
     );
 }
 
+// The layout checks use stub glyphs. Only a rendered frame can reveal that
+// the worker lacked the script font and supplied empty cells for every label.
+#[test]
+fn the_menu_picture_draws_the_replay_font() {
+    let (path, _) = written(&render(&[
+        "png",
+        "story/app_screens/amethyst",
+        "--locale",
+        "japanese",
+        "--size",
+        "1600x900",
+        "--font-scale",
+        "150",
+        "--region",
+        "676,375,248,45",
+    ]));
+    let label = image::open(path)
+        .expect("the middle of Single Player")
+        .into_rgb8();
+    let ink = label
+        .pixels()
+        .filter(|pixel| pixel.0.into_iter().all(|value| value > 210))
+        .count();
+    assert!(ink > 100, "the Japanese label drew {ink} pale pixels");
+}
+
 #[test]
 fn the_prompt_bar_draws_text_rasterized_on_another_thread() {
     let page = pages::page("pay-default", Side::YOU, SizeClass::Regular, WINDOW).expect("a page");

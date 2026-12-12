@@ -31,6 +31,7 @@ pub enum MenuAction {
     /// Only the story driver supplies this entry until the menu replaces Start.
     Preview,
     Visit(Page),
+    Quit,
     Back,
 }
 

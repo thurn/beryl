@@ -542,6 +542,15 @@ impl Scene {
         }
     }
 
+    /// The script font a real glyph worker needs to draw this scene.
+    #[must_use]
+    pub fn replay_font(&self) -> Option<Arc<Vec<u8>>> {
+        match self {
+            Self::Recording(page) => page.replay_font(),
+            Self::Story(scene) => scene.locale.font(),
+        }
+    }
+
     /// Reopens the atlas for real glyph and icon pages instead of the check driver's cells.
     #[must_use]
     pub fn with_host_atlas(self) -> Self {

@@ -54,6 +54,10 @@ impl HeadlessPage for PictureScene {
         self.scene.data().lighting
     }
 
+    fn replay_font(&self) -> Option<std::sync::Arc<Vec<u8>>> {
+        self.scene.replay_font()
+    }
+
     fn frame(&mut self) -> &Frame {
         let frame = self.scene.frame();
         let Some(layer) = self.floor else {

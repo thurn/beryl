@@ -629,3 +629,47 @@ fn a_page_exchange_keeps_one_panel_and_only_the_incoming_page_takes_input() {
     assert!(page.try_find("button \"Developer Tools\"").is_err());
     focused(&mut page, "About");
 }
+
+// Frame checks can see the exit and its hint but cannot observe whether a
+// repeated key produced a second platform request.
+#[test]
+fn the_exit_belongs_to_its_own_group_and_quits_once_on_release() {
+    use app_client::command::Request;
+
+    let mut page = home();
+    let exit = page.find("button \"Quit Game\"").rect();
+    assert!(exit.x > 1500.0 && exit.y >= 29.0);
+    assert!((exit.width - 54.0).abs() < 1.0);
+    let action = page.find("button \"Single Player\"").rect();
+    assert!((action.width - 398.0).abs() <= 2.0);
+    assert!((action.height - 71.0).abs() <= 1.0);
+    let next = page.find("button \"Multiplayer\"").rect();
+    assert!((next.y - action.y - action.height - 24.0).abs() <= 1.0);
+    for _ in 0..5 {
+        page.nav(Nav::Down);
+    }
+    focused(&mut page, "About");
+    page.key(KeyCode::Tab);
+    focused(&mut page, "Quit Game");
+    page.find("text \"tooltip Quit Game\"");
+    page.pad(PadEvent::Down(PadButton::RightShoulder));
+    page.pad(PadEvent::Up(PadButton::RightShoulder));
+    focused(&mut page, "Single Player");
+    assert!(page.try_find("text \"tooltip Quit Game\"").is_err());
+    page.move_to(Vec2::new(exit.x + 20.0, exit.y + 20.0));
+    page.still();
+    page.find("text \"tooltip Quit Game\"");
+    page.key(KeyCode::Tab);
+    focused(&mut page, "Quit Game");
+    key(&mut page, KeyCode::Enter, KeyPhase::Down);
+    key(&mut page, KeyCode::Enter, KeyPhase::Repeat);
+    assert!(!page.client_mut().quit_pending());
+    key(&mut page, KeyCode::Enter, KeyPhase::Up);
+    key(&mut page, KeyCode::Enter, KeyPhase::Up);
+    assert_eq!(
+        std::iter::from_fn(|| page.next_request())
+            .filter(|request| *request == Request::Quit)
+            .count(),
+        1
+    );
+}
