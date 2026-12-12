@@ -8,10 +8,11 @@ use kit_base::tokens::color;
 use kit_frame::frame::{Frame, LAYER_ELEMENTS, MenuFace, MenuPaint, StateBits};
 
 use crate::draw::Draws;
+use crate::enhanced::menu::Lighting;
 use crate::pipeline::{DEPTH, Pipelines};
 
-/// Clip bounds, face bounds, shape, light, base colour and display transform.
-type Instance = [[f32; 4]; 6];
+/// Clip bounds, face bounds, shape, state, colour, projection and contact light.
+type Instance = [[f32; 4]; 7];
 const STRIDE: u64 = size_of::<Instance>() as u64;
 
 pub(crate) struct Menu {
@@ -26,44 +27,7 @@ impl Menu {
             label: Some("Amethyst"),
             source: wgpu::ShaderSource::Wgsl(include_str!("menu.wgsl").into()),
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Amethyst menu faces"),
-            layout: None,
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: STRIDE,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x4, 1 => Float32x4, 2 => Float32x4,
-                        3 => Float32x4, 4 => Float32x4, 5 => Float32x4,
-                    ],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Always),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = pipeline(device, &shader, format, None, Pass::Baseline);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("menu face instances"),
             size: STRIDE * LAYER_ELEMENTS as u64,
@@ -79,19 +43,45 @@ impl Menu {
 
     pub(crate) fn write(&mut self, queue: &wgpu::Queue, frame: &Frame, display: [u32; 2]) {
         self.instances.clear();
-        self.instances.extend(
-            frame
-                .menu_faces
-                .iter()
-                .take(LAYER_ELEMENTS)
-                .map(|face| instance(face, display)),
-        );
+        let light = frame.menu_light.map_or([0.0; 3], |light| {
+            [light.position.x, light.position.y, light.intensity]
+        });
+        // Popup children rise from the list surface. The list itself sits
+        // above the page and casts onto any rows it overlaps.
+        let mut seat = 0.0;
+        for face in frame.menu_faces.iter().take(LAYER_ELEMENTS) {
+            if matches!(face.material, MenuSurface::Panel | MenuSurface::Popup) {
+                seat = 0.0;
+            }
+            self.instances.push(instance(face, display, light, seat));
+            if face.material == MenuSurface::Popup {
+                seat = face.elevation;
+            }
+        }
         queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&self.instances));
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass<'_>, index: usize, width: u32, height: u32) {
+    /// Project the whole stack in paint order for shadow and emission.
+    pub(crate) fn stack(&self, pass: &mut wgpu::RenderPass<'_>, pipeline: &wgpu::RenderPipeline) {
+        pass.set_pipeline(pipeline);
+        pass.set_vertex_buffer(0, self.buffer.slice(..));
+        pass.draw(0..6, 0..self.instances.len() as u32);
+    }
+
+    fn draw(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        index: usize,
+        width: u32,
+        height: u32,
+        lighting: Option<Lighting>,
+    ) {
         let start = index as u64 * STRIDE;
-        pass.set_pipeline(&self.pipeline);
+        if let Some(lighting) = lighting {
+            lighting.bind(pass);
+        } else {
+            pass.set_pipeline(&self.pipeline);
+        }
         pass.set_vertex_buffer(0, self.buffer.slice(start..start + STRIDE));
         pass.set_viewport(0.0, 0.0, width as f32, height as f32, 0.0, 1.0);
         // The vertex shader clips the expanded quad to the original list.
@@ -101,7 +91,76 @@ impl Menu {
     }
 }
 
-fn instance(face: &MenuFace, display: [u32; 2]) -> Instance {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pass {
+    Baseline,
+    Shadow,
+    Emission,
+    Lit,
+}
+
+/// All four passes use the same instance layout and rounded silhouette.
+pub(crate) fn pipeline(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    format: wgpu::TextureFormat,
+    layout: Option<&wgpu::PipelineLayout>,
+    pass: Pass,
+) -> wgpu::RenderPipeline {
+    let (vertex, fragment) = match pass {
+        Pass::Baseline => ("vs", "fs"),
+        Pass::Shadow => ("project", "cast_shadow"),
+        Pass::Emission => ("vs", "emit"),
+        Pass::Lit => ("vs", "shade"),
+    };
+    let cast = pass == Pass::Shadow;
+    let color = [Some(wgpu::ColorTargetState {
+        format,
+        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        write_mask: wgpu::ColorWrites::ALL,
+    })];
+    let targets: &[_] = if cast { &[] } else { &color };
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(fragment),
+        layout,
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some(vertex),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: STRIDE,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x4, 1 => Float32x4, 2 => Float32x4,
+                    3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
+                ],
+            })],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some(fragment),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets,
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: (pass != Pass::Emission).then_some(wgpu::DepthStencilState {
+            format: DEPTH,
+            depth_write_enabled: Some(cast),
+            depth_compare: Some(if cast {
+                wgpu::CompareFunction::Less
+            } else {
+                wgpu::CompareFunction::Always
+            }),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn instance(face: &MenuFace, display: [u32; 2], light: [f32; 3], seat: f32) -> Instance {
     let [width, height] = display.map(|pixels| pixels as f32 / face.scale);
     let rect = face.rect;
     let clip = face.clip.map_or([0.0, 0.0, width, height], |clip| {
@@ -135,8 +194,9 @@ fn instance(face: &MenuFace, display: [u32; 2]) -> Instance {
             f32::from(u8::from(disabled)),
             f32::from(u8::from(selected)),
         ],
-        [r, g, b, 1.0],
+        [r, g, b, face.glint],
         [2.0 / width, -2.0 / height, -1.0, 1.0],
+        [light[0], light[1], light[2], seat],
     ]
 }
 
@@ -148,12 +208,23 @@ impl Draws<'_> {
         pass: &mut wgpu::RenderPass<'_>,
         pipelines: &Pipelines,
         range: Range<u32>,
+        lighting: Option<Lighting>,
     ) -> u32 {
         let records = |pass: &mut wgpu::RenderPass<'_>, range| {
             self.record_part(
                 pass,
                 range,
-                |run| Some(&pipelines[run.pass as usize]),
+                |run| {
+                    Some(
+                        if let Some(lit) = lighting
+                            && run.vfx
+                        {
+                            lit.vfx
+                        } else {
+                            &pipelines[run.pass as usize]
+                        },
+                    )
+                },
                 (self.width, self.height),
             )
         };
@@ -170,7 +241,7 @@ impl Draws<'_> {
                 MenuPaint::Records(span) => calls += records(pass, span),
                 MenuPaint::Face(face) => {
                     if index < menu.instances.len() {
-                        menu.draw(pass, index, self.width, self.height);
+                        menu.draw(pass, index, self.width, self.height, lighting);
                         calls += 1;
                     } else {
                         calls += records(pass, face.paint.clone());

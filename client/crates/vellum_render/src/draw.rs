@@ -175,7 +175,7 @@ pub(crate) fn baseline_pass(
         multiview_mask: None,
     });
     count::begin(counter, &mut pass);
-    let draw_calls = draws.record_menu(&mut pass, pipelines, 0..draws.kept);
+    let draw_calls = draws.record_menu(&mut pass, pipelines, 0..draws.kept, None);
     count::end(counter, &mut pass);
     draw_calls
 }
@@ -188,7 +188,7 @@ pub(crate) fn over_pass(
     at: u32,
     view: &wgpu::TextureView,
     depth: &wgpu::TextureView,
-    pipelines: &Pipelines,
+    (pipelines, lighting): (&Pipelines, Option<crate::enhanced::menu::Lighting>),
     counter: Option<&FragmentCounter>,
 ) -> u32 {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -215,7 +215,7 @@ pub(crate) fn over_pass(
         multiview_mask: None,
     });
     count::begin(counter, &mut pass);
-    let calls = draws.record_menu(&mut pass, pipelines, at..draws.kept);
+    let calls = draws.record_menu(&mut pass, pipelines, at..draws.kept, lighting);
     count::end(counter, &mut pass);
     calls
 }

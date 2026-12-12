@@ -1,18 +1,20 @@
 //! The Enhanced tier's renderer (docs/vellum-3d.md, "The Enhanced tier"): the same draw list as
 //! the Baseline tier, drawn into a four-sample target and resolved, with a shadow map, lighting
-//! and bloom. Every pipeline it needs is made with it, at startup.
+//! and bloom. Menu pipelines are created on the first menu frame.
 //!
 //! A frame is drawn in four steps: the shadow map (`shadow::Shadow::draw`); the main pass over
 //! every record before the flat layer, multisampled and resolved into the frame's target; bloom
 //! (`bloom::Bloom::apply`), on the resolved picture; then the flat layer, in a pass of one sample
 //! that loads the resolved picture, with the Baseline tier's flat-layer pipelines, so that text
-//! and panels are drawn exactly as in Baseline.
+//! and ordinary panels are drawn exactly as in Baseline. A menu reuses the shadow
+//! map and blur textures after the table resolves, before drawing the flat layer.
 //!
 //! The shading of each step lives in a file of its own, Rust and WGSL alike: `shadow`,
 //! `light` and `bloom`.
 
 pub(crate) mod bloom;
 mod light;
+pub(crate) mod menu;
 mod shadow;
 pub(crate) mod vfx;
 
@@ -102,6 +104,7 @@ pub(crate) struct Enhanced {
     layout: wgpu::BindGroupLayout,
     shadow: Shadow,
     bloom: Bloom,
+    menu: Option<menu::Passes>,
     comparison: wgpu::Sampler,
     /// Bind group 1 for each of the renderer's slots, by `Slot::index`: each names the `Lit`
     /// in that slot's uniform buffer.
@@ -154,6 +157,7 @@ impl Enhanced {
             layout: lit_layout,
             shadow: Shadow::new(device, &uniforms, &tuning.enhanced.shadow_map),
             bloom: Bloom::new(device, format, layout, tuning.enhanced.bloom),
+            menu: None,
             comparison,
             groups: Vec::new(),
             targets: None,
@@ -278,6 +282,9 @@ impl Enhanced {
         draw_calls += self
             .bloom
             .apply(encoder, draws, view, self.vfx.bloom(), counter);
+        if let Some(menu) = draws.menu {
+            draw_calls += self.prepare_menu(device, encoder, menu, counter);
+        }
         if draws.frame.layer < draws.kept {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("flat layer"),
@@ -296,15 +303,24 @@ impl Enhanced {
                 multiview_mask: None,
             });
             count::begin(counter, &mut pass);
-            draw_calls += draws.record_with(&mut pass, |run| {
-                run.pass.is_layer().then(|| {
-                    if run.vfx {
-                        self.vfx.layer()
-                    } else {
-                        &layer[run.pass as usize]
-                    }
+            draw_calls += if let Some(lighting) = self.menu_lighting(draws) {
+                draws.record_menu(
+                    &mut pass,
+                    layer,
+                    draws.frame.layer..draws.kept,
+                    Some(lighting),
+                )
+            } else {
+                draws.record_with(&mut pass, |run| {
+                    run.pass.is_layer().then(|| {
+                        if run.vfx {
+                            self.vfx.layer()
+                        } else {
+                            &layer[run.pass as usize]
+                        }
+                    })
                 })
-            });
+            };
             count::end(counter, &mut pass);
         }
         draw_calls

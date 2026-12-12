@@ -417,7 +417,7 @@ fn an_icon_is_tinted_on_its_ink_and_empty_in_its_hole() {
 
 /// A pale label on a focused row, optionally under an opaque popup. Use the
 /// same physical sample points at both display scales.
-fn menu_row(renderer: &mut Renderer, glyph: Draw, scale: f32, popup: bool) -> Vec<u8> {
+fn menu_row(glyph: Draw, scale: f32, popup: bool, tier: Tier) -> Frame {
     use kit_base::geometry::Rect;
     use kit_base::paint::MenuSurface;
     use kit_frame::frame::{ElementId, NameRef, Place, Resolved, Role, StateBits};
@@ -435,7 +435,7 @@ fn menu_row(renderer: &mut Renderer, glyph: Draw, scale: f32, popup: bool) -> Ve
         height: 200.0 / scale,
     };
     let mut frame = Frame::with_capacity(2, 10, 64);
-    let mut builder = FrameBuilder::new(&mut frame, Tier::Baseline, crate::card());
+    let mut builder = FrameBuilder::new(&mut frame, tier, crate::card());
     builder.camera(camera());
     let (band, floor) = background([12, 16, 20]);
     builder.draw(band, floor);
@@ -480,7 +480,11 @@ fn menu_row(renderer: &mut Renderer, glyph: Draw, scale: f32, popup: bool) -> Ve
     if popup {
         face(&mut builder, MenuSurface::Popup, 2);
     }
-    let frame = builder.finish();
+    builder.finish();
+    frame
+}
+
+pub(super) fn render_menu(renderer: &mut Renderer, frame: &Frame) -> Vec<u8> {
     let mut target = Target::offscreen(renderer, SIDE, SIDE);
     renderer.render(frame, &mut target);
     renderer.read(&target)
@@ -505,8 +509,13 @@ fn menu_rims_stop_at_the_clip_and_a_popup_covers_the_sharp_label() {
     for limits in BOTH {
         let mut renderer = Renderer::headless(limits, crate::lighting()).expect("a GPU adapter");
         assert!(renderer.upload_page(&page));
-        for scale in [1.0, 2.0] {
-            let pixels = menu_row(&mut renderer, glyph, scale, false);
+        for (tier, scale) in [
+            (Tier::Baseline, 1.0),
+            (Tier::Baseline, 2.0),
+            (Tier::Enhanced, 1.0),
+            (Tier::Enhanced, 2.0),
+        ] {
+            let pixels = render_menu(&mut renderer, &menu_row(glyph, scale, false, tier));
             assert_near(at(&pixels, 34, 100), [12, 16, 20], 1, "outside the clip");
             let rim = at(&pixels, 100, 40);
             assert!(
@@ -515,7 +524,7 @@ fn menu_rims_stop_at_the_clip_and_a_popup_covers_the_sharp_label() {
             );
             let spill = at(&pixels, 100, 36);
             assert!(spill[2] > spill[0] + 10, "violet beyond the rim: {spill:?}");
-            let covered = menu_row(&mut renderer, glyph, scale, true);
+            let covered = render_menu(&mut renderer, &menu_row(glyph, scale, true, tier));
             let mut ink = 0;
             for y in 70..120 {
                 for x in 80..130 {
@@ -527,5 +536,102 @@ fn menu_rims_stop_at_the_clip_and_a_popup_covers_the_sharp_label() {
             }
             assert!(ink > 30, "glyph had only {ink} fully inked pixels");
         }
+    }
+}
+
+/// Pixels distinguish the local light, the blurred emission and the key's
+/// projected shadow. All three have identical semantic geometry.
+pub(super) fn raised_row() -> Frame {
+    use kit_base::paint::MenuSurface;
+    let mut frame = menu_row(
+        Draw::panel(
+            over(Vec2::ZERO, Vec2::ONE),
+            [0; 4],
+            [0; 4],
+            Vec2::ONE,
+            0.0,
+            0.0,
+        ),
+        1.0,
+        true,
+        Tier::Enhanced,
+    );
+    let row = &mut frame.menu_faces[1];
+    row.material = MenuSurface::Button;
+    row.elevation = 3.0;
+    row.focus_visible = true;
+    row.rect.y = 65.0;
+    row.rect.height = 70.0;
+    let panel = &mut frame.menu_faces[0];
+    panel.material = MenuSurface::Panel;
+    panel.focus_visible = false;
+    panel.elevation = 0.0;
+    panel.rect.x = 5.0;
+    panel.rect.width = 190.0;
+    panel.clip = None;
+    frame
+}
+
+#[test]
+fn the_nearest_bevel_follows_the_light_and_the_shadow_follows_height() {
+    use kit_frame::frame::MenuLight;
+    let mut renderer = super::enhanced::enhanced();
+    let mut frame = raised_row();
+    frame.menu_faces[1].focus_visible = false;
+    let [left, right] = [48.0, 158.0].map(|x| {
+        frame.menu_light = Some(MenuLight {
+            position: Vec2::new(x, 65.0),
+            intensity: 1.0,
+        });
+        render_menu(&mut renderer, &frame)
+    });
+    for (x, near, far) in [(48, &left, &right), (158, &right, &left)] {
+        let bright = at(near, x, 66);
+        let dim = at(far, x, 66);
+        assert!(
+            bright[0] > dim[0] + 12,
+            "at {x}, near {bright:?}, far {dim:?}"
+        );
+    }
+    frame.menu_light = None;
+    let [high, low] = [7.0, 1.0].map(|height| {
+        frame.menu_faces[1].elevation = height;
+        render_menu(&mut renderer, &frame)
+    });
+    let shadow = at(&high, 100, 139);
+    let open = at(&low, 100, 139);
+    assert!(open[2] > shadow[2] + 5, "high {shadow:?}, low {open:?}");
+}
+
+#[test]
+fn menu_emission_blooms_until_covered() {
+    use kit_base::paint::MenuSurface;
+    let mut renderer = super::enhanced::enhanced();
+    let mut frame = raised_row();
+    let lit = render_menu(&mut renderer, &frame);
+    let mut tuning = crate::lighting();
+    tuning.enhanced.bloom.strength = 0.0;
+    renderer.set_lighting(tuning);
+    let dim = render_menu(&mut renderer, &frame);
+    let bright = at(&lit, 100, 62);
+    let dark = at(&dim, 100, 62);
+    assert!(
+        bright[2] > dark[2] + 8,
+        "with bloom {bright:?}, without {dark:?}"
+    );
+    assert!(at(&dim, 100, 65)[2] > 225);
+    renderer.set_lighting(crate::lighting());
+    frame.menu_faces[0].material = MenuSurface::Button;
+    frame.menu_faces[0].focus_visible = true;
+    frame.menu_faces[0].rect.y = 79.0;
+    frame.menu_faces[0].rect.height = 30.0;
+    frame.menu_faces[1].material = MenuSurface::Popup;
+    frame.menu_faces[1].elevation = 8.0;
+    frame.menu_faces[1].focus_visible = false;
+    let covered = render_menu(&mut renderer, &frame);
+    frame.menu_faces[0].focus_visible = false;
+    let off = render_menu(&mut renderer, &frame);
+    for y in 72..90 {
+        assert_near(at(&covered, 100, y), at(&off, 100, y), 1, "under the popup");
     }
 }

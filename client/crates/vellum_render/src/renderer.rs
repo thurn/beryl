@@ -373,7 +373,7 @@ impl Renderer {
             self.rebind();
         }
         let lit = self.lit_by(frame);
-        if !frame.menu_faces.is_empty() && lit.is_none() {
+        if !frame.menu_faces.is_empty() {
             self.menu
                 .get_or_insert_with(|| crate::menu::Menu::new(&self.device, self.format))
                 .write(&self.queue, frame, size.display);
@@ -418,10 +418,7 @@ impl Renderer {
             .and_then(|(timer, tick, _)| timer.begin(*tick));
         let draws = Draws {
             frame,
-            menu: self
-                .menu
-                .as_ref()
-                .filter(|_| !enhanced && !frame.menu_faces.is_empty()),
+            menu: self.menu.as_ref().filter(|_| !frame.menu_faces.is_empty()),
             kept,
             slot,
             vertices: &self.vertices,
@@ -495,7 +492,13 @@ impl Renderer {
                 backdrop.at + u32::from(backdrop.panel.is_some()),
                 view,
                 &depth,
-                &self.pipelines,
+                (
+                    &self.pipelines,
+                    self.enhanced
+                        .as_ref()
+                        .filter(|_| enhanced)
+                        .and_then(|tier| tier.menu_lighting(&draws)),
+                ),
                 self.counter.as_ref(),
             );
         }

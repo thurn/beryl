@@ -240,7 +240,10 @@ fn a_half_dissolved_card_casts_only_its_lower_half() {
 fn the_same_frame_draws_the_same_shadows_twice() {
     let mut renderer = enhanced();
     let records = [small_card(Vec3::new(0.0, 0.0, 20.0)), table()];
-    let [first, second] = [0, 1].map(|_| draw(&mut renderer, Tier::Enhanced, &records));
+    let first = draw(&mut renderer, Tier::Enhanced, &records);
+    // The menu borrows the shadow map once the table has finished with it.
+    super::text::render_menu(&mut renderer, &super::text::raised_row());
+    let second = draw(&mut renderer, Tier::Enhanced, &records);
     for y in (-30..=10).step_by(2) {
         for x in (-20..=20).step_by(2) {
             let (x, y) = (x as f32, y as f32);

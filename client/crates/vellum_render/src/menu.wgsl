@@ -7,6 +7,7 @@ struct Face {
     @location(3) state: vec4<f32>,
     @location(4) base: vec4<f32>,
     @location(5) projection: vec4<f32>,
+    @location(6) light: vec4<f32>,
 }
 
 struct Surface {
@@ -15,22 +16,32 @@ struct Surface {
     @location(1) @interpolate(flat) extent: vec2<f32>,
     @location(2) @interpolate(flat) shape: vec4<f32>,
     @location(3) @interpolate(flat) state: vec4<f32>,
-    @location(4) @interpolate(flat) base: vec3<f32>,
+    @location(4) @interpolate(flat) base: vec4<f32>,
+    @location(5) @interpolate(flat) light: vec4<f32>,
+    @location(6) uv: vec2<f32>,
+    @location(7) @interpolate(flat) texel: vec2<f32>,
 }
 
-@vertex
-fn vs(face: Face, @builtin(vertex_index) i: u32) -> Surface {
+fn quad(face: Face, i: u32, offset: vec2<f32>) -> Surface {
     let corner = array<vec2<f32>, 6>(
         vec2<f32>(0, 0), vec2<f32>(1, 0), vec2<f32>(0, 1),
         vec2<f32>(0, 1), vec2<f32>(1, 0), vec2<f32>(1, 1));
     let reach = select(20.0, 45.0, face.shape.z == 0.0);
-    let low = max(face.rect.xy - reach, face.bounds.xy);
-    let high = min(face.rect.xy + face.rect.zw + reach, face.bounds.zw);
+    let low = max(face.rect.xy + offset - reach, face.bounds.xy);
+    let high = min(face.rect.xy + offset + face.rect.zw + reach, face.bounds.zw);
     let point = mix(low, max(low, high), corner[i]);
     let clip = point * face.projection.xy + face.projection.zw;
     let half_size = face.rect.zw * 0.5;
-    return Surface(vec4<f32>(clip, 0.0, 1.0), point - face.rect.xy - half_size,
-        half_size, face.shape, face.state, face.base.rgb);
+    let center = face.rect.xy + half_size;
+    let light = vec4<f32>(face.light.xy - center, face.light.zw);
+    let texel = face.projection.xy * vec2<f32>(0.5, -0.5);
+    return Surface(vec4<f32>(clip, 0.0, 1.0), point - center - offset,
+        half_size, face.shape, face.state, face.base, light, point * texel, texel);
+}
+
+@vertex
+fn vs(face: Face, @builtin(vertex_index) i: u32) -> Surface {
+    return quad(face, i, vec2<f32>(0.0));
 }
 
 fn distance_to_edge(p: vec2<f32>, extent: vec2<f32>, radius: f32) -> f32 {
@@ -41,6 +52,15 @@ fn distance_to_edge(p: vec2<f32>, extent: vec2<f32>, radius: f32) -> f32 {
 fn spot(delta: vec2<f32>, size: vec2<f32>) -> f32 {
     let offset = delta / size;
     return exp2(-dot(offset, offset));
+}
+
+// The animated glint travels along a short section of the upper bevel.
+// A negative phase suppresses it, including during reduced motion.
+fn glint(surface: Surface) -> f32 {
+    let phase = surface.base.w;
+    let x = (phase - 0.5) * surface.extent.x * 1.6;
+    let pulse = max(0.0, 4.0 * phase * (1.0 - phase));
+    return pulse * spot(surface.point - vec2<f32>(x, -surface.extent.y), vec2<f32>(22.0, 2.2));
 }
 
 @fragment
@@ -72,7 +92,7 @@ fn fs(surface: Surface) -> @location(0) vec4<f32> {
     let grain = fract(52.982 * fract(dot(surface.position.xy, vec2<f32>(0.06711, 0.00584))));
     let grain_gain = 0.012 * (grain - 0.5);
     let shade = select(1.03 - 0.40 * uv.y, 1.05 - 0.16 * uv.y, panel || popup);
-    var ink = surface.base * (shade - select(0.0, 0.12, field));
+    var ink = surface.base.rgb * (shade - select(0.0, 0.12, field));
     ink += vec3<f32>(0.055, 0.072, 0.104) * reflection + grain_gain;
     ink += vec3<f32>(0.05, 0.04, 0.08) * exp2(-abs(d + 2.0) / 4.0);
     ink *= 1.0 - 0.34 * disabled;
@@ -91,11 +111,16 @@ fn fs(surface: Surface) -> @location(0) vec4<f32> {
     let distance = max(0.0, distance_to_edge(shifted, h, radius));
     let contact = 0.32 * exp2(-max(d, 0.0) / 2.0);
     let shadow = min(0.73, contact + 0.46 * exp2(-distance / (1.2 + lift)));
-    let glow = emphasis * (0.48 * exp2(-abs(d) / 4.8) + 0.24 * exp2(-abs(d) / 1.8));
+    let reach = 3.2 + 0.53 * lift;
+    let local = surface.light.z * spot(p - surface.light.xy, vec2<f32>(55.0));
+    let glow = emphasis * (0.48 * exp2(-abs(d) / reach) + 0.24 * exp2(-abs(d) / 1.8));
     let spark = spot(p - vec2<f32>(h.x * 0.62, -h.y), vec2<f32>(17.0, 3.5))
         + spot(p - vec2<f32>(-h.x * 0.67, h.y), vec2<f32>(15.0, 3.0));
-    let shine = (0.58 * emphasis + 0.06) * spark;
+    let shine = ((0.52 * emphasis + 0.06) * spark + 0.36 * glint(surface))
+        * (1.0 - smoothstep(1.0, 6.0, d))
+        + 0.42 * local * exp2(-abs(d) / 2.0) * (1.0 - disabled);
     let emission = violet * (glow + shine) + vec3<f32>(shine * 0.45);
     let opacity = inside + (1.0 - inside) * shadow;
-    return vec4<f32>(ink * inside + emission, opacity) * surface.shape.w;
+    let fade = 1.0 - smoothstep(12.0, select(20.0, 45.0, panel), d);
+    return vec4<f32>(ink * inside + emission, opacity) * surface.shape.w * fade;
 }

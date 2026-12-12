@@ -214,14 +214,57 @@ impl Bloom {
             count::end(counter, &mut pass);
             calls
         };
+        draw_calls += self.filter(encoder, targets, Some(view), counter);
+        draw_calls
+    }
+
+    /// Menu emission is masked in paint order. A closed, opaque surface
+    /// replaces any light beneath it before the Gaussian passes.
+    pub(super) fn menu(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        menu: &crate::menu::Menu,
+        emit: &wgpu::RenderPipeline,
+        counter: Option<&FragmentCounter>,
+    ) -> u32 {
+        let targets = self.targets.as_ref().expect("sized before table resolve");
+        {
+            let mut pass = begin(encoder, "menu emission", &targets.first, true);
+            count::begin(counter, &mut pass);
+            menu.stack(&mut pass, emit);
+            count::end(counter, &mut pass);
+        }
+        1 + self.filter(encoder, targets, None, counter)
+    }
+
+    pub(super) fn composite(&self) -> &wgpu::BindGroup {
+        &self
+            .targets
+            .as_ref()
+            .expect("sized before table resolve")
+            .composite
+    }
+
+    /// Menu faces sample the result inside their original clips, with
+    /// their own coverage. Only the tabletop needs a full-screen composite.
+    fn filter(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        targets: &Targets,
+        view: Option<&wgpu::TextureView>,
+        counter: Option<&FragmentCounter>,
+    ) -> u32 {
+        let mut draw_calls = 0;
         let steps = [
             ("bloom across", &targets.second, &targets.across, &self.blur),
             ("bloom down", &targets.first, &targets.down, &self.blur),
-            ("bloom composite", view, &targets.composite, &self.composite),
         ];
-        for (label, into, reads, pipeline) in steps {
+        for (label, into, reads, pipeline) in steps
+            .into_iter()
+            .chain(view.map(|view| ("bloom composite", view, &targets.composite, &self.composite)))
+        {
             // The composite loads the picture it adds to; each blur writes every texel.
-            let clear = !std::ptr::eq(into, view);
+            let clear = view.is_none_or(|view| !std::ptr::eq(into, view));
             let mut pass = begin(encoder, label, into, clear);
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, reads, &[]);
