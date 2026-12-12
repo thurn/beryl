@@ -1,6 +1,7 @@
 //! A single frame cannot show whether changing a setting kept the right
 //! scroll position, closed its list or saved an independent host preference.
 
+mod bindings;
 mod preferences;
 
 use super::amethyst::home;

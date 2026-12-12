@@ -30,6 +30,7 @@ pub(super) struct InputTab {
     capture: Option<Target>,
     conflict: Option<Conflict>,
     notice: Option<String>,
+    notice_for: Option<String>,
 }
 
 impl InputTab {
@@ -42,6 +43,7 @@ impl InputTab {
         self.capture = None;
         self.conflict = None;
         self.notice = None;
+        self.notice_for = None;
         had
     }
 
@@ -56,6 +58,7 @@ impl InputTab {
                 .as_ref()
                 .map(|conflict| (conflict.target.action.clone(), conflict.target.device)),
             notice: self.notice.clone(),
+            notice_for: self.notice_for.clone(),
         }
     }
 }
@@ -64,6 +67,24 @@ impl Client {
     /// Whether the Input tab is waiting for a key or controller button press to bind.
     pub(super) fn capturing_input(&self) -> bool {
         self.features.input_tab.capturing()
+    }
+
+    pub(super) fn binding_conflict(&self) -> bool {
+        self.features.input_tab.conflict.is_some()
+    }
+
+    /// A disconnected controller cannot complete a capture or confirm
+    /// a conflict. Leave a keyboard capture alone.
+    pub(super) fn cancel_controller_binding(&mut self) {
+        let tab = &self.features.input_tab;
+        let target = tab
+            .capture
+            .as_ref()
+            .or_else(|| tab.conflict.as_ref().map(|conflict| &conflict.target));
+        if target.is_some_and(|target| target.device == Device::Controller) {
+            self.clear_input_tab();
+            self.show_screen();
+        }
     }
 
     /// Clears capture, pending conflict and notice when leaving the Input tab or closing settings.
@@ -85,8 +106,7 @@ impl Client {
             self.commit_input_binding(&conflict.target, &conflict.input);
             return true;
         }
-        self.features.input_tab.conflict = None;
-        self.features.input_tab.notice = None;
+        self.clear_input_tab();
         self.features.input_tab.capture = Some(target);
         true
     }
@@ -100,8 +120,7 @@ impl Client {
         self.settings.input = rebinds.into_overrides();
         self.requests
             .push_back(Request::SaveSettings(self.settings.clone()));
-        self.features.input_tab.capture = None;
-        self.features.input_tab.conflict = None;
+        self.clear_input_tab();
         self.features.input_tab.notice =
             Some(self.words().format(&Msg::screen_input_reset_notice()));
         true
@@ -186,6 +205,7 @@ impl Client {
                 shown.as_str(),
             ));
             self.features.input_tab.capture = None;
+            self.features.input_tab.notice_for = Some(target.action.clone());
             self.features.input_tab.conflict = Some(Conflict {
                 target,
                 input: binding,
@@ -232,6 +252,7 @@ impl Client {
         );
         self.features.input_tab.capture = None;
         self.features.input_tab.conflict = None;
+        self.features.input_tab.notice_for = Some(target.action.clone());
         self.features.input_tab.notice = Some(notice);
     }
 

@@ -4,7 +4,7 @@
 mod controls;
 mod options;
 
-pub use controls::{checkbox, disclosure, icon, info, section, text_field, with_help};
+pub use controls::{binding, checkbox, disclosure, icon, info, section, text_field, with_help};
 pub use options::{list, option};
 
 use crate::element::{

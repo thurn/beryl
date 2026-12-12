@@ -1,26 +1,34 @@
 //! The Input tab lists the current keyboard and controller bindings by context.
 
-use super::super::Presentation;
+use super::super::{Presentation, State};
 use super::{Inputs, Message, compact, small, small_button};
 use game_manual::manual::bindings::{Bindings, LOBBY, TABLE};
 use game_manual::manual::commands::{COMMANDS, Scope};
 use game_table::words::{Words, describe_key};
 use kit_base::data::input::CONTEXTS;
-use kit_base::tokens::{ratio, space};
+use kit_base::tokens::{color, ratio, space, type_style};
 use kit_scene::rebinds::{Device, Rebinds};
-use kit_ui::element::{Align, Display, Element, TextAlign, Track, column, row};
+use kit_ui::element::{Align, Display, Element, TextAlign, Track, column, row, text};
 use kit_ui::input::PadButton;
+use kit_ui::widgets::amethyst;
 use vellum_messages::Msg;
 
-pub(super) fn rows(input: &Inputs) -> Vec<Element> {
+pub(super) fn rows(state: &State, input: &Inputs) -> Vec<Element> {
+    let menu = input.presentation == Presentation::Menu;
     let keyboard = input.words.format(&Msg::screen_input_keyboard());
     let controller = input.words.format(&Msg::screen_input_controller());
     let mut rows = Vec::new();
-    if !stack_devices(input) {
+    if !menu {
         rows.push(header(input, &keyboard, &controller));
     }
     let rebinds = Rebinds::borrow(&input.data.input.actions, &input.input);
     for &context in CONTEXTS {
+        let expanded = state.input_group == Some(context);
+        let scope = match context {
+            TABLE => Some(Scope::Table),
+            LOBBY => Some(Scope::Lobby),
+            _ => None,
+        };
         let actions = rebinds
             .actions()
             .iter()
@@ -36,17 +44,45 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
                     &controller,
                 )
             });
-        let scope = match context {
-            TABLE => Some(Scope::Table),
-            LOBBY => Some(Scope::Lobby),
-            _ => None,
-        };
+        let title = input.words.format(&context_label(context));
+        if menu {
+            if scope.is_none()
+                && !rebinds
+                    .actions()
+                    .iter()
+                    .any(|action| action.context == context)
+            {
+                continue;
+            }
+            let mut group = column().name(context).gap(space::S).shrink(0.0).child(
+                amethyst::disclosure(&title, expanded).on_press(Message::InputGroup(context)),
+            );
+            if expanded {
+                if !stack_devices(input) {
+                    group = group.child(header(input, &keyboard, &controller));
+                }
+                group = group.children(actions);
+                if let Some(scope) = scope {
+                    group = group.children(command_rows(input, scope, &keyboard, &controller));
+                }
+            }
+            rows.push(group);
+            continue;
+        }
         let commands = scope.map(|scope| command_rows(input, scope, &keyboard, &controller));
         let mut group = actions.chain(commands.into_iter().flatten()).peekable();
         if group.peek().is_some() {
-            rows.push(small(&input.words.format(&context_label(context))));
+            rows.push(small(&title));
             rows.extend(group);
         }
+    }
+    if menu {
+        let card = amethyst::Card::fit(input.window, compact(input));
+        let reset = card
+            .action(&input.words.format(&Msg::screen_input_reset()))
+            .on_press(Message::ResetInput);
+        rows.push(with_notice(input, None, reset));
+        return rows;
     }
     // Reset is a direct child of the scroll column, so keep its full button height.
     rows.push(
@@ -56,6 +92,33 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
             .shrink(0.0),
     );
     rows
+}
+
+/// Keep the message in the same scroll target as the edited command.
+/// A reset has a message of its own at the end of the list.
+fn with_notice(input: &Inputs, action: Option<&str>, control: Element) -> Element {
+    let mut group = column().shrink(0.0).gap(space::S).child(control);
+    group.role = kit_frame::frame::Role::Custom("setting");
+    if input.input_tab.notice_for.as_deref() == action
+        && let Some(notice) = &input.input_tab.notice
+    {
+        group = group.child(
+            text(notice)
+                .style(type_style::AMETHYST_HELP)
+                .color(color::AMETHYST_HEADING),
+        );
+    }
+    group
+}
+
+fn caption(input: &Inputs, label: &str) -> Element {
+    if input.presentation == Presentation::Menu {
+        text(label)
+            .style(type_style::AMETHYST_HELP)
+            .color(color::AMETHYST_HEADING)
+    } else {
+        small(label)
+    }
 }
 
 /// Manual table and lobby commands that have a default key or a saved override, shown as editable
@@ -90,8 +153,8 @@ fn stack_devices(input: &Inputs) -> bool {
 }
 
 fn header(input: &Inputs, keyboard: &str, controller: &str) -> Element {
-    let keyboard = small(keyboard).text_align(TextAlign::Center);
-    let controller = small(controller).text_align(TextAlign::Center);
+    let keyboard = caption(input, keyboard).text_align(TextAlign::Center);
+    let controller = caption(input, controller).text_align(TextAlign::Center);
     if compact(input) {
         binding_pair().child(keyboard).child(controller)
     } else {
@@ -112,15 +175,23 @@ fn entry_row(
 ) -> Element {
     let keyboard_cell = cell(input, id, label, key, Device::Keyboard, keyboard);
     let controller_cell = cell(input, id, label, button, Device::Controller, controller);
-    let label = small(label).min_width(0.0);
-    if stack_devices(input) {
+    let menu = input.presentation == Presentation::Menu;
+    let label = if menu {
+        text(label)
+            .style(type_style::AMETHYST_LABEL)
+            .color(color::AMETHYST_TEXT)
+    } else {
+        small(label)
+    }
+    .min_width(0.0);
+    let row = if stack_devices(input) {
         column()
             .name(id)
             .gap(space::S)
             .child(label)
-            .child(small(keyboard))
+            .child(caption(input, keyboard))
             .child(keyboard_cell)
-            .child(small(controller))
+            .child(caption(input, controller))
             .child(controller_cell)
     } else if compact(input) {
         column()
@@ -134,6 +205,11 @@ fn entry_row(
             .child(label)
             .child(keyboard_cell)
             .child(controller_cell)
+    };
+    if menu {
+        with_notice(input, Some(id), row)
+    } else {
+        row
     }
 }
 
@@ -189,12 +265,16 @@ fn cell(
     let name = input
         .words
         .format(&Msg::screen_input_cell(action_label, heading));
+    let bind = Message::Bind {
+        action: action_id.to_owned(),
+        device,
+    };
+    if input.presentation == Presentation::Menu {
+        return amethyst::binding(&name, &label, capturing || conflicted).on_press(bind);
+    }
     let mut button = focus_button(&label, capturing || conflicted)
         .name(&name)
-        .on_press(Message::Bind {
-            action: action_id.to_owned(),
-            device,
-        });
+        .on_press(bind);
     button.style.padding = [0.0, space::S, 0.0, space::S];
     button.min_width(input.layout.target_points)
 }

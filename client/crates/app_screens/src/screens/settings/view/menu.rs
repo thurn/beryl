@@ -36,7 +36,7 @@ pub(super) fn view(state: &State, input: &Inputs) -> Element {
         amethyst::section(icons::LOCK, &title(Msg::screen_section_language_privacy()))
             .children(page.privacy()),
         amethyst::section(icons::MENU, &title(Msg::screen_tab_input()))
-            .children(input::rows(input)),
+            .children(input::rows(state, input)),
     ]);
     card.assemble(header, body, None).name("settings")
 }

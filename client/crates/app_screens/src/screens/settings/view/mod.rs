@@ -96,7 +96,7 @@ pub(super) fn settings(state: &State, input: &Inputs) -> Element {
         Tab::Gameplay => gameplay::rows(state, input),
         Tab::Graphics => graphics::rows(state, input),
         Tab::Audio => audio::rows(input),
-        Tab::Input => input::rows(input),
+        Tab::Input => input::rows(state, input),
     };
     // The rows take the height left between the tabs and the foot, and scroll within it.
     let rows = column()

@@ -165,6 +165,24 @@ pub fn disclosure(label: &str, open: bool) -> Element {
         .child(chevron(open))
 }
 
+/// Keep device bindings legible without widening the neighboring column.
+#[must_use]
+pub fn binding(name: &str, value: &str, active: bool) -> Element {
+    field_face(Element::new(Role::Button).name(name))
+        .padding(space::S)
+        .selected(active)
+        .child(
+            text(value)
+                .style(type_style::AMETHYST_BINDING)
+                .color(color::AMETHYST_TEXT)
+                .text_align(TextAlign::Center)
+                .min_width(0.0)
+                .grow(1.0)
+                .basis(0.0)
+                .fit(true),
+        )
+}
+
 pub(super) fn field_face(element: Element) -> Element {
     element
         .surface(MenuSurface::Field)

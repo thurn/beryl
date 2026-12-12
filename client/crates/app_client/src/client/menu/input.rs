@@ -113,6 +113,7 @@ impl Client {
     pub(in crate::client) fn menu_nav(&mut self, event: &Input) {
         if matches!(event, Input::Pad(PadEvent::Disconnected)) {
             self.cancel_menu_press();
+            self.cancel_controller_binding();
             return;
         }
         // The desktop host sends D-pad directions as held moves. Resolve
@@ -191,6 +192,16 @@ impl Client {
 
     fn menu_intent(&mut self, source: Source, nav: Nav, repeat: bool) {
         if repeat && !matches!(nav, Nav::Up | Nav::Down | Nav::Left | Nav::Right) {
+            return;
+        }
+        // While a binding conflict is visible, Confirm takes the binding
+        // and Back discards the proposal without leaving Settings.
+        if self.binding_conflict() && nav != Nav::Confirm {
+            if nav == Nav::Cancel {
+                self.menu_take_focus();
+                self.clear_input_tab();
+                self.show_screen();
+            }
             return;
         }
         match nav {

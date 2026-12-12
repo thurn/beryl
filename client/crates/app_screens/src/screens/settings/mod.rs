@@ -31,6 +31,8 @@ pub struct State {
     pub languages_open: bool,
     /// Only the menu can open a list over the other settings.
     pub dropdown: Option<Dropdown>,
+    /// The expanded group of bindings on the menu page.
+    pub input_group: Option<&'static str>,
     pub info: Option<Info>,
     /// The commit the app was built from, which the host supplies, shown at the sheet's foot.
     pub build: Option<&'static str>,
@@ -167,6 +169,7 @@ pub enum Message {
     /// Opens or closes the list of languages.
     Languages,
     Dropdown(Dropdown),
+    InputGroup(&'static str),
     Info(Info),
     /// The commit the app was built from.
     Build(&'static str),
@@ -210,6 +213,8 @@ pub struct InputTabState {
     pub conflict: Option<(String, Device)>,
     /// A conflict prompt or status notice shown at the top of the Input tab.
     pub notice: Option<String>,
+    /// The command whose row shows the notice. Reset has no command.
+    pub notice_for: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -328,6 +333,11 @@ impl Feature for SettingsSheet {
             }
             Message::ShowLog => context.send(GameLog::action(LogMessage::Toggle)),
             Message::ReportBug => context.request(Request::ReportBug),
+            Message::InputGroup(group) => {
+                state.input_group = (state.input_group != Some(*group)).then_some(*group);
+                context.request(Request::ClearInput);
+                return true;
+            }
             Message::Bind { action, device } => context.request(Request::Bind {
                 action: action.clone(),
                 device: *device,
@@ -337,7 +347,11 @@ impl Feature for SettingsSheet {
             Message::Reset => {
                 let languages = std::mem::take(&mut state.languages_open);
                 let dropdown = state.dropdown.take().is_some();
-                return std::mem::take(&mut state.confirm_concede) || languages || dropdown;
+                let group = state.input_group.take().is_some();
+                return std::mem::take(&mut state.confirm_concede)
+                    || languages
+                    || dropdown
+                    || group;
             }
         }
         false
