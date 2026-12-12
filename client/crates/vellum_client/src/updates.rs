@@ -7,7 +7,7 @@
 //! The update host and the manifest key are only the constants compiled into this build: no
 //! environment variable overrides them, so a build whose constants are empty never polls.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use app_client::settings::Locale;
 use vellum_host::Wakeup;
@@ -18,12 +18,7 @@ mod locale;
 pub(crate) use locale::LocaleAssets;
 
 use crate::app::swap::SwapWatch;
-use crate::app::swap::check::InGame;
 use crate::ffi::VELLUM_INTERFACE_MAJOR;
-
-/// The first host interface whose host runs the resume check (`--check-resume`) that a swap
-/// in the middle of a game needs: `2 << 16 | 9`.
-pub(crate) const HOST_RUNS_RESUME_CHECK: u32 = 2 << 16 | 9;
 
 /// The updater for a desktop host whose data folder is `data_dir` (or the installed app's when
 /// the host named none, as the host itself chooses) and whose running version's files are in
@@ -34,7 +29,6 @@ pub(crate) fn start(
     version_dir: Option<&Path>,
     locale: Locale,
     wake: Option<Wakeup>,
-    in_game_replays: Option<PathBuf>,
 ) -> Option<(Updater, SwapWatch)> {
     let base = if data_dir.as_os_str().is_empty() {
         vellum_update::installed_base()?
@@ -67,17 +61,6 @@ pub(crate) fn start(
         Some(layout.current_file()),
     )
     .with_serial(running_serial(version_dir));
-    // In a game, the swap waits for the new version to replay the game's save in a child
-    // process of the host, which is this process's executable.
-    let swap = match in_game_replays.zip(std::env::current_exe().ok()) {
-        Some((replays, host)) => swap.with_in_game(InGame::new(
-            &base,
-            replays,
-            u32::from(vellum_session::replay::FORMAT_VERSION),
-            host,
-        )),
-        None => swap,
-    };
     Some((updater, swap))
 }
 

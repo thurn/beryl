@@ -16,9 +16,6 @@
 //! newer, or does not finish within [`MISMATCH_CHECK_NS`], it tells the client so
 //! (`UpdateCheck::Current`) and the version message stays.
 //!
-//! During an engine game, a ready version is checked against the game's save and swapped to at
-//! a turn's beginning when it resumes the game exactly as it was played ([`check`]).
-//!
 //! Idle checks, once every [`IDLE_INTERVAL_NS`] while the start screen sits with no user input,
 //! tell the updater to install a newer desktop host it has ready (`UpdateSource::install_host`),
 //! which takes effect at the next launch, and the watch counts the installs that failed for
@@ -31,10 +28,6 @@ use app_client::{Client, Input, Screen, UpdateCheck};
 use kit_frame::frame::Wake;
 use kit_ui::input::Input as DeviceInput;
 use vellum_session::protocol::Status;
-
-pub mod check;
-
-use check::{InGame, Moment};
 
 /// How long the start screen must sit with no user input before an idle check installs a ready
 /// host, and how often idle checks repeat: ten seconds, in nanoseconds (the host clock's unit).
@@ -177,8 +170,6 @@ pub struct SwapWatch {
     /// A ready commit already looked up in `current.json`, and whether it is listed as `bad`
     /// there, so the file is read once per commit rather than on every frame.
     checked: Option<(String, bool)>,
-    /// The watch that swaps in the middle of an engine game, when the host can run the check.
-    in_game: Option<InGame>,
 }
 
 impl SwapWatch {
@@ -209,15 +200,7 @@ impl SwapWatch {
             told: Told::Idle,
             checked: None,
             serial: 0,
-            in_game: None,
         }
-    }
-
-    /// The same watch, also swapping in the middle of an engine game through `in_game`.
-    #[must_use]
-    pub fn with_in_game(mut self, in_game: InGame) -> Self {
-        self.in_game = Some(in_game);
-        self
     }
 
     /// The same watch, for a running version whose release number is `serial`.
@@ -308,15 +291,7 @@ impl SwapWatch {
             && !client.table_connected();
         if !safe {
             self.last_check = None;
-            self.next_wake = if playing
-                && screen == Screen::Game
-                && !client.sheet_open()
-                && !client.table_connected()
-            {
-                self.in_game(client, clock)
-            } else {
-                Wake::Never
-            };
+            self.next_wake = Wake::Never;
             return;
         }
 
@@ -343,33 +318,6 @@ impl SwapWatch {
         } else {
             self.next_wake = Wake::At(next_due);
         }
-    }
-
-    /// Follows the in-game watch at a frame of an engine game at host clock `clock` (ns), queues
-    /// the swap it allows, and returns when it next wants a frame.
-    fn in_game(&mut self, client: &Client, clock: u64) -> Wake {
-        let Some(view) = client.game_view() else {
-            return Wake::Never;
-        };
-        let moment = Moment {
-            turn: view.turn.number,
-            deciding: matches!(view.status, Status::Deciding { .. }),
-        };
-        if self.in_game.is_none() {
-            return Wake::Never;
-        }
-        let Some(commit) = self.newer() else {
-            return Wake::Never;
-        };
-        let Some(in_game) = &mut self.in_game else {
-            return Wake::Never;
-        };
-        let (swap, wake) = in_game.step(&commit, moment, clock);
-        if let Some(commit) = swap {
-            self.queue(commit, "game in progress");
-            return Wake::Never;
-        }
-        wake
     }
 
     /// Tells the client when an update starts or stops being on its way: the updater is

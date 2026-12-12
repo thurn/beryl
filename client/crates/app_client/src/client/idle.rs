@@ -25,12 +25,6 @@ impl Client {
         start::in_progress(self.show.latest().map(|update| &update.view))
     }
 
-    /// The latest view of the engine game, if the client has one.
-    #[must_use]
-    pub fn game_view(&self) -> Option<&vellum_protocol::PlayerView> {
-        self.show.latest().map(|update| &update.view)
-    }
-
     /// Whether a manual table has a connected peer.
     #[must_use]
     pub fn table_connected(&self) -> bool {

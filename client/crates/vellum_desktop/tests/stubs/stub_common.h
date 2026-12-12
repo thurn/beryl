@@ -67,24 +67,6 @@ VELLUM_API uint32_t vellum_crash_monitor(const char *socket) {
     return 0;
 }
 
-/* Passes a save whose text begins with "ok", and says why it fails any other. */
-VELLUM_API uint32_t vellum_check_resume(const char *save, const char *version_dir) {
-    (void)version_dir;
-    char head[3] = {0};
-    FILE *file = fopen(save, "r");
-    if (file == NULL) {
-        fprintf(stderr, "no save\n");
-        return VELLUM_STATUS_FAILED;
-    }
-    size_t read = fread(head, 1, 2, file);
-    fclose(file);
-    if (read == 2 && head[0] == 'o' && head[1] == 'k') {
-        return 0;
-    }
-    fprintf(stderr, "the stub's board differs\n");
-    return VELLUM_STATUS_FAILED;
-}
-
 VELLUM_API const char *vellum_build_info(void) {
     return "{\"commit\":\"" STUB_COMMIT "\","
            "\"save_format\":1,\"table_format\":1,\"settings_version\":1}";
