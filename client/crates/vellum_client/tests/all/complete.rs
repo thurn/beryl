@@ -106,7 +106,7 @@ fn the_completer_finishes_a_yes_or_no_question() {
 
 #[test]
 fn the_completer_finishes_a_number() {
-    let _ = completes("legacy-jeskai-control", 4, Seat::P0, "number/x", false);
+    let _ = completes("legacy-jeskai-control", 24, Seat::P0, "number/x", false);
 }
 
 #[test]

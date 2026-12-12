@@ -20,7 +20,7 @@
   "effects": {
     "glow": "verbs-burn",
     "settle": "verbs-piles",
-    "dissolve": "verbs-opening-theirs",
+    "dissolve": "verbs-piles",
     "dim": "verbs-zones",
     "defeat": "thassas-oracle/wins-when-devotion-reaches-the-library-size",
     "blanch": "verbs-piles",

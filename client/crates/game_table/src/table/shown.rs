@@ -126,7 +126,18 @@ impl Table {
             .filter(|&slot| !boxes.iter().any(|card| card.object.0 as usize == slot))
             .collect();
         for slot in gone {
-            let drawn = self.shown_pose(slot, now).unwrap_or_default();
+            let mut drawn = self.shown_pose(slot, now).unwrap_or_default();
+            // A card still rising into its box when the box goes away (a hand kept the moment
+            // its Keep button appeared) drops from the box, not from the point of its rise,
+            // which can still lie below the window.
+            if self
+                .shown
+                .moving(slot)
+                .is_some_and(|moving| moving.running(now))
+                && let Some(in_box) = self.shown.in_box(slot)
+            {
+                drawn = in_box.pose;
+            }
             self.shown.boxes.retain(|&(card, _)| card != slot);
             self.start_move(slot, drawn, moves.back);
         }
