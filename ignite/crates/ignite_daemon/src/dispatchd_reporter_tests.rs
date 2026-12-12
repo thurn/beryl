@@ -38,6 +38,9 @@ fn reporter_with_health(rig: &Rig, home: &Path, health: LoopHealth) -> Reporter 
         health,
         rig.headless_dispatch.clone(),
     )
+    // Only the state volume tests supply disk measurements. A developer's nearly full
+    // disk would otherwise add a second report to the crash and loop tests.
+    .with_disk_space(Box::new(|_| None))
     .with_notify(Box::new(|_, _| {}))
 }
 
