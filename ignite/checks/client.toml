@@ -903,8 +903,8 @@ inputs = [
 # `legacy-lands`, 3.4 on `legacy-badgermole-elves`, 2.8 on `legacy-doomsday`, 2.3 on
 # `legacy-omni-aluren`, 1.9 on `legacy-eldrazi-aggro` and 5.8 on `forgetful-fish`. `client-interface`
 # has about 112,600 checks at ~1.04 billion instructions median each (`ignite why`), totaling
-# 3,000 to 34,000 CPU-seconds (median 4,557 s). The 362 earlier pins, kept with the deck of
-# each seed that named the removed `wu-control` deck replaced by `TEST_DECKS[seed % 8]`, were all run: 37 failed with interface faults
+# 3,000 to 34,000 CPU-seconds (median 4,557 s). The 362 earlier pins, kept with their deck
+# replaced by `TEST_DECKS[seed % 8]`, were all run: 37 failed with interface faults
 # (text overlaps and an arrow crossing the priority toggles, most of them on
 # `legacy-omni-aluren` and `legacy-eldrazi-aggro` games) and were dropped, because a pin must pass. The
 # 325 left cost about 2,000 CPU-seconds in total (the measured total fell, so the seed count
