@@ -8,29 +8,30 @@ fixed in the same session. Newest first.
 
 - **Five trigger counts were wrong, four of them only in the large layout.**
   Reviewing the M3 trigger events found five places that miscounted triggers.
-  Four of them only arise in the large layout, where alike tokens are
-  one token stack and alike spell copies are one batched stack entry.
+  Four of them only arise in the large layout, where alike tokens are one token
+  stack and alike spell copies are one batched stack entry.
+
   - Three creatures dealing a player 381 combat damage at once triggered
     "whenever you're dealt damage" for 255. The per-recipient combat total in
     `stack/trigger/damage.rs` saturated the small layout's one-byte count,
     instead of returning `Full` so that the game is replayed in the large
     layout.
-  - A stack of five tokens dealing damage to a player triggered "whenever
-    you're dealt damage" five times. `stack/trigger/times.rs` scaled every
+  - A stack of five tokens dealing damage to a player triggered "whenever you're
+    dealt damage" five times. `stack/trigger/times.rs` scaled every
     player-recipient trigger by the source's multiplicity, which is right only
     for "whenever a creature deals damage to you".
   - Alike copies of a "deal damage" ability resolved as one batch dealt their
-    damage and gained their lifelink life in one event. So "is dealt damage"
-    and "whenever you gain life" triggered once instead of once per copy. The
-    batch in `stack/batch/mod.rs` now takes copies one at a time when the game
-    has such a listener.
+    damage and gained their lifelink life in one event. So "is dealt damage" and
+    "whenever you gain life" triggered once instead of once per copy. The batch
+    in `stack/batch/mod.rs` now takes copies one at a time when the game has
+    such a listener.
   - A spell copied three times with the same new targets triggered magecraft
     once. `objects/copy.rs` added the second and third copies to the first
     copy's stack entry without raising `SpellCopied` for them.
   - Separately, in either layout, a "one or more" trigger matched across
     permanents (counters put on creatures, permanents put into a graveyard)
-    ignored "This ability triggers only once each turn". The once-each-turn
-    test lived only in the main trigger path, and
+    ignored "This ability triggers only once each turn". The once-each-turn test
+    lived only in the main trigger path, and
     `zone_batch::queue_batched_zone_trigger` now makes it too.
 
   The guards are
@@ -40,10 +41,11 @@ fixed in the same session. Newest first.
   and
   `counters_put::a_one_or_more_ability_on_several_creatures_triggers_only_once_each_turn`.
   The batched "deal damage" change has no test of its own: it takes the same
-  copy-at-a-time path that games with a damage listener already take. The class of bug is a trigger path that the large layout, or the batched
-  matching, reaches and the small-layout tests never do. The `discarded-push`
-  check does not cover a saturating add, so prefer `checked_add` returning
-  `Full` for any count a trigger reads.
+  copy-at-a-time path that games with a damage listener already take. The class
+  of bug is a trigger path that the large layout, or the batched matching,
+  reaches and the small-layout tests never do. The `discarded-push` check does
+  not cover a saturating add, so prefer `checked_add` returning `Full` for any
+  count a trigger reads.
 
 - **A die roll whose result row asked a question rolled again.** While writing
   die rolls, a roll of 15 for Arcane Investigator paused to ask which of three
