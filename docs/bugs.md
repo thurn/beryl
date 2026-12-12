@@ -25,6 +25,21 @@ fixed in the same session. Newest first.
   `random_pick_replay::a_paused_resolution_replays_its_random_pick_in_every_determinization`.
   More generally, a run of a paused body must take every random outcome from its
   record, never from the state's streams.
+- **A foretold spell was offered with no legal target.** In a four-seat
+  Commander game a search's rollout aborted at an empty Target question:
+  priority had offered a foretold Kaya's Onslaught whose only creature had
+  protection from white. Whether a spell has a target is asked before its card
+  leaves its zone, and protection read the source's colors from the card where
+  it was (`replacement/protection.rs`). Face down in exile a foretold card has
+  no color (CR 708.2), so protection from white let it through, though the white
+  spell then had no target on the stack. Hexproof already read the face being
+  cast (`SpellPreview::Cast`), and a card with another face cast from its zone
+  had the same gap for protection. `targetable_by` now takes the face being cast
+  and reads colors, types and subtypes from it. Prevention: the scenario "A
+  foretold spell with no creature it can target is not offered" in Kaya's
+  Onslaught's card file. The colors had two readers, one for hexproof and one
+  for protection, and only one knew about the face being cast. Both now read the
+  same preview.
 
 - **Necrotic Ooze entering with other permanents ended the game with a panic.**
   A four-seat Commander game aborted with "the layers read the amounts of a part

@@ -26,7 +26,7 @@
 //! [CR 702.16f]: https://yawgatog.com/resources/magic-rules/#R70216f
 //! [`Replaces::PROTECTION`]: crate::replacement::event::Replaces::PROTECTION
 
-use vellum_card::{AbilityIx, Colors, Modification, Protection, SourceClass, Types, Zone};
+use vellum_card::{AbilityIx, Colors, FaceIx, Modification, Protection, SourceClass, Types, Zone};
 
 use crate::bitboard::Bitboard;
 use crate::layout::Layout;
@@ -49,29 +49,76 @@ pub(crate) fn protected<L: Layout>(
     slot: L::Slot,
     source: L::Slot,
 ) -> bool {
-    s.may_protect() && protected_cold(s, t, slot, source, false)
+    s.may_protect() && protected_cold(s, t, slot, Source::object(source))
 }
 
-/// [`protected`] once an effect gives protection, out of line. `casting` says that `source` is
-/// a spell whose targets are being chosen, which may not be on the stack yet.
+/// The source protection is asked about: an object as it is, or a spell whose targets are being
+/// chosen. Such a spell may not be on the stack yet (`casting`), and then `face` is the face it
+/// will have there: a card in a hidden or face-down state, such as a foretold card face down in
+/// exile, has no characteristics until it is turned face up to be cast (see [CR 708.2]):
+/// "Face-down spells and face-down permanents have no characteristics other than those listed
+/// by the ability or rules that allowed the spell or permanent to be face down." The face of a
+/// card with several faces is the one being cast, not the one it shows in its zone.
+///
+/// [CR 708.2]: https://yawgatog.com/resources/magic-rules/#R7082
+#[derive(Clone, Copy)]
+struct Source<L: Layout> {
+    slot: L::Slot,
+    casting: bool,
+    face: Option<FaceIx>,
+}
+
+impl<L: Layout> Source<L> {
+    fn object(slot: L::Slot) -> Self {
+        Self {
+            slot,
+            casting: false,
+            face: None,
+        }
+    }
+
+    fn colors(self, s: &State<L>, t: &GameTable) -> Colors {
+        match self.face {
+            Some(face) => s.copiable(self.slot).turned(t, face).colors(t),
+            None => s.colors(t, self.slot),
+        }
+    }
+
+    fn types(self, s: &State<L>, t: &GameTable) -> Types {
+        match self.face {
+            Some(face) => s.copiable(self.slot).turned(t, face).types(t),
+            None => s.types(t, self.slot),
+        }
+    }
+
+    fn has_subtype(self, s: &State<L>, t: &GameTable, subtype: vellum_card::Subtype) -> bool {
+        match self.face {
+            Some(face) => {
+                (s.copiable(self.slot).turned(t, face).subtypes(t)).contains(t.subtypes(), subtype)
+            }
+            None => s.has_subtype(t, self.slot, subtype),
+        }
+    }
+}
+
+/// [`protected`] once an effect gives protection, out of line.
 #[cold]
 #[inline(never)]
 fn protected_cold<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,
-    source: L::Slot,
-    casting: bool,
+    source: Source<L>,
 ) -> bool {
     s.permanent_at(slot)
-        .is_some_and(|permanent| protected_from(s, t, permanent, source, casting))
+        .is_some_and(|permanent| protected_from(s, t, permanent, source))
 }
 
 /// Whether `permanent` has protection from `source`: from one of the colors `source` has, or
 /// from a class of source `source` is in ([CR 702.16a]): "This quality is usually a color (as
 /// in “protection from black”) but can be any characteristic value or information." A source
 /// on the battlefield has the colors of its layer results, and a spell or a card elsewhere
-/// those of its face ([`State::colors`]). `casting` is as for [`protected_cold`].
+/// those of its face ([`State::colors`]), or of the face it is being cast with ([`Source`]).
 ///
 /// [CR 702.16a]: https://yawgatog.com/resources/magic-rules/#R70216a
 #[inline]
@@ -79,13 +126,11 @@ fn protected_from<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     permanent: Permanent<L>,
-    source: L::Slot,
-    casting: bool,
+    source: Source<L>,
 ) -> bool {
     let protection = s.protection(permanent);
-    (protection != Colors::NONE && protection.intersects(s.colors(t, source)))
-        || (t.can(Capability::ClassProtection)
-            && protected_by_class(s, t, permanent, source, casting))
+    (protection != Colors::NONE && protection.intersects(source.colors(s, t)))
+        || (t.can(Capability::ClassProtection) && protected_by_class(s, t, permanent, source))
 }
 
 /// Whether `permanent` has protection from a class of source ([`Protection::From`]) that
@@ -103,8 +148,7 @@ fn protected_by_class<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     permanent: Permanent<L>,
-    source: L::Slot,
-    casting: bool,
+    source: Source<L>,
 ) -> bool {
     let slot = permanent.slot();
     let face = s.copiable(slot).face(t);
@@ -120,7 +164,7 @@ fn protected_by_class<L: Layout>(
             }
         });
         let own = u8::try_from(i).is_ok_and(|i| s.has_ability(slot, AbilityIx::new(i)));
-        own && classes.any(|class| in_class(s, t, source, casting, class))
+        own && classes.any(|class| in_class(s, t, source, class))
     })
 }
 
@@ -130,30 +174,24 @@ fn protected_by_class<L: Layout>(
 /// battlefield that are of that card type, subtype, or supertype." A spell is an object on
 /// the stack (see [CR 112.1]): "A spell is a card on the stack."; an ability on the stack has
 /// no slot of its own, and its source is its permanent or card. A spell whose targets are
-/// being chosen (`casting`) is one too, though the engine asks whether it could choose them
-/// before it moves the card to the stack.
+/// being chosen ([`Source`]'s `casting`) is one too, though the engine asks whether it could
+/// choose them before it moves the card to the stack.
 ///
 /// [CR 702.16a]: https://yawgatog.com/resources/magic-rules/#R70216a
 /// [CR 112.1]: https://yawgatog.com/resources/magic-rules/#R1121
-fn in_class<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    source: L::Slot,
-    casting: bool,
-    class: SourceClass,
-) -> bool {
-    let types = || s.types(t, source);
+fn in_class<L: Layout>(s: &State<L>, t: &GameTable, source: Source<L>, class: SourceClass) -> bool {
+    let types = || source.types(s, t);
     match class {
         SourceClass::ColoredSpells => {
-            (casting || s.object(source).zone() == Zone::Stack)
-                && s.colors(t, source) != Colors::NONE
+            (source.casting || s.object(source.slot).zone() == Zone::Stack)
+                && source.colors(s, t) != Colors::NONE
         }
         SourceClass::Creatures => types().contains(Types::CREATURE),
         SourceClass::Instants => types().contains(Types::INSTANT),
         SourceClass::Artifacts => types().contains(Types::ARTIFACT),
         // A creature type is had by permanents and cards, and a changeling has every one (see
         // CR 702.73a). A player is no object, so is never such a source.
-        SourceClass::Subtype(subtype) => s.has_subtype(t, source, subtype),
+        SourceClass::Subtype(subtype) => source.has_subtype(s, t, subtype),
     }
 }
 
@@ -161,7 +199,8 @@ fn in_class<L: Layout>(
 /// ([CR 702.16b]): "A permanent or player with protection can’t be targeted by spells with the
 /// stated quality and can’t be targeted by abilities from a source with the stated quality."
 /// `source` is the source of the ability choosing, and `spell` the spell choosing, which an
-/// ability has none of.
+/// ability has none of. `cast_face` is the face a spell not yet on the stack will be cast with,
+/// whose characteristics it is read with ([`Source`]).
 ///
 /// [CR 702.16b]: https://yawgatog.com/resources/magic-rules/#R70216b
 #[inline]
@@ -171,11 +210,21 @@ pub(crate) fn targetable_by<L: Layout>(
     objects: Bitboard<L::Slot>,
     source: Option<L::Slot>,
     spell: Option<L::Slot>,
+    cast_face: Option<FaceIx>,
 ) -> Bitboard<L::Slot> {
-    match source.or(spell) {
-        Some(from) if s.may_protect() => unprotected(s, t, objects, from, source.is_none()),
-        _ => objects,
+    if !s.may_protect() {
+        return objects;
     }
+    let from = match (source, spell) {
+        (Some(slot), _) => Source::object(slot),
+        (None, Some(slot)) => Source {
+            slot,
+            casting: true,
+            face: cast_face,
+        },
+        (None, None) => return objects,
+    };
+    unprotected(s, t, objects, from)
 }
 
 /// [`targetable_by`] while an effect gives protection, out of line.
@@ -185,8 +234,7 @@ fn unprotected<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     objects: Bitboard<L::Slot>,
-    source: L::Slot,
-    casting: bool,
+    source: Source<L>,
 ) -> Bitboard<L::Slot> {
-    objects.filter(|slot| !protected_cold(s, t, slot, source, casting))
+    objects.filter(|slot| !protected_cold(s, t, slot, source))
 }
