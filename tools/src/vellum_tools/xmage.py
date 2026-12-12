@@ -558,6 +558,7 @@ class Exporter:
         if foretell is not None and action["costs"] == 1 << foretell:
             xmage_exile.foretold(self, action, p)
             return
+        xmage_answer.settled_blight(self, action, p)
         no_mana = self.cards.forbids_spending_mana(card, face)
         if not no_mana and Position.delves_next(self.trace, self.index):
             payment = self.payment()

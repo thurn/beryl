@@ -157,6 +157,8 @@ def record_payment_pick(
         "exile-other-cost",
         "return-to-hand-cost",
         "sacrifice",
+        "blight",
+        "cost-choice",
     ):
         return False
     if paying is None or paying.get("mana") or answer["player"] != paying["player"]:
@@ -175,10 +177,18 @@ def record_payment_pick(
     if exile and paying.get("cost") not in ("Escape", "Evoke"):
         return False
     pick = cast(JsonObject, answer["pick"])
+    if purpose == "cost-choice":
+        # Which alternative of "blight 2 or pay {1}" the cast pays, by index.
+        if pick["pick"] != "Number":
+            raise Unsupported("a choice of costs answered with other than a number")
+        paying["cost-choice"] = pick["n"]
+        return True
     if exile:
         key = "exile-cost"
     elif purpose == "sacrifice":
         key = "sacrifice-cost"
+    elif purpose == "blight":
+        key = "blight-cost"
     else:
         key = str(purpose)
     picks = cast(list[JsonObject], paying.setdefault(key, []))
