@@ -656,7 +656,9 @@ impl Snapshot {
         // the frame calibration, off a Linux machine it was pinned to, and off every other one.
         let pinned = (pins.machine.as_deref())
             .and_then(|machine| self.machines.get(&machine.to_ascii_lowercase()));
-        let needs_os = (self.requirements).needs_os(&ticket, &resolved, saved_files(&ticket));
+        // Only the ticket's own `needs_os` ties it to one system: a landing gate never asks for
+        // a result from a system other than its machine's.
+        let needs_os = ticket.needs_os;
         let os = needs_os.or_else(|| pinned.map(|(os, _)| *os));
         let mut required = self.requirements.for_ticket(&ticket, os, &resolved);
         if let Some((_, runs)) = pinned.filter(|_| !required.explicit) {

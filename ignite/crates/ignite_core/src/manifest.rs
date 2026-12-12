@@ -793,5 +793,7 @@ fn check_family(family: &Family) -> Result<(), (String, String)> {
     Ok(())
 }
 
+mod system_ties;
+
 #[cfg(test)]
 mod tests;

@@ -590,3 +590,43 @@ dispatch_paths = ["engine/crates/vellum_card_names/families/**"]
     let reply = ask(&mut conn, &request, at(1.0));
     assert_eq!(reply["ticket"], ticket.as_str(), "{reply}");
 }
+
+/// A Linux worker finished a Commander desktop layout change to the desktop profile, and its
+/// landing gate asked for a macOS pass of the interface checks whose digests changed. A ticket
+/// naming that profile now goes to a Linux machine, whose own run of those checks is enough.
+#[test]
+fn a_ticket_naming_a_digest_gated_profile_is_offered_to_a_linux_machine() {
+    let manifest = Manifest::from_files(&[(
+        PathBuf::from("client.toml"),
+        r#"
+[family.client-interface]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
+digest_changes_run_in_gate = true
+list = "list"
+run = "run"
+inputs = ["client/**", "data/client/profiles/*.json"]
+digest_inputs = ["data/client/profiles/*.json"]
+"#
+        .to_owned(),
+    )])
+    .unwrap();
+    let mut conn = open();
+    publish(&conn, &manifest).unwrap();
+    register(&mut conn, "m-linux", "linux", &[]);
+    let ticket = file(&mut conn, &[("commander desktop grid", &[], &[])]).remove(0);
+    conn.execute(
+        "UPDATE tickets SET acceptance = ?2 WHERE id = ?1",
+        [
+            ticket.as_str(),
+            "Exercise `data/client/profiles/desktop.json`.",
+        ],
+    )
+    .unwrap();
+    let mut linux = free("m-linux", &["local_a"]);
+    linux["os"] = json!("linux");
+    let reply = ask(&mut conn, &linux, at(1.0));
+    assert_eq!(reply["ticket"], ticket.as_str(), "{reply}");
+}

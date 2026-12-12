@@ -562,3 +562,49 @@ fn a_landing_gate_admits_an_any_of_family_only_through_its_dispatch_paths() {
             .gate_admits(&changed("ui/src/app.ts"))
     );
 }
+
+/// A family that lists one of macOS and Linux and requires itself from its ordinary inputs keeps
+/// tickets off the other system; one that lists both, names its host paths in `dispatch_paths`,
+/// or defers every platform it lists does not.
+#[test]
+fn a_family_tying_ordinary_inputs_to_one_system_fails_the_lint() {
+    let load = |text: &str| Manifest::from_files(&files(&[("checks/ui.toml", text)])).unwrap();
+    let tied = load(SHOTS);
+    assert_eq!(
+        tied.families["shots"].family.ties_ordinary_work_from(),
+        Some(Os::Linux)
+    );
+    let lines = tied.system_ties();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].starts_with("family shots ties ordinary work to one system"));
+    assert!(lines[0].contains("linux machine"), "{}", lines[0]);
+
+    let linux_only = SHOTS.replace(r#"["macos"]"#, r#"["linux"]"#);
+    assert_eq!(
+        load(&linux_only).families["shots"]
+            .family
+            .ties_ordinary_work_from(),
+        Some(Os::Macos)
+    );
+
+    let passing = [
+        SHOTS.replace(
+            r#"platforms = ["macos"]"#,
+            "platforms = [\"macos\", \"windows\", \"linux\"]\n\
+             defer_platforms = [\"windows\", \"linux\"]",
+        ),
+        SHOTS.replace(
+            r#"platforms = ["macos"]"#,
+            "platforms = [\"macos\"]\ndispatch_paths = [\"ui/shots.json\"]",
+        ),
+        SHOTS.replace(
+            r#"platforms = ["macos"]"#,
+            "platforms = [\"macos\"]\ndefer_platforms = [\"macos\"]",
+        ),
+        SHOTS.replace(r#"platforms = ["macos"]"#, "platforms = [\"windows\"]"),
+    ];
+    for text in passing {
+        let lines = load(&text).system_ties();
+        assert!(lines.is_empty(), "{text}\n{lines:?}");
+    }
+}

@@ -229,8 +229,6 @@ pub struct CheckRun {
     pub(crate) passed_keys: Vec<ResultKey>,
     /// Keys of failed checks whose inputs match the cached result or the completed run.
     pub(crate) failed_keys: Vec<ResultKey>,
-    /// True when a required platform other than this machine's OS blocked the gate.
-    pub(crate) foreign_platform_blocked: bool,
     pub from_cache: u32,
     /// Checks run at least once.
     pub ran: u32,

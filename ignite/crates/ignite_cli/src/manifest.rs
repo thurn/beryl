@@ -1,6 +1,7 @@
 //! `ignite manifest lint`: checks that every input pattern in the check manifests matches a
-//! tracked file, that every `crate:` names a workspace package, and that some machine in
-//! `ignite.toml` runs each family on each platform it must pass on. It runs locally, without
+//! tracked file, that every `crate:` names a workspace package, that some machine in
+//! `ignite.toml` runs each family on each platform it must pass on, and that no family ties
+//! ordinary work to one system. It runs locally, without
 //! the daemon or the hub.
 
 use std::path::Path;
@@ -50,6 +51,9 @@ fn lint(dir: &Path) -> Result<Reply, String> {
                 None => format!("family {family}: no machine in {CONFIG_FILE} runs it"),
             }),
     );
+    // A family that lists macOS or Linux but not both, and requires itself from ordinary
+    // inputs, keeps tickets off the other system's machines.
+    lines.extend(manifest.system_ties());
     // A cloud skip leaves a family's checks to tip verification after the landing, so each
     // one must name a family a container could otherwise run, and say why it cannot.
     lines.extend(

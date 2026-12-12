@@ -2120,14 +2120,16 @@ The fields:
   does, for a few named checks of a family whose other checks keep their scores.
 - `digest_changes_run_in_gate = true` runs a check in the landing gate, outside
   the budget, when its `digest` differs from the base commit's listing
-  (requiring `adapter = "jsonl"` and non-empty `digest_inputs`). When the
-  family's required platforms (named `platforms` minus `defer_platforms`)
-  include an OS other than the landing machine's, the gate requires a cached
-  pass on each such platform and blocks on a reproduction or missing pass.
-  Dispatch therefore treats a ticket whose named files, or whose saved branch,
-  touch the family's digest trigger paths as needing that platform, when it is
-  the only one required, so neither the cloud nor a machine of another system
-  takes work whose landing it would have to release with `--needs <os>`.
+  (requiring `adapter = "jsonl"` and non-empty `digest_inputs`). The landing
+  machine's own run of such a check decides the gate, even when the family
+  defers that machine's system: tip verification runs the family's other
+  required platforms (named `platforms` minus `defer_platforms`) before
+  `master` moves and files a regression for a failure there. A landing gate
+  never asks for a result from another system, and dispatch infers no system
+  from the family's digest trigger paths, so a change to a client profile or
+  fault allowance lands on Linux, macOS or in the cloud. Until 2026-12-11 the
+  gate required a cached pass on each other required platform, and such
+  tickets waited hours for a Mac while Linux workers sat idle.
 - `digest_gate_inputs` narrows that comparison to check-name globs mapped to the
   path patterns that trigger them. A scoped gate runs its matching checks when
   the base listing is unavailable, so a retry cannot compare the candidate with
@@ -6850,6 +6852,14 @@ How the machines divide verification:
   engine logic and run the XMage and Forge oracle checks for the fleet.
 - A check with a platform list needs a pass on each platform that lists it,
   except one in its `defer_platforms`, which tip verification does not wait for.
+  A landing gate runs a family whenever the landing machine's system is listed,
+  deferred or not, and that pass is all the gate needs; tip verification covers
+  the other platforms. A family lists every system it can run on, and keeps
+  work on one system only through the `dispatch_paths` that need its host (an
+  Apple SDK, the iOS Simulator, a Windows-only tool). `ignite manifest lint`
+  fails a family that lists macOS or Linux but not both and requires itself from
+  its ordinary inputs, because dispatch would keep every ticket touching those
+  inputs off the other system's machines.
 - A check with `platforms = { any_of = [...] }` can be worked and gated on any
   listed system, but tip verification runs it only on the first one. A family
   that would otherwise be bound to cygnus can list `macos` second, so the Macs
@@ -7219,8 +7229,11 @@ regression check family required when it matches a path in the family's
 product inputs and paths discovered while running checks are resolved by the
 landing gate. A regression ticket requires the families of its recorded failing
 checks. A ticket's explicit `needs_os` still constrains dispatch independently
-and limits path-based requirements to families that run on that system. A ticket
-with no `needs_os` that is pinned to a machine (`machine:<name>`) is limited the
+and limits path-based requirements to families that run on that system. Dispatch
+infers no `needs_os` from a ticket's files: a landing gate runs each family the
+landing machine's system lists and needs no result from another system, so a
+ticket that names a digest-gated file, such as a client profile, goes to any
+machine that runs its families. A ticket with no `needs_os` that is pinned to a machine (`machine:<name>`) is limited the
 same way by the pinned machine's system, and tip verification runs the other
 families after it lands. Until 2026-12-04 such a ticket required them too, so
 cygnus, the Linux machine, sat idle for hours while three tickets pinned to it

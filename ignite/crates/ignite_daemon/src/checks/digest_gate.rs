@@ -1,4 +1,4 @@
-//! Per-check digest-change gating and required-platform enforcement.
+//! Per-check digest-change gating.
 //!
 //! A family with `digest_changes_run_in_gate = true` emits a per-check `digest` derived from its
 //! inputs such as one scene's allowance entry in a fault list. When a change touches the
@@ -6,25 +6,26 @@
 //! listing. Checks in scope with a new or changed digest are forced into the gate
 //! (`Why::DigestChanged`).
 //!
-//! When such a check belongs to a family whose required platforms (named `platforms` minus
-//! `defer_platforms`) include an OS other than this machine's OS, the gate checks the hub's
-//! platform results for that exact `(check, input_hash, platform)` key:
-//! - a cached `Pass` satisfies the required platform;
-//! - a cached `Fail` blocks the landing with the required-platform reproduction;
-//! - a cache miss blocks the landing and directs the worker to release with `--needs <os>`.
+//! Such a check runs on the landing machine, and that run alone decides. A landing gate considers
+//! only the families its machine runs, so a family that lists this machine's system, even as
+//! deferred, needs no result from another system: tip verification runs the family's other
+//! required platforms (named `platforms` minus `defer_platforms`) before `master` moves, and
+//! files a regression for a failure there.
+//!
+//! Seen on 2026-12-11: a Commander desktop layout change to a client profile was finished on
+//! Linux, whose gate then refused it for want of a cached macOS pass of the interface checks
+//! whose digests changed. The ticket waited hours for a Mac, and the Mac that claimed it was over
+//! its build-ticket limit and gave it back. The gate no longer looks up other systems' results.
 
 use std::collections::{BTreeSet, HashMap};
 
-use ignite_core::config::Os;
-use ignite_core::gate::{GatePlan, Why};
 use ignite_core::ids::{CheckName, Commit, InputHash};
 use ignite_core::inputs;
 use ignite_core::manifest::{Family, InputPattern};
-use ignite_core::protocol::Outcome;
-use ignite_core::protocol::hub::{ListingKey, ResultKey};
+use ignite_core::protocol::hub::ListingKey;
 
 use super::listings::Kept;
-use super::{CheckRun, Checks, Failure, OpenTree, Prepared};
+use super::{Checks, OpenTree, Prepared};
 use crate::server::Context;
 
 /// Baseline listings captured before listing the candidate in families whose digest gate this
@@ -114,117 +115,6 @@ impl<'a> DigestBaselines<'a> {
         }
         changed
     }
-}
-
-/// Checks cached results on every required platform other than this machine's OS for checks forced
-/// by `Why::DigestChanged`. Records any required-platform failure or missing pass in `run` and
-/// returns whether the gate is blocked.
-pub(super) fn enforce_required_platforms(
-    checks: &Checks,
-    prepared: &[Prepared],
-    gate_plan: &GatePlan,
-    run: &mut CheckRun,
-) -> bool {
-    let mut by_check: HashMap<&CheckName, &super::Keyed> = HashMap::new();
-    for part in prepared {
-        for keyed in &part.keyed {
-            by_check.insert(&keyed.listed.check, keyed);
-        }
-    }
-    let mut pending: Vec<(&super::Keyed, Os, ResultKey)> = Vec::new();
-    for planned in gate_plan.run.iter().chain(&gate_plan.cached) {
-        if planned.why != Why::DigestChanged {
-            continue;
-        }
-        let Some(declared) = checks
-            .settings
-            .manifest
-            .families
-            .get(planned.check.family())
-        else {
-            continue;
-        };
-        let family = &declared.family;
-        let Some(keyed) = by_check.get(&planned.check).copied() else {
-            continue;
-        };
-        for req_os in family.required_platforms() {
-            if req_os == checks.settings.os {
-                continue;
-            }
-            let hash = checks.hash_for(
-                family,
-                &keyed.inputs,
-                keyed.listed.digest.as_deref(),
-                Some(req_os),
-            );
-            let key = ResultKey {
-                check: keyed.listed.check.clone(),
-                hash,
-                platform: Some(req_os),
-            };
-            pending.push((keyed, req_os, key));
-        }
-    }
-    if pending.is_empty() {
-        return false;
-    }
-    let keys: Vec<ResultKey> = pending.iter().map(|(_, _, key)| key.clone()).collect();
-    let hits = checks.cache.lookup(&keys);
-    let mut blocked = false;
-    for ((keyed, req_os, key), hit) in pending.into_iter().zip(hits) {
-        match hit {
-            Some(cached) if cached.outcome == Outcome::Pass => {}
-            Some(cached) if cached.outcome == Outcome::Fail => {
-                blocked = true;
-                run.foreign_platform_blocked = true;
-                run.failed_keys.push(key);
-                let detail = cached
-                    .output
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty());
-                let message = match detail {
-                    Some(out) => format!("failed on required platform {req_os}: {out}"),
-                    None => format!("failed on required platform {req_os}"),
-                };
-                run.finish(
-                    &keyed.listed.check,
-                    Outcome::Fail,
-                    Some(Failure {
-                        check: keyed.listed.check.clone(),
-                        outcome: Outcome::Fail,
-                        at: None,
-                        message: Some(message),
-                        output: None,
-                        reason: None,
-                    }),
-                );
-            }
-            _ => {
-                blocked = true;
-                run.foreign_platform_blocked = true;
-                let message = format!(
-                    "requires a passing result on {req_os} (this machine runs {}); \
-                     commit and run `ignite release --needs {req_os}`",
-                    checks.settings.os
-                );
-                run.finish(
-                    &keyed.listed.check,
-                    Outcome::Incomplete,
-                    Some(Failure {
-                        check: keyed.listed.check.clone(),
-                        outcome: Outcome::Incomplete,
-                        at: None,
-                        message: Some(message),
-                        output: None,
-                        reason: None,
-                    }),
-                );
-            }
-        }
-    }
-    blocked
 }
 
 fn base_commit(checks: &Checks, ctx: &Context, tree: &OpenTree) -> Option<Commit> {

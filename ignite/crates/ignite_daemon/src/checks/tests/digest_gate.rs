@@ -1,4 +1,4 @@
-//! Per-check digest-change gating and required-platform enforcement across Linux and macOS.
+//! Per-check digest-change gating, on Linux and macOS.
 
 use ignite_core::ids::InputHash;
 use ignite_core::manifest::InputPattern;
@@ -146,68 +146,26 @@ fn removing_an_allowance_selects_only_that_scene_on_macos_with_zero_history() {
     assert_eq!(second.left, 1);
 }
 
+/// A Linux landing of a family that lists Linux, though deferred there, needs only its own run of
+/// the changed scene: no macOS result is cached, and a macOS failure is left to tip verification.
 #[test]
-fn linux_origin_landing_blocks_when_macos_reproduces_the_changed_scene() {
+fn linux_landing_of_a_family_listing_linux_passes_on_its_own_run() {
     let w = setup(Os::Linux);
     let tree = TreeId::new("tree-01").unwrap();
 
-    // Store a macOS failure reproduction for scene-a on the hub.
+    let gated = w.checks.gate(&w.ctx, &tree, &options(false));
+    assert!(gated.run.passed(), "{:?}", gated.run.failures);
+    assert_eq!(gated.run.outcomes, [(name("ui:scene-a"), Outcome::Pass)]);
+    assert_eq!(gated.left, 1);
+
     store_platform_result(
         &w,
         macos_result_key(&w, "ui:scene-a", "none"),
         Outcome::Fail,
         Some("reachable fault reproduced on macOS"),
     );
-
-    let gated = w.checks.gate(&w.ctx, &tree, &options(false));
-    assert!(!gated.run.passed());
-    assert_eq!(gated.run.outcomes, [(name("ui:scene-a"), Outcome::Fail)]);
-    assert_eq!(gated.run.failures.len(), 1);
-    let message = gated.run.failures[0].message.as_deref().unwrap_or("");
-    assert!(
-        message.contains("failed on required platform macos"),
-        "{message}"
-    );
-    assert!(
-        message.contains("reachable fault reproduced on macOS"),
-        "{message}"
-    );
-    // Foreign-platform failures must not be sent to local Linux baseline comparison.
-    assert!(gated.confirmed_failures().is_none());
-    // Unchanged scene-b is not required.
-    assert_eq!(gated.left, 1);
-}
-
-#[test]
-fn linux_origin_landing_requires_macos_pass_for_changed_scene_only() {
-    let w = setup(Os::Linux);
-    let tree = TreeId::new("tree-01").unwrap();
-
-    // Without a macOS pass on the hub, Linux blocks the landing and instructs --needs macos.
-    let missing = w.checks.gate(&w.ctx, &tree, &options(false));
-    assert!(!missing.run.passed());
-    assert_eq!(
-        missing.run.outcomes,
-        [(name("ui:scene-a"), Outcome::Incomplete)]
-    );
-    let message = missing.run.failures[0].message.as_deref().unwrap_or("");
-    assert!(
-        message.contains("ignite release --needs macos"),
-        "{message}"
-    );
-    assert_eq!(missing.left, 1);
-
-    // Once macOS records a Pass for scene-a (and nothing for unchanged scene-b), Linux passes.
-    store_platform_result(
-        &w,
-        macos_result_key(&w, "ui:scene-a", "none"),
-        Outcome::Pass,
-        None,
-    );
-    let passed = w.checks.gate(&w.ctx, &tree, &options(false));
-    assert!(passed.run.passed(), "{:?}", passed.run.failures);
-    assert_eq!(passed.run.outcomes, [(name("ui:scene-a"), Outcome::Pass)]);
-    assert_eq!(passed.left, 1);
+    let again = w.checks.gate(&w.ctx, &tree, &options(false));
+    assert!(again.run.passed(), "{:?}", again.run.failures);
 }
 
 const EXPORT_MANIFEST: &str = r#"

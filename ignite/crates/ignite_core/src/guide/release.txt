@@ -20,8 +20,9 @@ Your ticket needs another ticket's work that has not landed:
 
 Only another machine can do or check the work (its operating system, a device,
 its local logs), or the failure is that machine's own environment:
-- Do not try to reach that machine and do not wait for it. Say why in the note
-  and run ignite release --needs <machine>.
+- Do not reach or wait for that machine: say why, then ignite release --needs
+  <machine>. Never for a gate that wants another system's pass on work this
+  one runs: that is a check declaration fault, so run ignite justiciar.
 
 The work needs access, credentials, a decision only the person can make, or an
 irreversible outward action:
@@ -37,8 +38,7 @@ needs a constraint relaxed. This is not ordinary difficulty:
 Other cases:
 - Several tickets fail for one cause: file one ticket for the cause, make each
   affected ticket depend on it, and release yours with a pointer to it.
-- A reported-only ticket (a benchmark) blocks work: remove its dependents'
-  edges so it leaves the critical path.
+- A reported-only ticket (a benchmark) blocks work: drop its dependents' edges.
 - Too big: land the first coherent part and file the rest.
 - Obsolete or already done: run ignite close, naming the commit or code.
 - A figure from a loaded machine is reported, never gated on or chased, unless

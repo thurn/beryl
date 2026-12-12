@@ -297,16 +297,12 @@ impl Checks {
         // The products never built before the gate started, so the `build` line can name a
         // cold build even when listing a family made the product.
         let budget = gate_budget(&view.budget(&ctx.config.gate), &gate_plan, unbuilt.clone());
-        let foreign_blocked =
-            super::digest_gate::enforce_required_platforms(self, &prepared, &gate_plan, &mut run);
         let families = Self::order_planned(prepared, hits, &view, &gate_plan, &fast_done);
         run.stage(ctx, "planning", planning);
-        if !foreign_blocked {
-            let running = Stopwatch::start(ctx);
-            self.run_families(ctx, tree, families, options, &mut run);
-            run.stage(ctx, "running", running);
-            self.remember_rate(ctx, &gate_plan, &run, pre_running_s + running.seconds(ctx));
-        }
+        let running = Stopwatch::start(ctx);
+        self.run_families(ctx, tree, families, options, &mut run);
+        run.stage(ctx, "running", running);
+        self.remember_rate(ctx, &gate_plan, &run, pre_running_s + running.seconds(ctx));
         GateRun {
             run,
             left: gate_plan.left().count(),
@@ -454,7 +450,6 @@ impl GateRun {
         let run = &self.run;
         let only_failures = run.build_failures.is_empty()
             && run.incomplete_families.is_empty()
-            && !run.foreign_platform_blocked
             && !run.failures.is_empty()
             && run.failures.iter().all(|f| f.outcome == Outcome::Fail);
         (!run.passed() && only_failures)

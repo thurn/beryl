@@ -539,10 +539,7 @@ fn may_have_fixed(
 /// build failed without naming specific families, drops all families so no half-run family is
 /// carried over.
 pub(super) fn without_failed_families(mut gated: GateRun, failed: &[CheckName]) -> GateRun {
-    if gated.run.skipped > 0
-        || !gated.run.build_failures.is_empty()
-        || gated.run.foreign_platform_blocked
-    {
+    if gated.run.skipped > 0 || !gated.run.build_failures.is_empty() {
         gated.scoped.clear();
         gated.run.outcomes.clear();
         gated.known_failing.clear();
@@ -612,7 +609,6 @@ pub(super) fn without_failed_families(mut gated: GateRun, failed: &[CheckName]) 
     gated.run.listing_build_failures.clear();
     gated.run.build_failures.clear();
     gated.run.skipped = 0;
-    gated.run.foreign_platform_blocked = false;
     gated
 }
 

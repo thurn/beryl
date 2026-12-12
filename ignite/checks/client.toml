@@ -16,6 +16,13 @@
 # participate in tip verification.
 # The pure source checks run on any platform.
 #
+# A family lists every system it can run on, and `defer_platforms` says only where tip
+# verification may run it after `master` moves. A landing gate runs a family on the landing
+# machine whenever that machine's system is listed, and its own pass is enough. A family that
+# needs one system's host (an Apple SDK, the iOS Simulator, a Windows-only tool) names the files
+# that need it in `dispatch_paths`, so that only those files tie a ticket to that system.
+# `ignite manifest lint` fails a family that ties its ordinary inputs to macOS or Linux alone.
+#
 # Programs that spread their work over threads (the recorder and replay checks) size them by the grant:
 # `IGNITE_CORES` when they start, and the file `IGNITE_CORES_FILE` names while they run
 # (`runner::threads` and `runner::granted` in client/crates/vellum_inspect/src/runner.rs).
@@ -746,7 +753,9 @@ vellum_host = [
 #
 # This is the only CI family for individual interface replays and retains their failure
 # history for tip scoring. Use `just client test --every-tick` to diagnose a replay locally.
-# Linux: passed in the spike; deferred like Windows until a Linux verifier exists.
+# Linux runs it in its own landing gates and is deferred only in tip verification, like Windows.
+# A Linux landing, including one whose profile or allowance edit forces checks into the gate,
+# needs only its own run; tip verification then runs it on macOS before `master` moves.
 [family.client-interface]
 kind = "regression"
 # Reported when one landing's gate spends past it, and never refuses the landing. In the 7 days

@@ -33,39 +33,6 @@ struct Declaration {
     /// Present for families that list or run with a product that uses a build slot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     build_paths: Option<BTreeSet<String>>,
-    /// For a family with `digest_changes_run_in_gate`, the path patterns whose change forces its
-    /// checks into the landing gate, and the platforms that gate then needs a pass on.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    gate: Option<Gate>,
-}
-
-/// What a landing gate needs when a change touches a digest-gated family's trigger paths.
-#[derive(Deserialize, Serialize)]
-struct Gate {
-    paths: BTreeSet<String>,
-    /// The family's required platforms: `platforms` minus `defer_platforms`.
-    platforms: Vec<Os>,
-}
-
-/// The trigger paths and required platforms of a family whose changed digests run in the landing
-/// gate. A gate on a machine of another system requires a cached pass on each required platform
-/// and is refused without one, telling the worker to release with `--needs <os>`.
-fn gate(family: &ignite_core::manifest::Family) -> Option<Gate> {
-    let platforms = family.required_platforms();
-    if !family.digest_changes_run_in_gate || platforms.is_empty() {
-        return None;
-    }
-    let paths: BTreeSet<String> = if family.digest_gate_inputs.is_empty() {
-        self::paths(family.digest_inputs.iter())
-    } else {
-        family
-            .digest_gate_inputs
-            .values()
-            .flatten()
-            .cloned()
-            .collect()
-    };
-    (!paths.is_empty()).then_some(Gate { paths, platforms })
 }
 
 fn paths<'a>(patterns: impl Iterator<Item = &'a InputPattern>) -> BTreeSet<String> {
@@ -139,7 +106,6 @@ pub fn publish(conn: &Connection, manifest: &Manifest) -> Result<()> {
                     platforms: family.platforms.clone(),
                     paths,
                     build_paths,
-                    gate: gate(family),
                 },
             )
         })
@@ -309,45 +275,6 @@ impl Requirements {
             }
         }
         checks
-    }
-
-    /// The operating system the ticket needs: its `needs_os`, or else the one system whose landing
-    /// gate can pass a change to the files it names or its saved branch changes, when they touch
-    /// the trigger paths of a digest-gated family whose required platforms are that system alone.
-    ///
-    /// Seen in the week to 2026-12-11: 23 of 340 cloud claims ended in `ignite release --needs`,
-    /// each holding a cloud slot for 20 to 60 minutes. In one, a bug about cards covered at a
-    /// new window named the fault allowance file of an interface family. A change to that file
-    /// forces the family's checks into the landing gate, and the family needs a passing result on
-    /// macOS. The cloud session fixed the bug, its Linux gate refused the landing for want of
-    /// that result, and the ticket then waited for a Mac. Dispatch now treats such a ticket as
-    /// needing that system, as the release would have recorded. When the files touch families
-    /// that need different systems, no one machine could land them, so nothing is inferred.
-    pub(super) fn needs_os(
-        &self,
-        ticket: &Ticket,
-        named: &[String],
-        saved: Vec<String>,
-    ) -> Option<Os> {
-        ticket.needs_os.or_else(|| {
-            let mut changed = saved;
-            changed.extend_from_slice(named);
-            self.gate_os(&changed)
-        })
-    }
-
-    fn gate_os(&self, files: &[String]) -> Option<Os> {
-        let mut needed = self.declarations.values().filter_map(|declared| {
-            declared
-                .gate
-                .as_ref()
-                .filter(|gate| matches_files(&gate.paths, files))
-        });
-        let first = needed.next()?;
-        let [os] = first.platforms[..] else {
-            return None;
-        };
-        needed.all(|gate| gate.platforms == [os]).then_some(os)
     }
 
     pub(super) fn is_regression(&self, ticket: &str) -> bool {
