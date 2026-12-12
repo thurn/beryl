@@ -85,14 +85,8 @@ fn a_holder_on_an_off_machine_gets_a_stop_order_and_no_justiciar_ticket() {
         [clock.now().to_string()],
     )
     .unwrap();
-    fleet_settings::set_machine_state(
-        &mut conn,
-        "m-cygnus",
-        MachineState::Off,
-        "ic",
-        clock.now(),
-    )
-    .unwrap();
+    fleet_settings::set_machine_state(&mut conn, "m-cygnus", MachineState::Off, "ic", clock.now())
+        .unwrap();
 
     assert!(
         justiciar::master_lag(&mut conn, clock.now())
@@ -113,14 +107,8 @@ fn a_holder_on_a_silent_machine_still_goes_to_a_justiciar() {
     let regression = held_regression(&mut conn, &clock);
     // The machine's last heartbeat is the registration, long before now.
     clock.advance(MASTER_LAG_SECONDS + 1.0);
-    fleet_settings::set_machine_state(
-        &mut conn,
-        "m-cygnus",
-        MachineState::Off,
-        "ic",
-        clock.now(),
-    )
-    .unwrap();
+    fleet_settings::set_machine_state(&mut conn, "m-cygnus", MachineState::Off, "ic", clock.now())
+        .unwrap();
 
     let filed = justiciar::master_lag(&mut conn, clock.now()).unwrap();
     assert_eq!(filed.len(), 1);
