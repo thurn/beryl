@@ -15,7 +15,7 @@ use ignite_store::hub::{emergency, fleet, fleet_settings, tip_rounds, tips};
 use ignite_store::{Result, StoreError};
 
 use super::{belongs_to, caught_up, set_state, state};
-use crate::upkeep::{platform_wait::WAIT_SCOPE_KEY, regression_stalls};
+use crate::upkeep::{platform_wait::WAIT_SCOPE_KEY, regression_stalls, regressions};
 
 /// Heartbeats normally arrive every ten seconds. A silent daemon cannot vouch for a live round.
 const ROUND_REPORT_SECONDS: f64 = 120.0;
@@ -179,10 +179,10 @@ fn progress(conn: &Connection, now: Timestamp) -> Result<Option<Progress>> {
     let Some(tip) = tips::candidate(conn)?.filter(|tip| tip.failed_descendant().is_none()) else {
         return Ok(None);
     };
-    let Some(failures) = candidate_failures(conn, &tip.commit)? else {
+    let Some((failures, seen)) = candidate_failures(conn, &tip.commit)? else {
         return Ok(None);
     };
-    let Some(waiting_on_repair) = failures_accounted_for(conn, &failures, now)? else {
+    let Some(waiting_on_repair) = failures_accounted_for(conn, &failures, seen, now)? else {
         return Ok(None);
     };
     if !regression_stalls::open_repairs(conn, now)?
@@ -200,27 +200,38 @@ fn progress(conn: &Connection, now: Timestamp) -> Result<Option<Progress>> {
     Ok(candidate_has_active_round(conn, &tip.commit, now)?.then_some(Progress::Verifying))
 }
 
-fn candidate_failures(conn: &Connection, commit: &Commit) -> Result<Option<Vec<ResultKey>>> {
-    let row: Option<(String, Option<String>, Option<String>, bool)> = conn
+/// A tip's state, failure, observed failures, whether a platform wait names it, and when the
+/// hub first saw it.
+type CandidateRow = (String, Option<String>, Option<String>, bool, String);
+
+/// The failures recorded at the candidate `commit`, with when the hub first saw it.
+fn candidate_failures(
+    conn: &Connection,
+    commit: &Commit,
+) -> Result<Option<(Vec<ResultKey>, Timestamp)>> {
+    let row: Option<CandidateRow> = conn
         .query_row(
             "SELECT state, failure, observed_failures,
                     EXISTS (
                       SELECT 1 FROM tickets WHERE status != 'closed'
                         AND json_extract(metadata, '$.' || ?2 || '.commit') = ?1
-                    )
+                    ),
+                    seen
              FROM tips WHERE commit_sha = ?1",
             params![commit.as_str(), WAIT_SCOPE_KEY],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
         )
         .optional()?;
-    let Some((state, failure, observed_failures, has_platform_wait)) = row else {
+    let Some((state, failure, observed_failures, has_platform_wait, seen)) = row else {
         return Ok(None);
     };
     if has_platform_wait || !matches!(state.as_str(), "seen" | "verifying" | "failed") {
         return Ok(None);
     }
     let failures = recorded_failures(failure.as_deref(), observed_failures.as_deref())?;
-    Ok((state != "failed" || !failures.is_empty()).then_some(failures))
+    let seen = Timestamp::parse(&seen)
+        .map_err(|error| StoreError::Invalid(format!("tip seen time {seen:?}: {error}")))?;
+    Ok((state != "failed" || !failures.is_empty()).then_some((failures, seen)))
 }
 
 fn recorded_failures(
@@ -249,11 +260,14 @@ fn recorded_failures(
     Ok(keys)
 }
 
-/// Each required failure needs a progressing regression owner. Report whether any such
-/// check is still enabled, which means the candidate needs a repair before it can verify.
+/// Each required failure needs a progressing regression owner, or a regression ticket that
+/// closed with a landing after the candidate was `seen`: that fix is in a newer tip, which
+/// tip verification selects next. Report whether any such check is still enabled, which means
+/// the candidate needs a repair before it can verify.
 fn failures_accounted_for(
     conn: &Connection,
     failures: &[ResultKey],
+    seen: Timestamp,
     now: Timestamp,
 ) -> Result<Option<bool>> {
     if failures.is_empty() {
@@ -288,10 +302,13 @@ fn failures_accounted_for(
                 |row| row.get(0),
             )
             .optional()?;
-        let Some(ticket) = ticket else {
-            return Ok(None);
-        };
-        repair_tickets.insert(ticket);
+        match ticket {
+            Some(ticket) => {
+                repair_tickets.insert(ticket);
+            }
+            None if regression_repaired(conn, key, seen)? => {}
+            None => return Ok(None),
+        }
     }
     for ticket in repair_tickets {
         if !regression_stalls::is_owned_and_progressing(conn, &ticket, now)? {
@@ -299,4 +316,9 @@ fn failures_accounted_for(
         }
     }
     Ok(Some(waiting_on_repair))
+}
+
+/// Whether `key`'s regression ticket closed with a landing after the failing tip was `seen`.
+fn regression_repaired(conn: &Connection, key: &ResultKey, seen: Timestamp) -> Result<bool> {
+    Ok(regressions::repaired_after(conn, key.check.as_str(), seen)?.is_some())
 }

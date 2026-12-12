@@ -37,6 +37,10 @@
 //!   not filed.
 //! - A protected check (`[rules] protected`) is never switched off, and neither is a check on a
 //!   platform with no machine to verify it, since that one does not hold `master` back.
+//! - A check whose regression ticket closed with a landing after the newest tip that failed it
+//!   is left on: the fix is in, and the tip that has it is still to verify. On 2026-12-12, a
+//!   check whose fix landed at 11:32 PM Pacific the night before was switched off at 12:15 AM
+//!   for a failure at an older tip, and the switch sent tip verification back to that tip.
 //! - The switch is recorded with the regression ticket, which gets a comment saying how to
 //!   switch the check back on with its fix.
 //! - A check with no open regression ticket gets one before it is switched off, naming the
@@ -80,6 +84,8 @@ struct Hold {
     /// The first bad commit its regression names, when its hold starts from an earlier failure
     /// of another check that the same commit broke.
     culprit: Option<String>,
+    /// When the newest tip that failed the check was seen.
+    last: Timestamp,
     platform: Option<Os>,
     confirmed: bool,
     tips: usize,
@@ -109,6 +115,7 @@ pub(super) fn switch_off(
         let mut tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         if check_state::state(&tx, &check)? != Some(CheckState::On)
             || caught_a_defect(&tx, rules, &check)?
+            || regressions::repaired_after(&tx, &check, hold.last)?.is_some()
         {
             continue;
         }
@@ -321,10 +328,12 @@ fn record_hold(
         since,
         tip: tip.to_owned(),
         culprit: None,
+        last: since,
         platform: key.platform,
         confirmed: false,
         tips: 0,
     });
+    entry.last = entry.last.max(since);
     if confirmed {
         entry.confirmed = true;
     }

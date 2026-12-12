@@ -10,6 +10,7 @@ use ignite_store::hub::{self, tickets, tips};
 use rusqlite::{Connection, params};
 
 use super::tests::{apply, check_state, create, list_check, start};
+use super::regressions;
 use super::unproven_holds::{self, HOLD_SECONDS};
 
 fn rules() -> Rules {
@@ -562,4 +563,73 @@ fn without_defer_unproven_a_ticketed_failure_waits_for_the_hour() {
     failed(&conn, "bbbb", &["rust:ticketed"], &clock);
     clock.advance(60.0);
     assert!(pass(&mut conn, &clock).is_empty());
+}
+
+/// Closes `ticket` as a landed fix at `now`.
+fn land_and_close(conn: &Connection, ticket: &str, clock: &FakeClock) {
+    conn.execute(
+        "UPDATE tickets SET status = 'closed', landed_at = ?2, closed_at = ?2 WHERE id = ?1",
+        params![ticket, clock.now().to_string()],
+    )
+    .unwrap();
+}
+
+fn regression_state(conn: &Connection, check: &str) -> String {
+    conn.query_row(
+        "SELECT state FROM regressions WHERE check_name = ?1",
+        [check],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_failure_at_a_tip_older_than_its_landed_fix_is_not_switched_off() {
+    // A check fails at a tip, its fix lands and closes the regression ticket, and the hour since
+    // the failing tip runs out before the tip with the fix verifies.
+    let mut conn = hub::open_in_memory().unwrap();
+    let clock = start();
+    let check = "rust:search::a_turn_search_line_is_played_again";
+    list_check(&mut conn, check);
+    let ticket = regression_ticket(&mut conn, check, &clock);
+    verified(&conn, "aaaa", &clock);
+    clock.advance(60.0);
+    failed(&conn, "bbbb", &[check], &clock);
+    clock.advance(600.0);
+    land_and_close(&conn, &ticket, &clock);
+    clock.advance(HOLD_SECONDS);
+
+    assert!(pass(&mut conn, &clock).is_empty());
+    assert_eq!(check_state(&conn, check), "on");
+    let filed: u32 = conn
+        .query_row("SELECT count(*) FROM tickets", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(filed, 1, "no regression is filed against the closed ticket");
+
+    // A failure at a tip seen after the fix landed means the fix did not work.
+    failed(&conn, "cccc", &[check], &clock);
+    clock.advance(HOLD_SECONDS);
+    assert_eq!(pass(&mut conn, &clock), [check]);
+}
+
+#[test]
+fn a_verified_tip_after_the_fix_landed_marks_its_regression_fixed() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let clock = start();
+    let check = "rust:search::a_turn_search_line_is_played_again";
+    list_check(&mut conn, check);
+    let ticket = regression_ticket(&mut conn, check, &clock);
+    clock.advance(60.0);
+    // This tip verified before the fix landed, so it says nothing about the fix.
+    verified(&conn, "aaaa", &clock);
+    clock.advance(60.0);
+    land_and_close(&conn, &ticket, &clock);
+    assert!(regressions::mark_fixed(&conn).unwrap().is_empty());
+    assert_eq!(regression_state(&conn, check), "open");
+
+    // The check was switched off and never ran, but the tip with the fix verified.
+    clock.advance(60.0);
+    verified(&conn, "cccc", &clock);
+    assert_eq!(regressions::mark_fixed(&conn).unwrap(), [check]);
+    assert_eq!(regression_state(&conn, check), "fixed");
 }

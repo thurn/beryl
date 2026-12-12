@@ -657,3 +657,37 @@ fn ancestor_fallback_candidate_wakes_freeze_recovery() {
     recovery.beat(Some(("9999999", "T-2", recovery.clock.now())));
     recovery.assert_claimable();
 }
+
+#[test]
+fn a_failure_whose_fix_landed_after_the_failing_tip_parks_recovery() {
+    // The selected tip failed a check, then the check's fix landed and closed its regression
+    // ticket. The fix is in a newer tip, so recovery waits for it rather than asking for an
+    // open regression ticket that no longer exists.
+    let land = |recovery: &mut Recovery, ticket: &str, at: String| {
+        recovery
+            .conn
+            .execute(
+                "UPDATE tickets SET status = 'closed', assignee = NULL, landed_at = ?2,
+                 closed_at = ?2 WHERE id = ?1",
+                params![ticket, at],
+            )
+            .unwrap();
+    };
+    let mut recovery = Recovery::new();
+    let reg_ticket = recovery.seed_failed_tip_with_off_regression();
+    checks::set_state(&recovery.conn, REGRESSION_CHECK, CheckState::On).unwrap();
+    recovery.clock.advance(600.0);
+    let now = recovery.clock.now().to_string();
+    land(&mut recovery, &reg_ticket, now);
+    recovery.beat(None);
+    let (status, reply) = recovery.park();
+    assert_eq!(status, 200, "{reply}");
+    recovery.assert_parked();
+
+    // A fix that landed before the tip was seen did not repair the tip's failure.
+    let mut recovery = Recovery::new();
+    let reg_ticket = recovery.seed_failed_tip_with_off_regression();
+    land(&mut recovery, &reg_ticket, at(0.0).to_string());
+    recovery.beat(None);
+    assert_eq!(recovery.park().0, 409);
+}

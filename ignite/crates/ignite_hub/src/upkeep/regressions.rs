@@ -467,14 +467,23 @@ fn attribution(
 }
 
 /// Marks fixed each regression whose ticket is closed and whose check has passed since the
-/// ticket closed. Returns the checks marked.
+/// ticket closed, or whose ticket's fix (or, with no landing, its close) came before a tip
+/// that verified. Returns the checks marked.
+///
+/// A verified tip failed no required check, so the check passed there or was not run, for
+/// example because upkeep had switched it off. Without the verified tip, a check switched off
+/// before its fix landed never recorded a pass, and its row stayed `open` after the ticket
+/// closed. Upkeep then took the closed ticket's check for an unowned failure.
 pub fn mark_fixed(conn: &Connection) -> Result<Vec<String>> {
     let mut select = conn.prepare(
         "SELECT r.check_name FROM regressions r
          JOIN tickets t ON t.id = r.ticket
-         WHERE r.state IN (?1, ?2) AND t.status = 'closed' AND EXISTS (
+         WHERE r.state IN (?1, ?2) AND t.status = 'closed' AND (EXISTS (
            SELECT 1 FROM results p
            WHERE p.check_name = r.check_name AND p.outcome = 'pass' AND p.at >= t.closed_at)
+           OR EXISTS (
+           SELECT 1 FROM tips v
+           WHERE v.state = 'verified' AND v.seen > coalesce(t.landed_at, t.closed_at)))
          ORDER BY r.check_name",
     )?;
     let fixed = select
@@ -486,6 +495,32 @@ pub fn mark_fixed(conn: &Connection) -> Result<Vec<String>> {
         tips::regression_fixed(conn, check)?;
     }
     Ok(fixed)
+}
+
+/// The closed ticket of `check`'s regression when that ticket landed after `failed_seen`, the
+/// time the hub first saw a tip at which the check failed. That tip predates the fix, so its
+/// failure is already repaired: the tip after the landing is the one to verify.
+///
+/// Without this, a check that failed at a tip from before its fix landed looked unowned once
+/// the fix closed its ticket. Upkeep switched it off and filed the failure against the closed
+/// ticket, and freeze recovery refused to wait for the tip with the fix.
+pub(crate) fn repaired_after(
+    conn: &Connection,
+    check: &str,
+    failed_seen: Timestamp,
+) -> Result<Option<String>> {
+    let row: Option<(String, String)> = conn
+        .query_row(
+            "SELECT r.ticket, t.landed_at FROM regressions r JOIN tickets t ON t.id = r.ticket
+             WHERE r.check_name = ?1 AND t.status = 'closed' AND t.landed_at IS NOT NULL",
+            [check],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let Some((ticket, landed_at)) = row else {
+        return Ok(None);
+    };
+    Ok((super::parse_time(&landed_at)? > failed_seen).then_some(ticket))
 }
 
 /// Each open regression ticket, with the first bad commits of its checks.
