@@ -36,3 +36,48 @@ pub static CARD: CardDef = Printed::WarmakerGunship
         ])),
     ])
     .card();
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+
+    const GUNSHIP: &str = Card::WarmakerGunship;
+
+    pub const SCENARIOS: &[Scenario] = &[
+        // CR 722.2a: below six charge counters it is an artifact and no creature; at six it is
+        // also a 4/3 creature with flying, which a creature without flying can't block.
+        Scenario::new("Warmaker Gunship stationed twice by 3-power creatures is a 4/3 flier")
+            .battlefield(P0, &[GUNSHIP, Prop::Flier, Prop::Flier])
+            .battlefield(P1, &[Prop::Vanilla])
+            .actions(&[
+                ME.activates(GUNSHIP, 1),
+                Resolve,
+                ME.counters(GUNSHIP, CounterKind::Charge, 3),
+                ME.creature(GUNSHIP, false),
+                ME.activates(GUNSHIP, 1),
+                Resolve,
+                ME.counters(GUNSHIP, CounterKind::Charge, 6),
+                ME.creature(GUNSHIP, true),
+                ME.pt(GUNSHIP, 4, 3),
+                ME.pt(Prop::Flier, 3, 1),
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(GUNSHIP),
+                advance_to(1, TurnStep::EndOfCombat),
+                THEM.life(16),
+            ]),
+        // A stationed Gunship is still an artifact: the second one's enters ability counts
+        // both, so its 2 damage destroys a 2/2.
+        Scenario::new("A stationed Warmaker Gunship is an artifact the next one counts")
+            .permanents(P0, &[Permanent::new(GUNSHIP).counters(CounterKind::Charge, 6)])
+            .battlefield(P0, &[Card::Mountain, Card::Mountain, Card::Mountain])
+            .hand(P0, &[GUNSHIP])
+            .battlefield(P1, &[Prop::GreenCreature])
+            .actions(&[
+                ME.casts(GUNSHIP),
+                Resolve,
+                Resolve,
+                THEM.has(Zone::Graveyard, Prop::GreenCreature, 1),
+            ]),
+    ];
+}
