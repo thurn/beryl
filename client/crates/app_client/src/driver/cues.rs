@@ -5,9 +5,10 @@ use crate::client;
 use client::Input;
 use std::sync::Arc;
 
-use super::{DriverError, Duration, Moment, Page, REPLY_DELAY, STILL_LIMIT, TICK};
+use super::{DriverError, Duration, Moment, Name, Page, REPLY_DELAY, STILL_LIMIT, TICK, plays_on};
 use kit_frame::frame::Wake;
 use kit_ui::input::{Button, Input as DeviceInput, Modifiers, Pointer, PointerKind, PointerPhase};
+use vellum_protocol::protocol::Status;
 
 #[derive(Default)]
 pub(super) struct Cues {
@@ -108,6 +109,28 @@ impl Page {
             return None;
         }
         self.cues.moves.get(self.cues.next).copied()
+    }
+
+    /// The number of views released once the batch of views given with `moment`, a view or a
+    /// prompt, has been given: views go out together up to one that asks the viewer something.
+    pub(super) fn batch_end(&self, moment: &Moment) -> Option<usize> {
+        let Moment::Named { name, .. } = *moment else {
+            return None;
+        };
+        let first = match name {
+            Name::View(number) => (number as usize).checked_sub(1)?,
+            Name::Prompt(number) => {
+                self.views
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, update)| matches!(update.view.status, Status::Deciding { .. }))
+                    .nth((number as usize).checked_sub(1)?)?
+                    .0
+            }
+            _ => return None,
+        };
+        let end = (first..self.views.len()).find(|&index| !plays_on(&self.views[index]))?;
+        Some(end + 1)
     }
 
     pub(super) fn give_cues(&mut self) {

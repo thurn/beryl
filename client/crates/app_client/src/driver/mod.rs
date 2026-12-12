@@ -526,7 +526,13 @@ impl Page {
         if time < self.now {
             self.restart();
         }
-        self.advance_to(time);
+        // A view's moment is when the table rested after its batch, which can be after the reply
+        // to it fell due, so that reply is held until then and falls due one delay after it.
+        let held = self.batch_end(moment);
+        self.advance_until(time, held);
+        if held == Some(self.released) && self.rest_since.is_some_and(|rest| rest < time) {
+            self.rest_since = Some(time);
+        }
         Ok(())
     }
 
@@ -695,10 +701,16 @@ impl Page {
 
     /// Runs the clock to `target`, giving each recorded reply when it is due.
     fn advance_to(&mut self, target: u64) {
+        self.advance_until(target, None);
+    }
+
+    /// `advance_to`, but once `held` views are released, no reply is given up to `target`.
+    fn advance_until(&mut self, target: u64, held: Option<usize>) {
         self.render();
         loop {
             if let Some(due) = self.reply_due()
                 && due <= self.now
+                && !(held == Some(self.released) && self.now <= target)
             {
                 if self.client.seen_cards_mounted() {
                     self.rest_since = None;
@@ -716,9 +728,10 @@ impl Page {
             if self.now >= target {
                 return;
             }
+            let waiting = held != Some(self.released);
             self.now = self
                 .next_frame()
-                .min(self.reply_due().unwrap_or(u64::MAX))
+                .min(self.reply_due().filter(|_| waiting).unwrap_or(u64::MAX))
                 .min(target);
             self.render_state = RenderState::Dirty;
             self.render();

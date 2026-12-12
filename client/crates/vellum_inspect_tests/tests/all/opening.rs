@@ -405,20 +405,25 @@ fn the_opening_shows_the_flip_while_the_coin_spins_and_then_the_hand() {
     page.seek(&moment).unwrap_or_else(|why| panic!("{why}"));
     let tree = page.tree();
     // The opening is drawn while the deal plays, with the flip's title and the dots, no word
-    // of who starts and no button yet. The hand is dealt below the window, as the web's
-    // desktop board holds it away under the opening, and the opening's row shows none of it.
+    // of who starts and no button yet. The hand is kept out of sight, as the web's desktop
+    // board holds it away under the opening, and the opening's row shows none of it: the cards
+    // are either still below the window or inside the row's box of no height, which leaves them
+    // out of the tree. Which one it is depends on how soon the deal's script has played out.
     assert!(tree.contains("text \"Opponent won the flip\""), "{tree}");
     assert!(tree.contains("region \"opening coin\""), "{tree}");
     assert!(tree.contains("region \"waiting\""), "{tree}");
     assert!(!tree.contains("On the draw"), "{tree}");
     assert!(!tree.contains("button \"Keep 7\""), "{tree}");
-    let plains = (tree.lines())
+    if let Some(plains) = tree
+        .lines()
         .find(|line| line.contains("card \"Misty Rainforest\" #53"))
-        .unwrap_or_else(|| panic!("{tree}"));
-    let top: f32 = (plains.split_whitespace())
-        .find_map(|word| word.split_once(',').and_then(|(_, y)| y.parse().ok()))
-        .unwrap_or_else(|| panic!("{plains}"));
-    assert!(top >= SIZE.height, "{plains}");
+    {
+        let top: f32 = (plains.split_whitespace())
+            .find_map(|word| word.split_once(',').and_then(|(_, y)| y.parse().ok()))
+            .unwrap_or_else(|| panic!("{plains}"));
+        assert!(top >= SIZE.height, "{plains}");
+    }
+    assert!(tree.contains("region \"hand held\""), "{tree}");
     assert!(tree.contains("player \"You 20\""), "{tree}");
     // Once it has stopped, the hand stands in the row and the decision is offered.
     let mut page = at("opening-bottom", "prompt:1");
