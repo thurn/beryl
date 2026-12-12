@@ -122,11 +122,20 @@ inputs = ["app"]
 /// package defines `a_tool_test`, on a machine that has never listed any family, with the verb
 /// that tests it.
 fn three_workspaces() -> (World, TestVerb) {
+    three_workspaces_where_core_needs(&[])
+}
+
+/// [`three_workspaces`], with `core` depending by path on the package directories `deps`.
+fn three_workspaces_where_core_needs(deps: &[&str]) -> (World, TestVerb) {
     let world = world(THREE_WORKSPACES, &[], FakeHistory::default());
     let package = |name: &str, dir: &str, workspace: &str| ignite_core::inputs::Package {
         name: name.to_owned(),
         dir: dir.to_owned(),
-        dep_dirs: Vec::new(),
+        dep_dirs: if name == "core" {
+            deps.iter().map(|d| (*d).to_owned()).collect()
+        } else {
+            Vec::new()
+        },
         runtime_dep_dirs: Vec::new(),
         workspace: workspace.to_owned(),
         root: workspace.to_owned(),
@@ -220,6 +229,31 @@ fn a_test_name_builds_only_the_family_whose_packages_define_it() {
         "only the tool family is listed: {listed:?}"
     );
     assert_eq!(world.launcher.commands("lister").len(), 0);
+}
+
+/// A test defined in a package of one workspace is not sought in another workspace whose members
+/// depend on that package by path, and that workspace's test build is never asked to select it.
+/// A family's crate closure holds such a package, so `ignite test` of a name found in one of the
+/// game's card crates asked the client's test build for `-p` that card crate; Cargo refused it
+/// as no member of the client's workspace, and the client tests asked for never ran.
+#[test]
+fn a_test_name_selects_no_package_outside_a_familys_workspace() {
+    let (world, verb) = three_workspaces_where_core_needs(&["tool/kit"]);
+    *world.launcher.listing.lock().unwrap() = r#"{"rust-suites": {"kit": {"binary-id": "kit", "binary-name": "kit", "package-name": "kit", "testcases": {"a_tool_test": {"ignored": false, "filter-match": {"status": "matches"}}}}}}"#.to_owned();
+    *world.launcher.nextest_run.lock().unwrap() =
+        "{\"type\":\"test\",\"event\":\"ok\",\"name\":\"kit::kit$a_tool_test\"}\n".to_owned();
+
+    let reply = verb.run(&world.ctx, &test_request(&world, &["a_tool_test"]));
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    let requests = world.builds.requests();
+    assert!(
+        requests
+            .iter()
+            .all(|(_, product, packages)| product == "tool-tests"
+                && packages.iter().all(|p| p == "kit")),
+        "only the tool workspace builds: {requests:?}"
+    );
 }
 
 /// When the build that listing a test's family needs fails, `ignite test` reports it and builds

@@ -59,6 +59,12 @@ pub(super) fn packages_naming(tree: &OpenTree, words: &[&str]) -> Option<BTreeSe
 
 /// For each `nextest` family of `all`, the packages it lists that are among `naming`: empty when
 /// the family cannot hold a test the words name.
+///
+/// A family lists only the members of the workspace its products build in, though its crate
+/// closure also holds the packages of other workspaces that those members depend on by path.
+/// Counting those made `ignite test` of a name found in one of the game's card crates ask the
+/// client's test build for `-p` that card crate, which the client depends on by path. Cargo
+/// refused it as no member of the client's workspace, so the client tests asked for never ran.
 pub(super) fn family_packages(
     checks: &Checks,
     tree: &OpenTree,
@@ -76,9 +82,31 @@ pub(super) fn family_packages(
             if let Some(selected) = family.list.as_deref().and_then(selected_packages) {
                 lists.retain(|p| selected.contains(p));
             }
+            let workspaces = product_dirs(checks, family);
+            if !workspaces.is_empty() {
+                lists.retain(|name| {
+                    tree.graph
+                        .packages
+                        .iter()
+                        .any(|p| p.name == *name && workspaces.contains(&p.workspace))
+                });
+            }
             let held = lists.intersection(naming).cloned().collect();
             (name.to_owned(), held)
         })
+        .collect()
+}
+
+/// The directories the products that listing `family` needs are built in: the workspaces whose
+/// members its `list` can select. Empty when no such product names a directory.
+fn product_dirs(checks: &Checks, family: &Family) -> BTreeSet<String> {
+    let products = &checks.settings.manifest.products;
+    family
+        .list_needs
+        .as_ref()
+        .unwrap_or(&family.needs)
+        .iter()
+        .filter_map(|name| products.get(name)?.dir.clone())
         .collect()
 }
 

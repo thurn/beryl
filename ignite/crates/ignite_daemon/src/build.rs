@@ -341,13 +341,6 @@ impl BuildManager {
             .ok_or_else(|| Error::NotFound(format!("no build tree {tree}")))?;
         // A command without `{packages}` builds the same thing whatever the caller needs, so
         // every request for it is one request, and there is no subset whose features to check.
-        let mut packages = if product.build.split_whitespace().any(|w| w == PACKAGES) {
-            packages.to_vec()
-        } else {
-            Vec::new()
-        };
-        packages.sort();
-        packages.dedup();
         let tracked = self.trees.tracked(&path)?;
         let cargo_files: Vec<String> = tracked
             .iter()
@@ -356,6 +349,13 @@ impl BuildManager {
             .collect();
         let cargo_state = hash_of(&self.git.object_ids(&path, &cargo_files)?, &[]);
         let graph = self.graph(&path, &tracked, &cargo_state)?;
+        let mut packages = if product.build.split_whitespace().any(|w| w == PACKAGES) {
+            members(&product, packages, &graph)
+        } else {
+            Vec::new()
+        };
+        packages.sort();
+        packages.dedup();
         let reads_crates = product
             .inputs
             .iter()
@@ -687,6 +687,29 @@ fn hash_of(ids: &[(String, ignite_core::ids::Oid)], commands: &[String]) -> Inpu
         toolchain: "",
         platform: None,
     })
+}
+
+/// The packages of `packages` that a build in the product's directory can select: the members
+/// of the workspace there. Cargo refuses `-p` for a package of another workspace, even one the
+/// members depend on by path, and the whole build fails. A product with no directory, or one
+/// that holds no workspace, keeps every package asked for.
+fn members(product: &Product, packages: &[String], graph: &CrateGraph) -> Vec<String> {
+    let Some(dir) = product.dir.as_deref() else {
+        return packages.to_vec();
+    };
+    if !graph.packages.iter().any(|p| p.workspace == dir) {
+        return packages.to_vec();
+    }
+    packages
+        .iter()
+        .filter(|name| {
+            graph
+                .packages
+                .iter()
+                .any(|p| p.name == **name && p.workspace == dir)
+        })
+        .cloned()
+        .collect()
 }
 
 /// The product's input patterns with `crate-closure` replaced by a `crate:` pattern for each
