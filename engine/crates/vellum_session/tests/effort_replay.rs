@@ -25,7 +25,11 @@ fn next_view(views: &Receiver<GameUpdate>, done: impl Fn(&Status) -> bool) -> Ga
 
 #[test]
 fn a_game_at_effort_15_names_its_opponent_with_6m_and_resumes_at_6m() {
-    plays_and_resumes_at(vellum_search::CHAMPION, LEVEL_15, &vellum_search::champion_at(LEVEL_15));
+    plays_and_resumes_at(
+        vellum_search::CHAMPION,
+        LEVEL_15,
+        &vellum_search::champion_at(LEVEL_15),
+    );
 }
 
 /// The start screen's default opponent at the slider's least work, 5 levels of 400k steps:

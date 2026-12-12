@@ -41,14 +41,12 @@ pub use greedy::GreedyAgent;
 #[doc(hidden)]
 pub use long::turn_replayed;
 pub use long::{
-    AdaptiveReport, DecisionClass, Ending, Escalation,
-};
-pub use long::{
     ANCHOR_ERRORS, ANCHOR_MARGIN, AnchorCheck, EVAL_STEPS, Family, Leaf, LongSearch, Method,
     Miniature, Options, PAIRED_ERRORS, PairedRollouts, PairedScores, Phases, ROLLOUT_TEMPERATURE,
     RolloutPair, Settings, TURN_DISCOUNT, TreeReport, TurnReport, Visits, WORLD_STEPS, guarded,
     value as outcome_value,
 };
+pub use long::{AdaptiveReport, DecisionClass, Ending, Escalation};
 pub use mcts::{Budget, Mcts, Search, Sight, rollouts_run};
 use opponents::adaptive_searcher;
 pub use opponents::{adaptive, adaptive_at, adaptive_work};

@@ -63,7 +63,9 @@ impl Entrant {
         match self {
             Entrant::Search(s) => format!("{}@{}", s.family, super::rung_name(s.work)),
             Entrant::Fixed(name) => name.clone(),
-            Entrant::Adaptive(s) => format!("{}@{}", vellum_search::ADAPTIVE, super::rung_name(s.work)),
+            Entrant::Adaptive(s) => {
+                format!("{}@{}", vellum_search::ADAPTIVE, super::rung_name(s.work))
+            }
         }
     }
 

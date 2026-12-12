@@ -1976,10 +1976,10 @@ responses within a per-turn credit of work and time (`docs/ai-plan.md` §3.1).
 The original opponent (`vellum_search::CHAMPION`, `pimc72-hidden-30m-anchor`),
 which searches every decision with all of `W`, stays in the registry, and a
 request that names it plays it. A game of more than two players gives each AI
-seat a time limit instead, so a request for the default there plays the
-original opponent (`vellum_session::ai::opponent`). A game at any work but 30M
-records its opponent with the work, as `adaptive-v1@20M` or in the ladder's
-form (`family@20M`), so its replay reproduces it.
+seat a time limit instead, so a request for the default there plays the original
+opponent (`vellum_session::ai::opponent`). A game at any work but 30M records
+its opponent with the work, as `adaptive-v1@20M` or in the ladder's form
+(`family@20M`), so its replay reproduces it.
 
 ### 16.1 Modules by rule
 

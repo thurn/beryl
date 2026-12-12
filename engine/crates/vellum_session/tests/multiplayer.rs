@@ -208,24 +208,43 @@ fn ai_seats_of_a_pod_search_to_a_deadline() {
 fn a_default_request_resolves_to_its_opponent_by_seat_count() {
     use vellum_search::{ADAPTIVE, CHAMPION, DEEP_WORK, SLIDER_WORK, champion_at};
     use vellum_session::ai::opponent;
-    let request = |agent: &str, opponents: Option<u8>, work: Option<u64>| vellum_session::StartRequest {
-        format: None,
-        opponents,
-        agent: agent.to_owned(),
-        seed: Some(1),
-        fair: false,
-        deck: vellum_protocol::RANDOM_DECK.to_owned(),
-        opponent_deck: None,
-        work,
-    };
-    assert_eq!(opponent(&request(ADAPTIVE, None, Some(DEEP_WORK))), ADAPTIVE);
+    let request =
+        |agent: &str, opponents: Option<u8>, work: Option<u64>| vellum_session::StartRequest {
+            format: None,
+            opponents,
+            agent: agent.to_owned(),
+            seed: Some(1),
+            fair: false,
+            deck: vellum_protocol::RANDOM_DECK.to_owned(),
+            opponent_deck: None,
+            work,
+        };
+    assert_eq!(
+        opponent(&request(ADAPTIVE, None, Some(DEEP_WORK))),
+        ADAPTIVE
+    );
     assert_eq!(opponent(&request(ADAPTIVE, Some(1), None)), ADAPTIVE);
     let [least, most] = SLIDER_WORK;
-    assert_eq!(opponent(&request(ADAPTIVE, None, Some(least))), "adaptive-v1@2M");
-    assert_eq!(opponent(&request(ADAPTIVE, None, Some(most))), "adaptive-v1@40M");
-    assert_eq!(opponent(&request(CHAMPION, None, Some(most))), champion_at(most));
-    assert_eq!(opponent(&request(ADAPTIVE, Some(3), Some(DEEP_WORK))), CHAMPION);
-    assert_eq!(opponent(&request(ADAPTIVE, Some(3), Some(least))), champion_at(least));
+    assert_eq!(
+        opponent(&request(ADAPTIVE, None, Some(least))),
+        "adaptive-v1@2M"
+    );
+    assert_eq!(
+        opponent(&request(ADAPTIVE, None, Some(most))),
+        "adaptive-v1@40M"
+    );
+    assert_eq!(
+        opponent(&request(CHAMPION, None, Some(most))),
+        champion_at(most)
+    );
+    assert_eq!(
+        opponent(&request(ADAPTIVE, Some(3), Some(DEEP_WORK))),
+        CHAMPION
+    );
+    assert_eq!(
+        opponent(&request(ADAPTIVE, Some(3), Some(least))),
+        champion_at(least)
+    );
     assert_eq!(
         vellum_session::ai::effort(&opponent(&request(ADAPTIVE, Some(3), Some(least))), 4),
         vellum_search::Effort::Deadline(std::time::Duration::from_millis(250))

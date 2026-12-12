@@ -12,9 +12,9 @@ use vellum_engine::{
     Bitboard, Candidates, Choice, Decision, Decklist, Format, GameTable, Large, Observation,
     Profile, Replay, Scratch, State, Step, apply, next, observe,
 };
-use vellum_search::stop::{Clock, Timing};
 use vellum_scenario::Live;
 use vellum_scenario::prelude::*;
+use vellum_search::stop::{Clock, Timing};
 use vellum_search::{
     APP_OPPONENT, AdaptiveReport, Agent, AgentDecision, DEADLINE_WORK, DecisionClass, GreedyAgent,
     LongSearch, Settings,
@@ -190,7 +190,7 @@ fn adaptive(t: &GameTable, clock: Option<&Arc<Ticks>>) -> LongSearch {
         threads: 1,
         miniature: None,
     };
-    let clock = clock.map(|clock| -> Arc<dyn Clock> { clock.clone() });
+    let clock = clock.cloned().map(|clock| -> Arc<dyn Clock> { clock });
     LongSearch::new(t, settings, 5).adaptive(clock)
 }
 
@@ -219,7 +219,12 @@ fn their_turn(title: &'static str) -> Scenario {
         .hand(P0, &[names::FORCE_OF_NEGATION, names::BRAINSTORM])
         .battlefield(
             P1,
-            &[names::FOREST, names::FOREST, names::ISLAND, names::TROPICAL_ISLAND],
+            &[
+                names::FOREST,
+                names::FOREST,
+                names::ISLAND,
+                names::TROPICAL_ISLAND,
+            ],
         )
         .hand(
             P1,
@@ -265,7 +270,10 @@ fn an_adaptive_routine_response_is_short() {
     assert_eq!(report.class, DecisionClass::Response);
     assert!(report.allocated <= ADAPTIVE_W / 10, "{report:?}");
     assert!(report.deadline_ms.is_some_and(|ms| ms <= 850), "{report:?}");
-    assert!(work <= report.allocated + ADAPTIVE_W / 100, "{work} for {report:?}");
+    assert!(
+        work <= report.allocated + ADAPTIVE_W / 100,
+        "{work} for {report:?}"
+    );
     assert!(
         clock.reads() <= 1_000,
         "{} readings of 1 ms for an 850 ms limit",
@@ -286,7 +294,10 @@ fn an_adaptive_response_where_interaction_matters_is_deterministic() {
     assert_eq!(answers[0], answers[1], "step limits reproduce the move");
     let (c, report, _) = answers[0];
     let report = report.expect("a search");
-    assert_eq!((report.class, report.deadline_ms), (DecisionClass::Response, None));
+    assert_eq!(
+        (report.class, report.deadline_ms),
+        (DecisionClass::Response, None)
+    );
     assert_eq!(
         live.name_of(&d, c),
         Some(names::FORCE_OF_NEGATION),
@@ -320,7 +331,10 @@ fn an_adaptive_turn_plans_its_first_main_phase_deeply() {
     let (live, d) = adaptive_position(&own(3, TurnStep::PrecombatMain), &[], ME.passes());
     let (_, plan, _) = ask(&mut agent, &live, &d, 1);
     let plan = plan.expect("the plan searches");
-    assert_eq!((plan.class, plan.allocated), (DecisionClass::Plan, ADAPTIVE_W));
+    assert_eq!(
+        (plan.class, plan.allocated),
+        (DecisionClass::Plan, ADAPTIVE_W)
+    );
     assert_eq!(plan.deadline_ms, None);
     let (_, again, work) = ask(&mut agent, &live, &d, 2);
     let again = again.expect("a later plan searches");
@@ -339,9 +353,8 @@ fn an_adaptive_search_stops_when_asked() {
     let (live, d) = adaptive_position(&scenario, &[THEM.casts(names::ALUREN)], ME.passes());
     let flag = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let mut agent = adaptive(live.table(), None);
-    let (c, report, work) = vellum_search::stop::while_stoppable(Some(flag), || {
-        ask(&mut agent, &live, &d, 0)
-    });
+    let (c, report, work) =
+        vellum_search::stop::while_stoppable(Some(flag), || ask(&mut agent, &live, &d, 0));
     assert!(usize::from(c.index()) < d.len());
     assert!(work < ADAPTIVE_W / 10, "{work} for {report:?}");
 }
@@ -359,7 +372,14 @@ fn the_original_opponent_keeps_its_fixed_work() {
         miniature: None,
     };
     let answers: Vec<_> = (0..2)
-        .map(|_| ask(&mut LongSearch::new(live.table(), settings, 5), &live, &d, 0))
+        .map(|_| {
+            ask(
+                &mut LongSearch::new(live.table(), settings, 5),
+                &live,
+                &d,
+                0,
+            )
+        })
         .collect();
     assert_eq!(answers[0], answers[1]);
     assert_eq!(answers[0].1, None, "no adaptive report");

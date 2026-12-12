@@ -233,9 +233,9 @@ impl Adaptive {
 
     /// Whether the decision may use the turn search: a plan, or an agent that is not adaptive.
     pub(super) fn plans(adaptive: Option<&Adaptive>) -> bool {
-        adaptive.and_then(|a| a.current).is_none_or(|a| {
-            matches!(a.class, DecisionClass::Plan | DecisionClass::Replan)
-        })
+        adaptive
+            .and_then(|a| a.current)
+            .is_none_or(|a| matches!(a.class, DecisionClass::Plan | DecisionClass::Replan))
     }
 
     /// Notes the leader after one of the pilot's rounds, and whether it is settled.
@@ -263,9 +263,8 @@ impl Adaptive {
     ) -> Allowance {
         let clocked = self.clock.is_some();
         let turn = obs.turn();
-        let own_empty = d.kind == DecisionKind::Priority
-            && d.player == turn.active()
-            && obs.stack().is_empty();
+        let own_empty =
+            d.kind == DecisionKind::Priority && d.player == turn.active() && obs.stack().is_empty();
         let class = match d.kind {
             DecisionKind::KeepOrMulligan | DecisionKind::PlayOrDraw => DecisionClass::Mulligan,
             DecisionKind::Priority if own_empty && turn.step() >= TurnStep::PrecombatMain => {
@@ -291,9 +290,7 @@ impl Account {
     /// being the slider's work; with time limits only when `clocked`.
     fn allow(&self, class: DecisionClass, w: u64, clocked: bool) -> Allowance {
         let floor = (w / FLOOR_SHARE).max(1);
-        let hard = (w / HARD_SHARE)
-            .max(1)
-            .min(floor.saturating_add(self.work));
+        let hard = (w / HARD_SHARE).max(1).min(floor.saturating_add(self.work));
         let hard_time = HARD_TIME.min(FLOOR_TIME + self.time);
         let timed = |t: Duration| clocked.then_some(t);
         let (work, time) = match class {
@@ -353,7 +350,10 @@ impl<L: Layout> LongSearch<L> {
             return self.choose_traced(obs, d, at, None);
         };
         // The origin of every time limit of the decision, read before anything is set up.
-        let origin = adaptive.clock.as_ref().map(|clock| (Arc::clone(clock), clock.now()));
+        let origin = adaptive
+            .clock
+            .as_ref()
+            .map(|clock| (Arc::clone(clock), clock.now()));
         if jumped || adaptive.account.key != key {
             adaptive.account = Account::fresh(key, w);
         }
@@ -397,6 +397,25 @@ impl<L: Layout> LongSearch<L> {
         choice
     }
 
+    /// Grows `trees` for decision `d`: a response's pilot and its escalation for the adaptive
+    /// opponent ([`LongSearch::grow_piloted`]), and otherwise [`LongSearch::grow`]. Returns
+    /// what `grow` returns and, after a pilot, what it found.
+    pub(super) fn grow_decision(
+        &self,
+        trees: &mut [Tree<L>],
+        anchor: Option<Choice>,
+        guards: impl Fn(Choice) -> bool,
+        d: &Decision<L>,
+    ) -> (u64, u64, Option<Choice>, Option<(Option<Escalation>, bool)>) {
+        if let Some(allowance) = self.adaptive.as_ref().and_then(Adaptive::piloting) {
+            let (i, w, c, found) = self.grow_piloted(trees, anchor, guards, d, allowance);
+            (i, w, c, Some(found))
+        } else {
+            let (i, w, c) = self.grow(trees, anchor, guards);
+            (i, w, c, None)
+        }
+    }
+
     /// A response's search on `trees`: the pilot, and the escalated search on the same trees
     /// when the pilot finds a reason ([`Escalation`]). Returns what [`LongSearch::grow`]
     /// returns, summed over both, and what the pilot found.
@@ -421,7 +440,10 @@ impl<L: Layout> LongSearch<L> {
         };
         adaptive.recording.store(false, Ordering::Relaxed);
         let leader = self.pick(trees);
-        let [before, last] = adaptive.leaders.each_ref().map(|l| l.load(Ordering::Relaxed));
+        let [before, last] = adaptive
+            .leaders
+            .each_ref()
+            .map(|l| l.load(Ordering::Relaxed));
         let quiet = if d.kind == DecisionKind::Priority {
             d.candidates.option(Choice(leader as u16)) == Some(Opt::Pass)
         } else {
@@ -464,7 +486,10 @@ mod tests {
         assert_eq!((a.pilot, a.pilot_time), (600_000, Some(150 * MS)));
         assert_eq!((a.work, a.time), (3_000_000, Some(850 * MS)));
         let a = turn().allow(DecisionClass::Hard, W, true);
-        assert_eq!((a.pilot, a.work, a.time), (3_000_000, 3_000_000, Some(850 * MS)));
+        assert_eq!(
+            (a.pilot, a.work, a.time),
+            (3_000_000, 3_000_000, Some(850 * MS))
+        );
         let a = turn().allow(DecisionClass::Plan, W, true);
         assert_eq!((a.work, a.time), (W, None));
         let a = turn().allow(DecisionClass::Replan, W, true);
@@ -488,7 +513,11 @@ mod tests {
             account.charge(a, a.work, Some(400 * MS), W);
             charged += a.work - W / 100;
         }
-        assert_eq!(charged, W / 4, "the credit bounds what nine responses spend");
+        assert_eq!(
+            charged,
+            W / 4,
+            "the credit bounds what nine responses spend"
+        );
         assert_eq!((account.work, account.time), (0, Duration::ZERO));
         let late = account.allow(DecisionClass::Response, W, true);
         assert_eq!((late.pilot, late.work), (W / 100, W / 100));
@@ -504,8 +533,8 @@ mod tests {
     #[test]
     fn plans_share_half_the_work_after_the_first() {
         let mut account = turn();
-        let plan = account.allow(DecisionClass::Plan, W, true);
-        account.charge(plan, W, None, W);
+        let first = account.allow(DecisionClass::Plan, W, true);
+        account.charge(first, W, None, W);
         assert!(account.planned);
         let mut spent = 0;
         while account.plans >= W / 100 {
@@ -515,7 +544,11 @@ mod tests {
             spent += a.work;
         }
         assert!(spent <= W / 2);
-        assert_eq!(account.work, W / 4, "plans do not touch the response credit");
+        assert_eq!(
+            account.work,
+            W / 4,
+            "plans do not touch the response credit"
+        );
         assert_eq!(Account::fresh(Some((10, Seat::P0)), W), {
             let mut next = Account::fresh(None, W);
             next.key = Some((10, Seat::P0));

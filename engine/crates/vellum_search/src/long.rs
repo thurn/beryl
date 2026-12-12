@@ -74,8 +74,8 @@ mod prior;
 mod trace;
 mod turn;
 mod wide;
-pub use adaptive::{AdaptiveReport, DecisionClass, Ending, Escalation};
 use adaptive::Adaptive;
+pub use adaptive::{AdaptiveReport, DecisionClass, Ending, Escalation};
 pub use paired::{PAIRED_ERRORS, PairedRollouts, PairedScores, RolloutPair};
 use trace::{Capture, Charges, Trace};
 pub use trace::{Phases, TreeReport, Visits};
@@ -1230,17 +1230,8 @@ impl<L: Layout> LongSearch<L> {
         if let Some(capture) = capture.as_ref() {
             capture.start(&mut trees);
         }
-        let piloting = self.adaptive.as_ref().and_then(Adaptive::piloting);
-        let (iterations, mut work, checked, pilot) = match piloting {
-            Some(allowance) => {
-                let (i, w, c, found) = self.grow_piloted(&mut trees, default, guards, d, allowance);
-                (i, w, c, Some(found))
-            }
-            None => {
-                let (i, w, c) = self.grow(&mut trees, default, guards);
-                (i, w, c, None)
-            }
-        };
+        let (iterations, mut work, checked, pilot) =
+            self.grow_decision(&mut trees, default, guards, d);
         let mut phases = Phases::default();
         for tree in &trees {
             phases.add(tree.phases().since(tree.begun));

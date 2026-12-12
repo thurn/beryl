@@ -52,7 +52,11 @@ pub fn adaptive(
 
 /// The adaptive opponent at [`DEEP_WORK`] on every core, its time limits counted in the time
 /// the human waits ([`stop::Elapsed`]), regardless of the caller's `budget`.
-pub(crate) fn adaptive_searcher(t: &GameTable, seed: u64, _budget: Budget) -> Box<dyn GameAgent + Send> {
+pub(crate) fn adaptive_searcher(
+    t: &GameTable,
+    seed: u64,
+    _budget: Budget,
+) -> Box<dyn GameAgent + Send> {
     adaptive(
         t,
         seed,
