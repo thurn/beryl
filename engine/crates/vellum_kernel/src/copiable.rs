@@ -618,14 +618,22 @@ impl<L: Layout> Copiable<L> {
     #[inline]
     pub fn may_listen(self, t: &GameTable) -> Listens {
         if self.face.is_face_down() {
-            // A cloaked or disguised permanent's one ability is ward
-            // ([`vellum_card::FACE_DOWN_WARD`]), found in the table's card for that face.
-            if self.face == FaceIx::DOWN_WARD {
-                return t.listens(t.face_down_ward::<L>());
-            }
-            Listens::NONE
+            Self::face_down_listens(t, self.face)
         } else {
             t.listens(self.card)
+        }
+    }
+
+    /// What a face-down permanent listens to, out of line: nothing, but a cloaked or disguised
+    /// permanent's one ability is ward ([`vellum_card::FACE_DOWN_WARD`]), found in the table's
+    /// card for that face.
+    #[cold]
+    #[inline(never)]
+    fn face_down_listens(t: &GameTable, face: FaceIx) -> Listens {
+        if face == FaceIx::DOWN_WARD {
+            t.listens(t.face_down_ward::<L>())
+        } else {
+            Listens::NONE
         }
     }
 

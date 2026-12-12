@@ -413,8 +413,9 @@ fn fit_generic<L: Layout>(cost: &ManaCost<u64, impl SymbolCount>) -> Result<L::M
 fn mana_cost(face: &Face, free: bool) -> ManaCost {
     if free {
         ManaCost::NONE
-    } else if std::ptr::eq(face, &raw const FACE_DOWN)
-        || std::ptr::eq(face, &raw const crate::card::FACE_DOWN_WARD)
+    } else if !face.has_mana_cost
+        && (std::ptr::eq(face, &raw const FACE_DOWN)
+            || std::ptr::eq(face, &raw const crate::card::FACE_DOWN_WARD))
     {
         // See CR 702.37c: "pay {3} rather than pay its mana cost."
         ManaCost::generic(3)
