@@ -458,7 +458,9 @@ pub(super) fn with_graveyard_payment(
         // Cards spent on one part cannot pay a later part of the same cost.
         let mut available = graveyard.clone();
         for part in parts {
-            let CostPart::Chosen(CostAction::Exile, chosen) = part else {
+            // Craft's materials may be graveyard cards too (see CR 702.167b).
+            let (CostPart::Chosen(CostAction::Exile, chosen) | CostPart::Materials(chosen)) = part
+            else {
                 continue;
             };
             let Measure::Count(mut needed) = chosen.measure else {
