@@ -10,7 +10,7 @@ use kit_ui::widgets::{
     button,
     card_chooser::{Choice, Grid, Panel},
 };
-use vellum_protocol::prompt::{ButtonId, PromptView};
+use vellum_protocol::prompt::{ButtonId, ModeSelection, PromptView};
 use vellum_protocol::protocol::Side;
 
 use super::{Message, PromptSlots};
@@ -30,17 +30,7 @@ pub(super) fn view(
         let labels: Vec<String> = (selection.options.iter())
             .map(|option| words.format(&option.label))
             .collect();
-        // A spree mode's cost reads "+ {1}{U}" above its face (`iRr-GeSF0lI 24:13.0`).
-        let costs: Vec<Option<String>> = (selection.options.iter())
-            .map(|option| {
-                let cost = option.additional_cost.as_deref()?;
-                Some(if selection.spree.is_some() {
-                    format!("+ {cost}")
-                } else {
-                    cost.to_owned()
-                })
-            })
-            .collect();
+        let costs = mode_costs(selection);
         let choices: Vec<_> = selection
             .options
             .iter()
@@ -131,6 +121,21 @@ pub(super) fn view(
         )
     };
     panel.view(asks, &words.format(&prompt.subtitle), choices)
+}
+
+/// Each mode's additional cost as its badge reads. A spree mode's cost reads "+ {1}{U}" above
+/// its face (`iRr-GeSF0lI 24:13.0`).
+fn mode_costs(selection: &ModeSelection) -> Vec<Option<String>> {
+    (selection.options.iter())
+        .map(|option| {
+            let cost = option.additional_cost.as_deref()?;
+            Some(if selection.spree.is_some() {
+                format!("+ {cost}")
+            } else {
+                cost.to_owned()
+            })
+        })
+        .collect()
 }
 
 /// Whether the phone lists `choices` as the text chooser does, each as wide as its column and
