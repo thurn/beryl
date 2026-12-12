@@ -46,6 +46,9 @@ impl Client {
             self.follow_table_query();
             self.show_screen();
         }
+        if edited.took && self.layer.editing_multiline() {
+            self.reveal_edited();
+        }
         if let Some(copied) = edited.copy {
             self.requests.push_back(Request::Copy(copied));
         }

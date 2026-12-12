@@ -172,6 +172,8 @@ pub struct Element {
     /// For a text field, what it holds and where its caret is (`widgets::field`), from which
     /// the layer starts editing it when it takes the focus.
     pub field: Option<Box<FieldState>>,
+    /// Return inserts a line break and vertical arrows move within this field.
+    pub multiline: bool,
     pub children: Vec<Element>,
 }
 
@@ -201,6 +203,7 @@ impl Element {
             shows: None,
             show: None,
             field: None,
+            multiline: false,
             children: Vec::new(),
         }
     }

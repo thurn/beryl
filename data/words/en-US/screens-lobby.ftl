@@ -53,6 +53,15 @@ screen-lobby-choose-opponent-deck = Choose opponent deck
 # Composed: the deck picker's section while it picks the viewer's deck.
 screen-lobby-choose-deck = Choose a deck
 
+# Composed: while the lobby waits for the list from the local library.
+screen-lobby-reading-decks = Loading decks…
+
+# Composed: the library has no saved lists.
+screen-lobby-no-saved-decks = No saved decks
+
+# Composed: the action after reviewing a deck for either seat.
+screen-lobby-load = Load deck
+
 # Composed: the button that opens the picker's field for a pasted decklist.
 screen-lobby-paste = Paste decklist
 

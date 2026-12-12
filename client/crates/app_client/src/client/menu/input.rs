@@ -87,7 +87,8 @@ impl Client {
             return;
         }
         if self.layer.edited_id().is_some()
-            && !matches!(key.code, KeyCode::ArrowUp | KeyCode::ArrowDown)
+            && (self.layer.editing_multiline()
+                || !matches!(key.code, KeyCode::ArrowUp | KeyCode::ArrowDown))
             && self.field_key(key)
         {
             return;

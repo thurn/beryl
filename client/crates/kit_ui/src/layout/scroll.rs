@@ -159,6 +159,16 @@ impl Layer {
                 if shown.height + 2.0 * gap > area.rect.height {
                     shown = target.rect;
                 }
+                // A pasted list may span many screens. Its first line is
+                // a poor scroll target when editing the last visible line.
+                if shown.height + 2.0 * gap > area.rect.height
+                    && target.element.multiline
+                    && let Some(editing) = self.editing.as_ref().filter(|edit| edit.id == id)
+                    && let Some(caret) = editing.marks.caret
+                {
+                    shown.y = target.content.y + caret.y;
+                    shown.height = caret.height;
+                }
                 shown.y -= gap;
                 shown.height += 2.0 * gap;
             }

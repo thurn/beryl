@@ -208,6 +208,14 @@ impl Layer {
         self.editing.as_ref().map(|editing| editing.id)
     }
 
+    /// The focused field consumes line navigation before the surrounding menu.
+    #[must_use]
+    pub fn editing_multiline(&self) -> bool {
+        self.edited_id()
+            .and_then(|id| self.find(id))
+            .is_some_and(|node| node.element.multiline)
+    }
+
     /// Whether a text field takes a press at this point.
     #[must_use]
     pub fn field_at(&self, point: Vec2, open: bool) -> bool {
@@ -302,6 +310,8 @@ impl Layer {
 
     /// Edits the focused field, if a text field has the focus.
     pub fn edit(&mut self, edit: Edit) -> Edited {
+        let newline = matches!(&edit, Edit::Key(key, _) if key.code == KeyCode::Enter && key.phase == KeyPhase::Down)
+            && self.editing_multiline();
         let origin = (self.editing.as_ref()).and_then(|editing| self.text_origin(editing.id));
         let Some(editing) = &mut self.editing else {
             return Edited::default();
@@ -328,6 +338,7 @@ impl Layer {
             // While an input method composes, its keys are its own, and the pointer leaves the
             // composing text where it is.
             Edit::Key(..) | Edit::Down { .. } | Edit::Move(_) if composing => {}
+            Edit::Key(..) if newline => driver.insert_or_replace_selection("\n"),
             Edit::Key(key, mac) => edited = key_edit(&mut driver, key, mac),
             Edit::Down {
                 point,
