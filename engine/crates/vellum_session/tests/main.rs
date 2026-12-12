@@ -83,6 +83,7 @@ mod saves;
 mod script;
 mod script_build;
 mod script_manual;
+mod spree_and_special_actions;
 mod table_saves;
 mod write_failures;
 

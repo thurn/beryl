@@ -439,7 +439,7 @@ fn a_card_offered_to_cast_is_cast_or_declined() {
         index(&play, casts(&[])),
     );
     let open = format!(
-        "mode cast-offer: Cast that card?\n\
+        "mode cast-offer: Select Card to Cast\n\
          about #{binder}\n\
          {pass}[Decline] {cast}[Cast]*\n"
     );
