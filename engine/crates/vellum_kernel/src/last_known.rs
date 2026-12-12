@@ -315,8 +315,7 @@ impl<L: Layout> State<L> {
             object,
             derived,
             counters: o.counters,
-            flags: KnownFlags::when(o.is_token(), KnownFlags::TOKEN)
-                .union(self.known_marks(slot)),
+            flags: KnownFlags::when(o.is_token(), KnownFlags::TOKEN).union(self.known_marks(slot)),
             copiable: self.copiable(slot),
             attached_to: o.attached_to.map(|to| self.object_ref(to)),
         };
@@ -327,7 +326,9 @@ impl<L: Layout> State<L> {
     /// marked permanent in the game, one AND ([`State::marks`]).
     #[inline]
     fn known_marks(&self, slot: L::Slot) -> KnownFlags {
-        let saddled = self.marks(slot).contains(crate::memos::ObjectMarks::SADDLED);
+        let saddled = self
+            .marks(slot)
+            .contains(crate::memos::ObjectMarks::SADDLED);
         KnownFlags::when(saddled, KnownFlags::SADDLED)
     }
 

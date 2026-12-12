@@ -210,6 +210,14 @@ pub enum Filter {
     ///
     /// [CR 701.54e]: https://yawgatog.com/resources/magic-rules/#R70154e
     RingBearer(&'static Players),
+    /// Is saddled ([CR 702.171b]): "Saddled is a designation that has no rules meaning other
+    /// than to act as a marker that spells and abilities can identify." Only a permanent can
+    /// be, until end of turn, as Caustic Bronco's "if this creature isn't saddled", Guardian
+    /// Sunmare's "attacks while saddled" and District Mascot's ask; a card in any other zone
+    /// never passes.
+    ///
+    /// [CR 702.171b]: https://yawgatog.com/resources/magic-rules/#R702171b
+    Saddled,
 }
 
 impl Filter {
@@ -278,6 +286,7 @@ impl Filter {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::RingBearer(_)
+            | Filter::Saddled
             | Filter::InZone(_) => false,
         }
     }
@@ -333,6 +342,7 @@ impl Filter {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::RingBearer(_)
+            | Filter::Saddled
             | Filter::InZone(_) => false,
         }
     }
@@ -396,6 +406,7 @@ impl Filter {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::RingBearer(_)
+            | Filter::Saddled
             | Filter::InZone(_) => None,
         }
     }
@@ -441,6 +452,7 @@ impl Filter {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::RingBearer(_)
+            | Filter::Saddled
             | Filter::InZone(_) => None,
         }
     }
@@ -494,6 +506,7 @@ impl Filter {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::RingBearer(_)
+            | Filter::Saddled
             | Filter::InZone(_) => false,
         }
     }
@@ -543,6 +556,7 @@ impl Filter {
             | Filter::PowerLessThanThis
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::Saddled
             | Filter::InZone(_) => false,
             Filter::ManaValueAtMostX | Filter::HasChosenName => true,
             Filter::SameNameAs(objects) => objects.needs_a_resolution(),

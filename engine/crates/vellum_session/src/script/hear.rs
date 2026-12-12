@@ -271,6 +271,7 @@ mod tests {
                 ability: FaceAbility::own(0),
                 controller: Seat::default().into(),
             },
+            paid: None,
         })
     }
 

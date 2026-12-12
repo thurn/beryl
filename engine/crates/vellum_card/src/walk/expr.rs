@@ -38,6 +38,7 @@ impl Filter {
             | Filter::PowerLessThanThis
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::Saddled
             | Filter::InZone(_) => {}
             Filter::Whose(players) | Filter::Owned(players) | Filter::RingBearer(players) => {
                 players.walk(visit);

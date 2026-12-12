@@ -496,6 +496,7 @@ fn a_second_instruction_from_the_same_ability_cannot_transform_its_source_again(
             ability: FaceAbility::own(0),
             controller: Seat::P0.into(),
         },
+        paid: None,
     });
 
     // An earlier copy of the ability was already on the stack.

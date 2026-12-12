@@ -34,6 +34,7 @@ pub(super) fn of_a_permanent(filter: Filter) -> bool {
         | Filter::Renowned
         | Filter::Unpaired
         | Filter::RingBearer(_)
+        | Filter::Saddled
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
@@ -89,6 +90,7 @@ pub(super) fn reads_block_rule_source(filter: Filter) -> bool {
         | Filter::Renowned
         | Filter::Unpaired
         | Filter::RingBearer(_)
+        | Filter::Saddled
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

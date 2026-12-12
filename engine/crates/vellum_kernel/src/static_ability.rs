@@ -324,6 +324,7 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         | Filter::PowerLessThanThis
         | Filter::Renowned
         | Filter::Unpaired
+        | Filter::Saddled
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

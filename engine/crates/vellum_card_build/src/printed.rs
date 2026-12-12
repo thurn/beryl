@@ -318,7 +318,12 @@ pub fn face_source(face: &Face, index: usize, subtypes: &Subtypes) -> Result<Str
     } else if let Some(c) = flags("Colors", &COLORS, &colors) {
         write!(out, "\n    .colors({c})").unwrap();
     }
-    if let (Some(power), Some(toughness)) = (&face.power, &face.toughness) {
+    // A station card's P/T is its station symbol's, which makes it a creature only while it
+    // has enough charge counters (see CR 722.2a), and it has none elsewhere (see CR 722.2c):
+    // "While in any zone other than the battlefield, station cards do not have power or
+    // toughness." Its definition gives the P/T in the symbol's layer spec.
+    let stationed = !cards.iter().any(|c| *c == "Creature") && has_station_symbol(&text);
+    if let (Some(power), Some(toughness), false) = (&face.power, &face.toughness, stationed) {
         let (Some(p), Some(t)) = (strength(power), strength(toughness)) else {
             return Err(format!(
                 "{name}: no power and toughness the engine can hold in {power}/{toughness}"
@@ -465,4 +470,12 @@ pub fn faces(record: &Record, subtypes: &Subtypes) -> Result<Vec<(String, String
             Ok((face.name.clone(), source))
         })
         .collect()
+}
+
+/// Whether rules text has a station symbol, a line that begins "N+ |" (see CR 722.2a).
+fn has_station_symbol(text: &str) -> bool {
+    text.lines().any(|line| {
+        line.split_once("+ |")
+            .is_some_and(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    })
 }

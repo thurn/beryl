@@ -181,6 +181,7 @@ impl Pod {
                 ability: FaceAbility::own(0),
                 controller: self.s.object(source.slot).owner().unwrap().into(),
             },
+            paid: None,
         });
         entry
             .targets

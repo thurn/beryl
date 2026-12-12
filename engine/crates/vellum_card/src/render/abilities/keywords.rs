@@ -123,6 +123,14 @@ impl Ctx {
         if ability.is_level_up() && cost.parts().is_empty() {
             return Some(format!("Level up {}", mana_text(cost.mana)));
         }
+        // Saddle's and station's whole abilities (CR 702.171a, CR 702.184a), before crew,
+        // whose cost saddle's is.
+        if let Some(n) = ability.saddle_value() {
+            return Some(format!("Saddle {n}"));
+        }
+        if ability.is_station() {
+            return Some("Station".to_owned());
+        }
         if let Some(Measure::TotalPower(n)) = cost.measure() {
             return Some(format!("Crew {n}"));
         }

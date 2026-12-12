@@ -97,6 +97,7 @@ fn resolve(g: &mut Game, source: Slot, effect: &'static Effect, targets: &[Slot]
             ability: FaceAbility::own(0),
             controller: g.s.controller(source.slot).into(),
         },
+        paid: None,
     });
     for &slot in targets {
         let target = Target::object(vellum_card::SpecIx::new(0), g.s.object_ref(slot));

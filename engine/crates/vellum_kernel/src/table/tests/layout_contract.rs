@@ -83,11 +83,12 @@ fn numbers() {
         (Capability::Soulbond, 120),
         (Capability::CostChoices, 121),
         (Capability::ReadsPaid, 122),
+        (Capability::ReadsSaddled, 123),
     ];
     for (capability, bit) in capabilities {
         assert_eq!(capability as u32, bit, "{capability:?}");
     }
-    assert!((Capability::ReadsPaid as u32) < Capabilities::BITS);
+    assert!((Capability::ReadsSaddled as u32) < Capabilities::BITS);
 
     let kinds = [
         (EventKind::Blocked, 22),

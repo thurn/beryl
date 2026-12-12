@@ -30,7 +30,7 @@ pub(crate) fn is_special_action<L: Layout>(
     // activations are of permanents, which the zone tells apart before the ability is read.
     matches!(
         entry.item,
-        StackItem::Activated { of: AbilityRef { source: Some(source), .. } }
+        StackItem::Activated { of: AbilityRef { source: Some(source), .. }, .. }
             if s.object(source.slot).zone() == Zone::Hand
     ) && entry
         .ability_in(t)

@@ -196,7 +196,6 @@ impl<L: Layout> Store<L> for Memos<L> {
         done
     }
 
-
     fn fits<M: Layout>(&self) -> Result<(), Misfit> {
         self.combat_fits::<M>()?;
         for e in self.entries.iter() {

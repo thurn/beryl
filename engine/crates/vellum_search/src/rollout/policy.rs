@@ -20,6 +20,7 @@ use crate::values::{CardInfo, CardValues};
 mod combat;
 mod cycling;
 mod limits;
+mod mounts;
 mod sacrifice;
 
 /// One decision's view, for the rules above.
@@ -459,6 +460,9 @@ impl<L: Layout> Policy<'_, L> {
         }
         let a = &self.t.def(card).face(o.face()).abilities[usize::from(i)];
         if RESTRICTED && let Some(worth) = self.limited_worth(slot, a) {
+            return worth;
+        }
+        if let Some(worth) = self.mount_worth(slot, a) {
             return worth;
         }
         // An Equipment that is already attached stays where it is: with two creatures to

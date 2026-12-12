@@ -111,7 +111,8 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
             CostAction::Tap,
             Chosen {
                 zone: Zone::Battlefield,
-                measure: Measure::TotalPower(_) | Measure::ForGeneric(_),
+                // Station's "Tap another untapped creature you control" takes a count.
+                measure: Measure::TotalPower(_) | Measure::ForGeneric(_) | Measure::Count(_),
                 ..
             },
         ) => context != CostContext::Spell,

@@ -263,6 +263,21 @@ impl CostPart {
         CostPart::This(CostAction::RemoveCounters(kind, n))
     }
 
+    /// Station's cost ([CR 702.184a]): "Tap another untapped creature you control".
+    ///
+    /// [CR 702.184a]: https://yawgatog.com/resources/magic-rules/#R702184a
+    pub const fn station() -> CostPart {
+        CostPart::Chosen(
+            CostAction::Tap,
+            Chosen {
+                zone: Zone::Battlefield,
+                filter: Filter::Types(Types::CREATURE),
+                other: true,
+                measure: Measure::Count(1),
+            },
+        )
+    }
+
     /// Crew's cost (CR 702.122a): "Tap any number of other untapped creatures you control
     /// with total power N or greater".
     pub const fn crew(n: u8) -> CostPart {
@@ -456,6 +471,7 @@ static LOYALTY: [[CostPart; 1]; 256] = {
     }
     table
 };
+static STATION: [CostPart; 1] = [CostPart::station()];
 static CREW: [[CostPart; 1]; 256] = {
     let mut table = [[CostPart::crew(0)]; 256];
     let mut n = 0u8;
@@ -533,6 +549,20 @@ impl Cost {
     /// Blight N's cost (CR 701.68a), as "blight 2 or pay {1}" has it among its alternatives.
     pub const fn blight(n: u8) -> Cost {
         Cost::of_parts(&BLIGHT[n as usize])
+    }
+
+    /// Saddle N's cost ([CR 702.171a]): "Tap any number of other untapped creatures you
+    /// control with total power N or greater", crew's, whose ability says which it is
+    /// ([`crate::Ability::saddle`]).
+    ///
+    /// [CR 702.171a]: https://yawgatog.com/resources/magic-rules/#R702171a
+    pub const fn saddle(n: u8) -> Cost {
+        Cost::of_parts(&CREW[n as usize])
+    }
+
+    /// Station's cost (CR 702.184a).
+    pub const fn station() -> Cost {
+        Cost::of_parts(&STATION)
     }
 
     /// Its parts that are not mana, in the order printed.

@@ -525,6 +525,13 @@ purposes! {
     /// tempts you, choose a creature you control." Asked even of a player with one creature,
     /// as Arena asks it.
     RingBearer = "ring-bearer" => Pick,
+    /// A saddle cost ([CR 702.171a](https://yawgatog.com/resources/magic-rules/#R702171a)):
+    /// "Tap any number of other untapped creatures you control with total power N or
+    /// greater". Asked as crew's is.
+    Saddle = "saddle" => Pay,
+    /// A station cost ([CR 702.184a](https://yawgatog.com/resources/magic-rules/#R702184a)):
+    /// "Tap another untapped creature you control". One pick, the creature.
+    Station = "station" => Pick,
 }
 
 impl Purpose {

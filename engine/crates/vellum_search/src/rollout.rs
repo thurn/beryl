@@ -397,7 +397,8 @@ impl RolloutPolicy {
                     match d.prompt.purpose {
                         // A crew's creatures, and the unblocked attacker a ninjutsu cost
                         // returns to its owner's hand: the least valuable.
-                        Purpose::Crew => -p.value(slot),
+                        Purpose::Crew | Purpose::Saddle => -p.value(slot),
+                        Purpose::Station => p.station_pick(slot),
                         Purpose::ReturnToHandCost => p.return_cost(slot),
                         // Craft's materials: a permanent only after every graveyard card.
                         Purpose::ExileCost if o.zone() == Zone::Battlefield => {

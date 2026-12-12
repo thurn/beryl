@@ -484,9 +484,14 @@ pub enum Capability {
     /// creature's toughness" do, so a permanent such an ability's stack entry names keeps its
     /// last-known information as it leaves the battlefield.
     ReadsPaid,
+    /// An ability asks whether a permanent is saddled (`vellum_card`'s `Filter::Saddled`), as
+    /// Caustic Bronco's attack trigger does of itself, so a saddled permanent that an ability
+    /// waiting or on the stack has as its source keeps its last-known information as it leaves
+    /// the battlefield.
+    ReadsSaddled,
 }
 
-const _: () = assert!((Capability::ReadsPaid as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::ReadsSaddled as u32) < Capabilities::BITS);
 
 pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens) -> Capabilities {
     let special = Capability::Ascend.bit()

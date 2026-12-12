@@ -507,7 +507,7 @@ fn creatures_that_die_together_each_see_the_others_die() {
     assert_eq!(s.triggers().len(), 6, "each Mourner sees all three die");
     for r in refs {
         let row = s.last_known(r).expect("last-known information of each");
-        assert!(row.derived.types.contains(Types::CREATURE) && !row.token);
+        assert!(row.derived.types.contains(Types::CREATURE) && !row.is_token());
         let seen = s.triggers().iter().filter(|tr| tr.info.object == Some(r));
         assert_eq!(seen.count(), 2, "both Mourners saw it");
     }

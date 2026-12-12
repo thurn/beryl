@@ -42,6 +42,8 @@ pub(crate) fn match_look_back<L: Layout>(
         Capability::LooksBackOnLeaving,
         Capability::CopiesPermanentSource,
         Capability::ReadsTriggeringController,
+        Capability::ReadsPaid,
+        Capability::ReadsSaddled,
     ]) {
         if t.can(Capability::LooksBackOnLeaving) {
             match_leaving_triggers(s, t, leaving.clone())?;
@@ -56,7 +58,13 @@ pub(crate) fn match_look_back<L: Layout>(
             keep_copy_sources(s, t, leaving.clone().map(to))?;
         }
         if t.can(Capability::ReadsTriggeringController) {
-            keep_triggering_objects(s, t, leaving.map(to))?;
+            keep_triggering_objects(s, t, leaving.clone().map(to))?;
+        }
+        if t.can(Capability::ReadsPaid) {
+            keep_paid_objects(s, leaving.clone().map(to))?;
+        }
+        if t.can(Capability::ReadsSaddled) {
+            keep_saddled_sources(s, leaving.map(to))?;
         }
     }
     Ok(())
@@ -262,6 +270,63 @@ fn keep_triggering_objects<L: Layout>(
                 entry.info().is_some_and(|info| info.object == object)
                     && entry.ability_in(t).is_some_and(reads_triggering_object)
             })
+        {
+            s.record_last_known(permanent)?;
+        }
+    }
+    Ok(())
+}
+
+/// Keeps the last-known information of each departing permanent an ability on the stack
+/// names as what its cost took (see [CR 608.2h]): "if it's no longer in that zone ... the effect
+/// uses the object's last known information." Station's charge counters are still the tapped
+/// creature's power after it dies in response.
+///
+/// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
+#[cold]
+#[inline(never)]
+fn keep_paid_objects<L: Layout>(
+    s: &mut State<L>,
+    leaving: impl Iterator<Item = (L::Slot, Zone)>,
+) -> Result<(), Full> {
+    for (slot, _) in leaving {
+        let Some(permanent) = s.permanent_at(slot) else {
+            continue;
+        };
+        let object = Some(permanent.into());
+        if s.stack().iter().any(|entry| entry.paid() == object) {
+            s.record_last_known(permanent)?;
+        }
+    }
+    Ok(())
+}
+
+/// Keeps the last-known information of each departing saddled permanent that is the source of
+/// an ability waiting or on the stack, which asks whether it was saddled as it left. Caustic
+/// Bronco's ruling: "If Caustic Bronco isn't on the battlefield as its triggered ability
+/// resolves, use whether it was saddled or not before it left the battlefield". A permanent
+/// that was not saddled needs no row: having none says so.
+#[cold]
+#[inline(never)]
+fn keep_saddled_sources<L: Layout>(
+    s: &mut State<L>,
+    leaving: impl Iterator<Item = (L::Slot, Zone)>,
+) -> Result<(), Full> {
+    for (slot, _) in leaving {
+        let Some(permanent) = s.permanent_at(slot) else {
+            continue;
+        };
+        if !s
+            .marks(slot)
+            .contains(vellum_kernel::memos::ObjectMarks::SADDLED)
+        {
+            continue;
+        }
+        let source = Some(permanent.into());
+        if s.stack().iter().any(|entry| entry.source() == source)
+            || s.triggers()
+                .iter()
+                .any(|pending| pending.of.source == source)
         {
             s.record_last_known(permanent)?;
         }

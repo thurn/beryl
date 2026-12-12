@@ -118,6 +118,7 @@ impl<L: Layout> Scene<'_, L> {
             registers: self.registers,
             words: self.words,
             direct_words: self.direct_words,
+            paid: self.paid,
         };
         read(&theirs)
     }
@@ -240,6 +241,18 @@ impl<L: Layout> Scene<'_, L> {
             Amount::Toughness(Objects::TriggeredOn) if self.triggered_on().is_none() => {
                 self.departed_triggered_on(|row| row.derived.toughness.to_i64())
             }
+            // See CR 608.2h: "if it’s no longer in that zone ... the effect uses the object’s
+            // last known information." What a cost took and has since left, as a sacrificed
+            // creature, is read from the row kept as it left.
+            Amount::Power(Objects::Paid(_)) if self.paid_gone() => {
+                self.departed_paid(|row| row.derived.power.to_i64())
+            }
+            Amount::Toughness(Objects::Paid(_)) if self.paid_gone() => {
+                self.departed_paid(|row| row.derived.toughness.to_i64())
+            }
+            Amount::ManaValue(Objects::Paid(_)) if self.paid_gone() => self.departed_paid(|row| {
+                i64::try_from(row.copiable.face(self.t).cost.total(0)).unwrap_or(i64::MAX)
+            }),
             Amount::Power(objects) => self.total(
                 objects,
                 |scene, slot| scene.s.power(scene.t, slot).to_i64(),
@@ -308,6 +321,21 @@ impl<L: Layout> Scene<'_, L> {
         read: impl Fn(&vellum_kernel::state::LastKnown<L>) -> i64,
     ) -> i64 {
         (self.subject.info.object)
+            .and_then(|object| self.s.last_known(object))
+            .map_or(0, read)
+    }
+
+    /// Whether the ability's cost took an object that has since left its zone (see CR 400.7).
+    fn paid_gone(&self) -> bool {
+        self.paid.is_some_and(|paid| !self.s.is_current(paid))
+    }
+
+    /// What `read` says of the object the ability's cost took as it last existed, from the row
+    /// kept as it left (CR 608.2h), or zero with no row.
+    #[cold]
+    #[inline(never)]
+    fn departed_paid(&self, read: impl Fn(&vellum_kernel::state::LastKnown<L>) -> i64) -> i64 {
+        self.paid
             .and_then(|object| self.s.last_known(object))
             .map_or(0, read)
     }

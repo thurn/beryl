@@ -79,6 +79,7 @@ fn run(
             ability: FaceAbility::own(0),
             controller: s.object(source.slot).owner().unwrap().into(),
         },
+        paid: None,
     });
     for &target in targets {
         entry.targets.push(target).unwrap();
@@ -130,6 +131,7 @@ pub(super) fn resolve_large<
             ability: FaceAbility::own(0),
             controller: s.object(source.slot).owner().unwrap().into(),
         },
+        paid: None,
     });
     let legal = crate::facade::stack::resolve::legal_targets(s, t, &entry, ability);
     let mut resolution = Resolution::new(entry, ability, legal, Some(&mut inline));

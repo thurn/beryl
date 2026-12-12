@@ -65,6 +65,7 @@ pub(crate) fn begin_activate<L: Layout>(
                 ability: index,
                 controller: player.into(),
             },
+            paid: None,
         }),
         Some(captured),
     )?;
