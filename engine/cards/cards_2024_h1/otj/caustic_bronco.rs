@@ -76,7 +76,7 @@ pub mod scenarios {
                 THEM.life(17),
             ]),
         Scenario::new("Caustic Bronco saddles again while it is saddled")
-            .battlefield(P0, &[BRONCO, Prop::Flier, Prop::FlashCreature])
+            .battlefield(P0, &[BRONCO, Prop::Flier, Prop::Flier])
             .library(P0, &[Prop::Flier, Card::Island])
             .actions(&[
                 ME.activates(BRONCO, 1),
