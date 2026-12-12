@@ -597,6 +597,46 @@ fn a_busy_tree_under_the_hard_ceiling_defers_cleanup_until_idle() {
 }
 
 #[test]
+fn a_tree_that_stays_busy_is_cleaned_once_the_deferral_runs_out() {
+    let f = Fixture::new(1, 1);
+    let lease = f.lease("T.1", false);
+    let output = lease.path.join("out/compiled");
+    write(&lease.path, "out/compiled", "fourteen bytes");
+    let command = command_lock(&lease.path).unwrap();
+    command.lock_shared().unwrap();
+    let prepare = |stopped: &dyn Fn() -> bool| {
+        f.trees
+            .prepare_build_with_headroom(&lease.tree, 10, true, disk::Size::Logical, stopped)
+    };
+    prepare(&|| false).unwrap();
+    f.clock.advance(9.0 * 60.0);
+    prepare(&|| false).unwrap();
+    assert!(output.is_file(), "a busy tree may put off cleanup briefly");
+
+    f.clock.advance(2.0 * 60.0);
+    let (waiting, reached) = mpsc::sync_channel(0);
+    std::thread::scope(|scope| {
+        let build = scope.spawn(move || {
+            let waiting = std::cell::RefCell::new(Some(waiting));
+            prepare(&|| {
+                if let Some(waiting) = waiting.borrow_mut().take() {
+                    let _ = waiting.send(());
+                }
+                false
+            })
+        });
+        reached.recv_timeout(Duration::from_secs(15)).unwrap();
+        assert!(output.is_file());
+        drop(command);
+        build.join().unwrap().unwrap();
+    });
+    assert!(
+        !output.exists(),
+        "after ten minutes over the ceiling, a build waits for the busy tree and cleans it"
+    );
+}
+
+#[test]
 fn a_busy_tree_waits_for_cleanup_when_the_volume_lacks_headroom() {
     let f = Fixture::new(1, 1);
     let lease = f.lease("T.1", false);

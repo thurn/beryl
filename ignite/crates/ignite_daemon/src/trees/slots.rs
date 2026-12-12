@@ -51,6 +51,8 @@ pub(super) struct BuildSpace {
     active: BTreeMap<TreeId, usize>,
     measuring: BTreeMap<TreeId, mpsc::Receiver<disk::Measurement>>,
     reclaiming: bool,
+    /// When a build first put off cleaning an over-ceiling tree because the tree was busy.
+    deferred: BTreeMap<TreeId, Timestamp>,
     last_cleanup: Option<(Timestamp, String)>,
     legacy_commands: Vec<(PathBuf, Run)>,
     commands: commands::CommandOwners,
@@ -558,7 +560,9 @@ impl Trees {
 
     /// Defers cleanup when another command is using the tree and neither the tree nor the
     /// volume is close to its limit, so concurrent builds in one tree and active `ignite run`
-    /// commands do not serialize behind an exclusive cleanup lock.
+    /// commands do not serialize behind an exclusive cleanup lock. It defers for at most
+    /// [`DEFERRAL_SECONDS`] after the first deferral: in December 2026 a tree on a Linux
+    /// machine that was never idle grew to 124 GB against its 100 GB ceiling without a cleanup.
     pub(super) fn prepare_build_with_headroom(
         &self,
         tree: &TreeId,
@@ -605,9 +609,15 @@ impl Trees {
             disk::Size::Logical => size.measure(&dirs)?,
         };
         if bytes <= ceiling {
+            self.lock().build_space.deferred.remove(tree);
             return Ok(());
         }
-        let mut guard = if bytes <= hard_ceiling(ceiling) && has_headroom {
+        // A tree that is always busy, such as one whose agent or landing keeps several builds
+        // running, would otherwise put off its cleanup until it reached the hard ceiling.
+        let now = self.inner.clock.now();
+        let since = *self.lock().build_space.deferred.entry(tree.clone()).or_insert(now);
+        let may_defer = now.seconds_since(since) < DEFERRAL_SECONDS;
+        let mut guard = if bytes <= hard_ceiling(ceiling) && has_headroom && may_defer {
             match self.probe_cleanup_lock(tree, &row, "")? {
                 CleanupLock::Acquired(guard) => guard,
                 CleanupLock::Busy { .. } => return Ok(()),
@@ -616,6 +626,7 @@ impl Trees {
             self.lock_for_cleanup(tree, &row, stopped)?
         };
         let dirs = self.directories(&self.lock(), &row);
+        self.lock().build_space.deferred.remove(tree);
         // Another build may have cleaned while this one waited for the lock.
         if size.measure(&dirs)? <= ceiling {
             return Ok(());
@@ -755,6 +766,9 @@ pub(super) enum CleanupLock {
         progress: Option<std::sync::Arc<crate::build::BuildProgress>>,
     },
 }
+
+/// How long builds may put off cleaning a busy tree over its ceiling before one waits for it.
+const DEFERRAL_SECONDS: f64 = 10.0 * 60.0;
 
 fn hard_ceiling(ceiling: u64) -> u64 {
     ceiling.saturating_add(ceiling / 2)
