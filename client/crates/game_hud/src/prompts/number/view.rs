@@ -53,9 +53,15 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
     let at = values.iter().position(|n| n == value);
     let below = at.and_then(|at| at.checked_sub(1)).map(|at| values[at]);
     let above = at.and_then(|at| values.get(at + 1).copied());
+    // A range runs from zero, or, for a count the client asks itself, from its one value.
+    let least = values
+        .first()
+        .copied()
+        .filter(|_| range_max.is_some())
+        .unwrap_or(0);
     let (below, above) = range_max.map_or((below, above), |max| {
         (
-            value.checked_sub(1),
+            value.checked_sub(1).filter(|&next| next >= least),
             value.checked_add(1).filter(|&next| next <= max),
         )
     });
@@ -69,7 +75,7 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
         _ => span >= 10,
     };
     let offset = |n: Option<u64>| {
-        n.filter(|n| range_max.map_or_else(|| values.contains(n), |max| *n <= max))
+        n.filter(|n| range_max.map_or_else(|| values.contains(n), |max| (least..=max).contains(n)))
     };
     let step = |element: Element, to: Option<u64>| {
         let element = element.enabled(to.is_some());

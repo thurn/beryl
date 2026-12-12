@@ -26,3 +26,15 @@ hud-badge-emblem = Emblem
 # Composed: after an emblem's card for two or more of the same name, as a pile of lands counts
 # its cards.
 hud-badge-count = x{ $count }
+
+# Composed: Arena has no combo shortcut. The button at a priority that repeats a loop of the
+# viewer's cards for them; `$card` is the name of the card the loop repeats.
+hud-combo = Combo: { $card }
+# Composed: as `hud-combo`, over the stepper that picks how many times the loop repeats.
+hud-combo-times = How many times?
+# Composed: as `hud-combo`, under "Done" on the stepper's button, as an X's says "X = 2".
+hud-combo-count =
+    { $count ->
+        [one] Once
+       *[other] { $count } times
+    }

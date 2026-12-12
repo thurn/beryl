@@ -4,7 +4,7 @@
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
 use vellum_protocol::DecisionId;
-use vellum_protocol::protocol::Status;
+use vellum_protocol::protocol::{ComboRun, Status};
 
 use super::Client;
 use super::features::{Features, Placement, ViewInputs};
@@ -633,6 +633,30 @@ impl Client {
             .and_then(|decision| self.features.prompts.begin_decision_action(decision))
         {
             self.commands.push_back(SessionCommand::Undo(decision));
+        }
+    }
+
+    /// Starts the open decision's combo shortcut numbered `offer`: at once for one that runs
+    /// until the game is won, or by asking how many times for one that runs a chosen number of
+    /// times. Returns whether the prompt changed.
+    pub(super) fn combo(&mut self, offer: u16) -> bool {
+        let Some(run) = (self.open_decision())
+            .and_then(|decision| decision.combos.iter().find(|combo| combo.offer == offer))
+            .map(|combo| combo.outcome)
+        else {
+            return false;
+        };
+        match run {
+            ComboRun::Win => {
+                if let Some(request) = self.features.prompts.run_combo(offer) {
+                    self.commands.push_back(SessionCommand::Combo(request));
+                }
+                false
+            }
+            ComboRun::Times { default, max } => {
+                let views = self.views;
+                (self.features.prompts).ask_combo_count(offer, (default, max), views, &self.show)
+            }
         }
     }
 }

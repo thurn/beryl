@@ -18,6 +18,9 @@ use vellum_protocol::script::{Arrow, OwnStep, OwnTimings, Subject, Verb};
 
 use crate::prompts;
 
+mod combo;
+pub use combo::Counted;
+
 /// The session's current decision input, the replies still expected for it or
 /// earlier decisions, and the local presentation of its marks and tray.
 #[derive(Default)]
@@ -64,6 +67,9 @@ pub struct Router {
     /// the middle and end of each transition of the flat layer's screen, in nanoseconds since
     /// the client started.
     times: Vec<u64>,
+    /// The count a combo shortcut asks for, while its number prompt stands in the open
+    /// priority's place.
+    counting: Option<combo::Counting>,
 }
 
 #[derive(Default)]
@@ -422,6 +428,7 @@ impl Router {
     /// Accepts the prompt sent with a view. A view can replace a decision while
     /// that decision's click is still in flight.
     pub fn take_view(&mut self, update: &GameUpdate, views: usize, show: &mut Show) {
+        self.counting = None;
         let prompt = if let Status::Deciding { decision } = &update.view.status {
             self.source = decision.source;
             self.unheld = Unheld {

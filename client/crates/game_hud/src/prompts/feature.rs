@@ -70,6 +70,8 @@ pub(super) enum Details {
         stops_right: Option<f32>,
         /// Whether the desktop game log column is open, which the table heading keeps clear of.
         log_open: bool,
+        /// The combo shortcuts the bar offers, by offer number, with their buttons' words.
+        combos: Vec<(u16, String)>,
     },
     Ways {
         faces: Vec<Option<FaceId>>,
@@ -149,6 +151,8 @@ pub enum Command {
     Choose(CandidateIndex),
     Undo,
     ToggleBrowser,
+    /// Starts the open decision's combo shortcut numbered so (`DecisionView::combos`).
+    Combo(u16),
 }
 
 type Update<F> = (

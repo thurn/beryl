@@ -1,6 +1,7 @@
 //! The prompt bar and the buttons the game offers outside of a shape's controls.
 
 mod browser;
+mod combo;
 mod graveyards;
 mod heading;
 mod question;
@@ -32,6 +33,8 @@ pub enum Message {
     Button(ButtonId),
     Undo,
     ToggleBrowser,
+    /// Starts the combo shortcut the open decision offers under this number.
+    Combo(u16),
 }
 
 pub struct PromptBar;
@@ -57,6 +60,7 @@ impl Feature for PromptBar {
             }
             Message::Undo => Command::Undo,
             Message::ToggleBrowser => Command::ToggleBrowser,
+            Message::Combo(offer) => Command::Combo(offer),
         });
         false
     }
@@ -84,6 +88,9 @@ impl Feature for PromptBar {
             cancellable,
             stops_right: question::stops_right(inputs.hud.profile),
             log_open: inputs.hud.log_open,
+            combos: (inputs.hud.prompt)
+                .map(|prompt| combo::offers(prompt, &inputs.hud))
+                .unwrap_or_default(),
         };
         ViewKey::new(inputs, details)
     }

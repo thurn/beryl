@@ -1716,6 +1716,12 @@ recordings do not show them.
   on a -1/-1 counter's disc a minus sign. On a creature's power/toughness
   plaque, a raised number has a bar above it and a lowered or damaged number has
   a bar below it.
+- **Combo shortcut.** At a priority where a loop of your cards can repeat, the
+  prompt bar shows a button per loop, "Combo: <card>", stacked over the pass
+  button. One that wins the game starts at its press, and Undo takes it back.
+  One that runs a chosen number of times first asks "How many times?" with X's
+  stepper, and Cancel goes back to the priority. Pressing nothing leaves the
+  loop to be offered again at the next priority. Arena has no combo shortcut.
 - **Commander format and opponent count on the start screen.** Under the title,
   a Format row offers Constructed and Commander. Commander lists its four decks
   in the one deck dropdown, and shows an Opponents row of the buttons 1 to 5,

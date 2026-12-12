@@ -19,7 +19,6 @@ use kit_base::data::profiles::{FloatingPrompt, Piece};
 use kit_base::geometry::Rect;
 use kit_base::tokens::{shadow, size, type_style};
 use kit_scene::NodeQuery;
-use kit_text::text::TypeStyle;
 use kit_ui::element::{Align, Anchor, Element, LayerDepth, TextAlign, column, holder, row, text};
 use kit_ui::widgets::{self, icon_button, icons};
 
@@ -30,6 +29,7 @@ const PICK_SLACK: f32 = 1.0;
 mod modes;
 mod narrow;
 mod pill;
+mod sizes;
 mod waiting;
 pub use waiting::OPPONENTS_TURN;
 pub(super) use waiting::waiting;
@@ -131,6 +131,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     } else {
         (None, controls)
     };
+    let combos = super::combo::offers(prompt, input);
     let dock = bar_column(input.profile)
         .children(title)
         .children(subtitle)
@@ -138,6 +139,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         .children(above.map(|controls| controls.element))
         .children(others)
         .children(below.map(|controls| controls.element))
+        .children(combos.iter().map(super::combo::docked))
         .children(forward.map(|forward| super::heading::dock_forward(forward, pass_on, input)));
     if fitted_dock && input.profile.fitted_stage().is_some() {
         return widgets::fit_dock_to_stage(dock, input.profile.fitted_stage());
@@ -234,6 +236,7 @@ fn floating_bar(
         )
     });
     let controls_size = controls.as_ref().map(|controls| controls.size);
+    let combos = super::combo::offers(prompt, input);
     let more = column()
         .name("more")
         .gap(gap)
@@ -244,7 +247,8 @@ fn floating_bar(
             other_candidates
                 .clone()
                 .map(|b| slots.sized(super::heading::candidate_button(b, false))),
-        );
+        )
+        .children(slots.combo_buttons(&combos));
     let strip_over = if slots.opening {
         dock_bottom - height - gap
     } else if beside_right > 0.0 {
@@ -264,6 +268,7 @@ fn floating_bar(
         let size = others
             .map(|b| (slots.label_width(b), height))
             .chain(other_candidates.map(|b| (slots.button_width(&b.label), height)))
+            .chain(slots.combo_sizes(&combos))
             .chain(controls_size)
             .fold(
                 (slots.metrics.button_min_width, -gap),
@@ -739,58 +744,4 @@ fn dock(
                 .enabled(button_view.enabled)
                 .on_press(Message::Button(button_view.id))
         }))
-}
-
-impl PromptSlots<'_> {
-    /// Estimates how much room a button needs when finding a clear spot for it.
-    fn button_width(&self, label: &str) -> f32 {
-        (self
-            .metrics
-            .text_width(label, self.metrics.button_text * self.font_scale)
-            + 2.0 * self.metrics.button_padding)
-            .max(self.metrics.button_min_width)
-    }
-
-    /// Estimates how much room `button_view` needs, by its label.
-    fn label_width(&self, button_view: &PromptButton) -> f32 {
-        self.button_width(&self.words.format(&button_view.label))
-    }
-
-    /// Estimates how wide the longest word of `asks` is in the pill, which a line must hold.
-    fn word_width(&self, asks: &str) -> f32 {
-        asks.split_whitespace()
-            .map(|word| {
-                self.metrics
-                    .text_width(word, self.metrics.pill_text * self.font_scale)
-            })
-            .fold(0.0, f32::max)
-    }
-
-    /// Estimates how wide the pill must be to say `asks` on one line.
-    fn pill_width(&self, asks: &str) -> f32 {
-        self.metrics
-            .text_width(asks, self.metrics.pill_text * self.font_scale)
-            + 2.0 * self.metrics.pill_padding
-    }
-
-    fn button(&self, button_view: &PromptButton) -> Element {
-        self.sized(super::heading::action_button(
-            button_view,
-            self.words,
-            false,
-        ))
-    }
-
-    fn sized(&self, element: Element) -> Element {
-        let mut element = element
-            .height(self.dock.height)
-            .min_width(self.metrics.button_min_width)
-            .style(TypeStyle {
-                size: self.metrics.button_text,
-                ..type_style::BUTTON
-            });
-        let padding = self.metrics.button_padding;
-        element.style.padding = [0.0, padding, 0.0, padding];
-        element
-    }
 }

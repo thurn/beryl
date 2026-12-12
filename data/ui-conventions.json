@@ -3530,6 +3530,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "Combo shortcut",
+      "rule": "At a priority where a loop of your cards can repeat, the prompt bar shows a button per loop, \"Combo: <card>\", stacked over the pass button. One that wins the game starts at its press, and Undo takes it back. One that runs a chosen number of times first asks \"How many times?\" with X's stepper, and Cancel goes back to the priority. Pressing nothing leaves the loop to be offered again at the next priority. Arena has no combo shortcut."
+    },
+    {
+      "kind": "not-seen",
       "name": "Commander format and opponent count on the start screen",
       "rule": "Under the title, a Format row offers Constructed and Commander. Commander lists its four decks in the one deck dropdown, and shows an Opponents row of the buttons 1 to 5, set to 3 when the screen opens. Start then seats you and that many AI players, each playing one of the other Commander decks. Built from the start screen's existing buttons and dropdown. Arena has no free-for-all multiplayer, so the recordings show no such controls."
     },
