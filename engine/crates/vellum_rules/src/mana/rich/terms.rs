@@ -495,7 +495,8 @@ fn eval_activation<L: Layout>(
     if count == 0 {
         return Ok(());
     }
-    let mut price = crate::continuous::ability_cost::reduced_mana(s, t, s.controller(slot), slot, a);
+    let mut price =
+        crate::continuous::ability_cost::reduced_mana(s, t, s.controller(slot), slot, a);
     if crate::continuous::rule_change::spends_as_any_color(s, t, s.controller(slot), slot) {
         price = price.as_any_color();
     }

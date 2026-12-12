@@ -13,4 +13,3 @@ pub static CARD: CardDef = Printed::CelestialPrism
         ManaSet::any_color(1),
     )])
     .card();
-

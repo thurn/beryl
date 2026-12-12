@@ -65,7 +65,8 @@ pub(super) fn later_costs<L: Layout>(
         }
     }
     for (slot, a, taps) in activations(s, t, player) {
-        let mut cost = crate::continuous::ability_cost::reduced_mana(s, t, player, slot, a).with_x(0);
+        let mut cost =
+            crate::continuous::ability_cost::reduced_mana(s, t, player, slot, a).with_x(0);
         if crate::continuous::rule_change::spends_as_any_color(s, t, player, slot) {
             cost = cost.as_any_color();
         }
