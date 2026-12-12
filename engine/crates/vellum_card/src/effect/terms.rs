@@ -248,6 +248,14 @@ pub enum CastFace {
     /// land, for any reason, if it isn't their turn." Shelldock Isle's and Mosswort Bridge's
     /// "you may play the exiled card without paying its mana cost", and Windbrisk Heights'.
     Played,
+    /// "Cast it transformed": its back face is up on the stack
+    /// ([CR 712.8a](https://yawgatog.com/resources/magic-rules/#R7128a)): "If a double-faced
+    /// card or a copy of a double-faced card is cast as a spell “transformed” or “converted,”
+    /// it's put on the stack with its back face up." Only that face is evaluated to see
+    /// whether it can be cast (see CR 712.8c), and a card with no transforming back face can't
+    /// be cast this way. Every Siege's intrinsic ability ([`crate::Ability::siege`]) casts its
+    /// card so, as Invasion of Zendikar's and Invasion of Gobakhan's do.
+    Transformed,
 }
 
 /// How a copy differs from what it copies

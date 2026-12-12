@@ -257,6 +257,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("combat", names::FENCING_ACE, combat::DOUBLE_STRIKE),
     ("combat", names::GET_LOST, combat::REMOVED_BLOCKER),
     ("combat", names::GET_LOST, combat::REMOVED_PLANESWALKER),
+    (
+        "combat",
+        names::INVASION_OF_ZENDIKAR,
+        combat::ATTACK_AND_DEFEAT_SIEGE,
+    ),
     ("combat", names::BLOODGHAST, combat::CANNOT_BLOCK),
     ("combat", names::LURE, combat::MUST_BLOCK),
     ("combat", names::ALLEY_STRANGLER, combat::MENACE),

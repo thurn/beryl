@@ -333,6 +333,24 @@ public final class VellumForgeHarness {
             }
         }
 
+        /**
+         * GameState puts a battle on the battlefield without the replacement that chooses its
+         * protector, so each one gets the protector Vellum's scenario setup gives it: the first
+         * opponent for a Siege, its controller for any other battle (CR 310.11a).
+         */
+        void protectBattles() {
+            for (Player owner : game.getPlayers()) {
+                for (Card card : owner.getCardsIn(ZoneType.Battlefield)) {
+                    if (card.isBattle() && card.getProtectingPlayer() == null) {
+                        Player protector = card.getType().hasSubtype("Siege")
+                                ? card.getController().getOpponents().get(0)
+                                : card.getController();
+                        card.setProtectingPlayer(protector);
+                    }
+                }
+            }
+        }
+
         JsonObject play() {
             JsonObject result = new JsonObject();
             result.addProperty("card", scenario.get("card").getAsString());
@@ -354,6 +372,7 @@ public final class VellumForgeHarness {
                 Setup setup = new Setup();
                 setup.parse(List.of(scenario.get("state").getAsString().split("\n")));
                 setup.apply(game);
+                protectBattles();
                 applyCommanderSetup();
                 applyRingSetup();
                 if (scenario.has("day_night")) {
@@ -767,6 +786,13 @@ public final class VellumForgeHarness {
                 // Forge is at priority, so no handler is left to take this answer.
                 String purpose = head.has("purpose") && !head.get("purpose").isJsonNull()
                         ? head.get("purpose").getAsString() : head.get("kind").getAsString();
+                if (!UNASKED_PURPOSES.contains(purpose) && (!game.getStack().isEmpty() || phases.inCombat())) {
+                    // Vellum gives no priority where neither player could act, so it went on
+                    // resolving the stack or through combat to a choice it then answered (a
+                    // Siege defeated by burn or combat damage offers its back face): both
+                    // pass here until Forge asks.
+                    return null;
+                }
                 if (!UNASKED_PURPOSES.contains(purpose)) {
                     throw new StepFailed("Vellum answered a \"" + purpose + "\" choice for p" + head.get("player").getAsInt()
                             + " that Forge never asked for; the harness may not handle this purpose");
@@ -2259,13 +2285,23 @@ public final class VellumForgeHarness {
                             pick = option;
                             break;
                         }
+                        // Mana of any color is made in the first color the cost still needs.
+                        if (option.getKey().getManaPart().isAnyMana()) {
+                            String color = java.util.stream.Stream.of("W", "U", "B", "R", "G")
+                                    .filter(c -> needs(paying, c, modeMana)).findFirst().orElse(null);
+                            if (color != null) {
+                                pick = Map.entry(option.getKey(), color);
+                                break;
+                            }
+                        }
                     }
                 }
                 SpellAbility mana = pick.getKey();
                 // The ability keeps the player last offered it, who gets its mana.
                 mana.setActivatingPlayer(player);
                 forge.game.spellability.AbilityManaPart part = mana.getManaPart();
-                if (part.isComboMana() || recorded != null && !printedTap && part.isAnyMana()) {
+                if (part.isComboMana() || recorded != null && !printedTap && part.isAnyMana()
+                        || recorded == null && part.isAnyMana() && !pick.getValue().equals("Any")) {
                     // Forge offers mana of any color only in the colors of the express choice.
                     part.setExpressChoice(pick.getValue());
                 }
@@ -2608,6 +2644,20 @@ public final class VellumForgeHarness {
                 if (pick != null) {
                     String kind = pick.get("pick").getAsString();
                     return !(kind.equals("Pass") || kind.equals("No") || kind.equals("Done"));
+                }
+            }
+            // "Do you want to play [card] transformed?" (a defeated Siege): Forge asks this
+            // before it casts the spell, where Vellum's cast offer is one pick. A pass is the
+            // answer no; a cast is left for `playSaFromPlayEffect`, which casts the spell.
+            if (sa != null && sa.getApi() == ApiType.Play && sa.hasParam("CastTransformed")) {
+                JsonObject head = run.peekPastAsserts();
+                if (run.isAnswer(head, player, Set.of("CastOffer"))) {
+                    String kind = head.getAsJsonObject("pick").get("pick").getAsString();
+                    if (kind.equals("Pass") || kind.equals("Done")) {
+                        run.take(player, Set.of("CastOffer"), "play " + cardToShow);
+                        return false;
+                    }
+                    return true;
                 }
             }
             // "Cancel Search? Up to 1 more card(s) can be selected": Forge asks one card at a
@@ -3335,11 +3385,20 @@ public final class VellumForgeHarness {
                         case "Player" -> defender = run.game.getRegisteredPlayers().get(target.get("player").getAsInt());
                         case "Card" -> {
                             String targetName = target.get("card").getAsString();
-                            // The attacked planeswalker or battle is one an opponent controls.
+                            // The attacked planeswalker or battle is one an opponent controls, or a
+                            // Siege the attacker controls and an opponent protects (CR 310.8b).
                             for (Player opponent : opponents) {
                                 if (!run.controlled(opponent, targetName).isEmpty()) {
                                     defender = run.first(opponent, targetName, null);
                                     break;
+                                }
+                            }
+                            if (defender == null || defender instanceof Player) {
+                                for (Card own : run.controlled(attacker, targetName)) {
+                                    if (own.isBattle()) {
+                                        defender = own;
+                                        break;
+                                    }
                                 }
                             }
                         }

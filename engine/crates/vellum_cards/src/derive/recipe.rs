@@ -16,6 +16,7 @@ use vellum_scenario::{Counters, P0, P1};
 use super::position::Place;
 
 mod ability_costs;
+mod battles;
 mod delayed;
 mod designation;
 mod graveyard;
@@ -97,6 +98,9 @@ enum Recipe {
     /// The source begins its controller's turn with one counter of the kind, for an upkeep
     /// ability that removes it.
     UpkeepWithLastCounter(CounterKind),
+    /// The source, a battle with one defense counter, beside a creature of its controller's
+    /// that may attack it: combat damage removes its last counter (see CR 120.3h).
+    DefeatBattle,
     WithoutPermanent(Filter),
     ObserveState,
     EmptyHand,
@@ -240,6 +244,8 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         TriggerEvent::BlocksOrBecomesBlocked { .. } => {
             vec![Recipe::AttackIntoBlockers, Recipe::Attack(P1)]
         }
+        // Damage to a battle removes its defense counters, and its controller may attack it.
+        TriggerEvent::LastCounterRemoved(CounterKind::Defense) => vec![Recipe::DefeatBattle],
         // An ability of the face that removes the counter, activated or at the upkeep.
         TriggerEvent::LastCounterRemoved(kind) => vec![
             Recipe::RemoveLastCounter(kind),

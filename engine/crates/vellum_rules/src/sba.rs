@@ -55,6 +55,10 @@ pub fn check<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> 
     } else {
         Extra::default()
     };
+    // A battle at 0 defense or with no one who can protect it (see CR 704.5v to 704.5y).
+    if t.can(Capability::Battles) {
+        crate::combat::battles::state_actions(s, t, &mut graveyard)?;
+    }
     // When other actions remove objects, the next check reads the new battlefield
     // before asking which legendary permanent to keep (see CR 704.3 and 704.5j).
     let moves = !(graveyard | tokens | extra.sacrifices).is_empty();

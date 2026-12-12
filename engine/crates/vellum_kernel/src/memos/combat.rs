@@ -83,7 +83,9 @@ impl<L: Layout> State<L> {
         }
         let memo = match target {
             AttackTarget::Player(player) => Memo::CostAttackedPlayer(player),
-            AttackTarget::Planeswalker(walker) => {
+            // A battle is remembered as a planeswalker is, by a link to the permanent, and read
+            // back as a battle while it is one.
+            AttackTarget::Planeswalker(walker) | AttackTarget::Battle(walker) => {
                 Memo::CostAttackedPlaneswalker(Link::to(self.object_ref(walker)))
             }
             AttackTarget::Removed => return Ok(()),
@@ -102,7 +104,7 @@ impl<L: Layout> State<L> {
                 Memo::CostAttackedPlayer(player) => Some(AttackTarget::Player(player)),
                 Memo::CostAttackedPlaneswalker(link) => (link.is(self.object_ref(link.slot))
                     && self.object(link.slot).zone == Zone::Battlefield)
-                    .then_some(AttackTarget::Planeswalker(link.slot)),
+                    .then(|| self.attacked_permanent(link.slot)),
                 Memo::Paid(_)
                 | Memo::X(_)
                 | Memo::ExiledWith(_)
@@ -144,6 +146,23 @@ impl<L: Layout> State<L> {
                 | Memo::AbilityUsedOnce(_)
                 | Memo::EmergeWith(_) => None,
             })
+    }
+}
+
+impl<L: Layout> State<L> {
+    /// What attacking the permanent in `slot` is: a battle while it is one, and otherwise a
+    /// planeswalker.
+    #[inline]
+    fn attacked_permanent(&self, slot: L::Slot) -> AttackTarget<L> {
+        if self
+            .derived(slot)
+            .types
+            .contains(vellum_card::Types::BATTLE)
+        {
+            AttackTarget::Battle(slot)
+        } else {
+            AttackTarget::Planeswalker(slot)
+        }
     }
 }
 

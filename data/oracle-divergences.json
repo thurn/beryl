@@ -572,5 +572,12 @@
     "scenario": "generated 10: attack on the battlefield with a lifelinker and two blockers",
     "cr": "CR 509.1a (https://yawgatog.com/resources/magic-rules/#R5091a): \"The defending player chooses which creatures they control, if any, will block. The chosen creatures must be untapped and they can't also be battles. For each of the chosen creatures, the defending player chooses one creature for it to block that's attacking that player, a planeswalker they control, or a battle they protect.\"",
     "reason": "The scenario names Wetland Sambar as the blocker, but the opponent has two and one is tapped. XMage declares the tapped one, which cannot block (CR 509.1a), so Gifted Aetherborn goes unblocked and deals 2 damage to the opponent; Vellum and Forge block with the untapped one."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Invasion of Zendikar",
+    "scenario": "its controller may decline the cast, and the card stays in exile",
+    "cr": "CR 310.12b (https://yawgatog.com/resources/magic-rules/#R31012b): \"Sieges have the intrinsic ability “When the last defense counter is removed from this permanent, exile it, then you may cast it transformed without paying its mana cost.”\"",
+    "reason": "XMage makes the whole defeated trigger optional, so a player who declines the cast also skips the exile, and the Siege goes to the graveyard with no defense instead of staying in exile."
   }
 ]

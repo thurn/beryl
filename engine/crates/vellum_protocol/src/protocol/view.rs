@@ -636,6 +636,8 @@ pub enum DesignationView {
     /// A prepared creature ([CR 723.1](https://yawgatog.com/resources/magic-rules/#R7231)),
     /// whose controller may cast the copy of its prepare spell in exile.
     Prepared,
+    /// A battle's protector ([CR 310.9](https://yawgatog.com/resources/magic-rules/#R3109)).
+    Protector { side: Side },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -656,9 +658,11 @@ pub struct CounterView {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Combat {
-    /// Attacking a player or the named planeswalker, or still in combat after the target left.
+    /// Attacking a player or the named planeswalker or battle, or still in combat after the
+    /// target left.
     #[serde(rename_all = "camelCase")]
     Attacking {
+        /// The planeswalker or battle it attacks, if it attacks a permanent.
         planeswalker: Option<ObjectId>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         target_departed: Option<bool>,

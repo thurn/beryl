@@ -102,8 +102,8 @@ fn lethal_damage<L: Layout>(s: &State<L>, slot: L::Slot, deathtouch: bool) -> L:
     stacks::lethal_damage_scaled(s, slot, per_token)
 }
 
-/// What an attacker attacks, as a recipient of its damage: nothing once a planeswalker it
-/// attacked has left the battlefield (CR 510.1b), nor once a player it attacked has left the
+/// What an attacker attacks, as a recipient of its damage: nothing once a planeswalker or
+/// battle it attacked has left the battlefield (CR 510.1b), nor once a player it attacked has left the
 /// game (see [CR 800.4e]): "If combat damage would be assigned to a player who has left the
 /// game, that damage isn't assigned."
 ///
@@ -112,7 +112,9 @@ pub(super) fn attacked<L: Layout>(s: &State<L>, target: AttackTarget<L>) -> Opti
     match target {
         AttackTarget::Player(player) if s.has_departures() && !s.players().contains(player) => None,
         AttackTarget::Player(player) => Some(Recipient::Player(player)),
-        AttackTarget::Planeswalker(walker) => Some(Recipient::Permanent(s.object_ref(walker))),
+        AttackTarget::Planeswalker(walker) | AttackTarget::Battle(walker) => {
+            Some(Recipient::Permanent(s.object_ref(walker)))
+        }
         AttackTarget::Removed => None,
     }
 }

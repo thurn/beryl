@@ -169,9 +169,10 @@ fn enumerate_attacks<L: Layout>(
         .unwrap_or(u8::MAX) as usize;
 
     let defending = s.defending_players();
-    let has_planeswalker = s
-        .permanents_with_derived()
-        .any(|(_, d)| d.types.contains(Types::PLANESWALKER) && defending.contains(d.controller));
+    let has_planeswalker = s.permanents_with_derived().any(|(slot, d)| {
+        (d.types.contains(Types::PLANESWALKER) && defending.contains(d.controller))
+            || (d.types.contains(Types::BATTLE) && crate::combat::battles::attackable(s, slot))
+    });
     let per = match s.players_in_turn_order(defending).next() {
         Some(player) => attack_cost(s, t, player).ok()?,
         None => ManaCost::NONE,
@@ -381,9 +382,9 @@ impl<L: Layout> BlockEnv<L> {
         let must_be_blocked = t.rules_of(RuleKind::MustBeBlocked);
         let mut attackers = Vec::new();
         for &slot in s.battlefield() {
-            if !matches!(
+            if matches!(
                 s.object(slot).attack_target(),
-                Some(AttackTarget::Player(_) | AttackTarget::Planeswalker(_))
+                None | Some(AttackTarget::Removed)
             ) || s.defending_player(slot) != Some(defender)
             {
                 continue;

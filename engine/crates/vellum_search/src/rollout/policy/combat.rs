@@ -135,8 +135,16 @@ impl<L: Layout> Policy<'_, L> {
     /// ([CR 120.3c](https://yawgatog.com/resources/magic-rules/#R1203c)): "Damage dealt to
     /// a planeswalker causes that many loyalty counters to be removed from that
     /// planeswalker."
-    pub(crate) fn walker_target(&self, walker: L::Slot) -> i32 {
+    pub(crate) fn walker_target(&self, walker: L::Slot, aimed: Option<L::Slot>) -> i32 {
         use vellum_engine::Number as _;
+        if self
+            .obs
+            .derived(walker)
+            .types
+            .contains(vellum_engine::card::Types::BATTLE)
+        {
+            return self.battle_target(walker, aimed);
+        }
         let sent: i64 = self
             .obs
             .battlefield()
@@ -153,6 +161,52 @@ impl<L: Layout> Policy<'_, L> {
             .fold(0i64, i64::saturating_add);
         if sent < self.obs.object(walker).counters().loyalty.to_i64() {
             self.value(walker)
+        } else {
+            -1
+        }
+    }
+
+    /// The score of attacking `battle` with `aimed`, the creature being declared, against 0 for
+    /// the player, read as a planeswalker is ([`Self::walker_target`]): the battle's value
+    /// when the attackers declared at it and `aimed` together remove its last defense counter
+    /// (see CR 120.3h) and no untapped creature of the defending player could block `aimed`,
+    /// and otherwise below the player. Defeating a Siege its controller attacks casts its back
+    /// face, which the battle's value stands for.
+    #[cold]
+    #[inline(never)]
+    fn battle_target(&self, battle: L::Slot, aimed: Option<L::Slot>) -> i32 {
+        use vellum_engine::Number as _;
+        let power = |a: L::Slot| {
+            let power = self.obs.derived(a).power.to_i64().max(0);
+            let mult = i64::try_from(self.obs.shown().multiplicity(a)).unwrap_or(i64::MAX);
+            power.saturating_mul(mult)
+        };
+        let sent: i64 = self
+            .obs
+            .battlefield()
+            .iter()
+            .filter(|&&a| {
+                self.obs.controller(a) == self.me
+                    && self.obs.object(a).attack_target() == Some(AttackTarget::Battle(battle))
+            })
+            .map(|&a| power(a))
+            .fold(0i64, i64::saturating_add);
+        let Some(aimed) = aimed else {
+            return -1;
+        };
+        let unblockable = !self.obs.battlefield().iter().any(|&b| {
+            self.obs.controller(b) != self.me
+                && self.creature(b)
+                && !self.obs.object(b).is_tapped()
+                && !self.evades(aimed, b)
+        });
+        let defense = self
+            .obs
+            .counters(battle)
+            .get(vellum_engine::state::CounterKind::Defense)
+            .to_i64();
+        if unblockable && sent.saturating_add(power(aimed)) >= defense {
+            self.value(battle).max(1)
         } else {
             -1
         }

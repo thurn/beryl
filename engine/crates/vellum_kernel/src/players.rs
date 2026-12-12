@@ -152,8 +152,8 @@ impl<L: Layout> State<L> {
         self.opponents_of(self.turn.active)
     }
 
-    /// The defending player an attacking creature attacks now: the player, or the controller of the
-    /// planeswalker (see [CR 508.5]): "the defending player it's referring to is the player that
+    /// The defending player an attacking creature attacks now: the player, the controller of the
+    /// planeswalker, or the protector of the battle (see [CR 508.5]): "the defending player it's referring to is the player that
     /// creature is attacking, the controller of the planeswalker that creature is attacking, or the
     /// protector of the battle that creature is attacking." Nobody for a creature that is not
     /// attacking, and for one whose planeswalker was removed from combat (see [CR 506.4c]): "It
@@ -167,6 +167,7 @@ impl<L: Layout> State<L> {
         match self.object(attacker).attack_target()? {
             AttackTarget::Player(player) => Some(player),
             AttackTarget::Planeswalker(walker) => Some(self.controller(walker)),
+            AttackTarget::Battle(battle) => self.protector(battle),
             AttackTarget::Removed => None,
         }
     }

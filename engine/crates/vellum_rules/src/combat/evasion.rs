@@ -59,7 +59,8 @@ pub(super) fn evaded<L: Layout>(
 /// Whether an attacker with the keywords `walk`, attacking `target`, can't be blocked for its
 /// landwalk ([CR 702.14c]): "A creature with landwalk can't be blocked as long as the defending
 /// player controls at least one land with the specified land type (as in “islandwalk”)". The
-/// defending player is the one attacked, or the controller of the planeswalker attacked.
+/// defending player is the one attacked, the controller of the planeswalker attacked, or the
+/// protector of the battle attacked (see CR 310.9d).
 ///
 /// [CR 702.14c]: https://yawgatog.com/resources/magic-rules/#R70214c
 fn landwalks<L: Layout>(
@@ -71,6 +72,10 @@ fn landwalks<L: Layout>(
     let defending = match target {
         AttackTarget::Player(player) => player,
         AttackTarget::Planeswalker(walker) => s.controller(walker),
+        AttackTarget::Battle(battle) => match s.protector(battle) {
+            Some(protector) => protector,
+            None => return false,
+        },
         AttackTarget::Removed => return false,
     };
     Keywords::LANDWALK

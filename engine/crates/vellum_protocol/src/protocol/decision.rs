@@ -324,7 +324,7 @@ pub enum Candidate {
     AttackAll {
         slot: ObjectId,
     },
-    /// Attack the planeswalker in `planeswalker`, or the defending player.
+    /// Attack the planeswalker or battle in `planeswalker`, or the defending player.
     Defender {
         planeswalker: Option<ObjectId>,
     },

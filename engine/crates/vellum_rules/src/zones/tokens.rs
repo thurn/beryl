@@ -231,7 +231,7 @@ pub fn create_attacking<L: Layout>(
                 let Some(walker) = walker else {
                     continue;
                 };
-                AttackTarget::Planeswalker(walker)
+                combat::battles::attacked(game.state, walker)
             };
             let token = game
                 .state

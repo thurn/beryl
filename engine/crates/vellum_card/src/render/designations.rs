@@ -26,7 +26,8 @@ impl Ctx {
             Designation::None
             | Designation::LevelUp(_)
             | Designation::AtLevel(_)
-            | Designation::ToSolve => text,
+            | Designation::ToSolve
+            | Designation::Siege => text,
         }
     }
 
@@ -100,7 +101,8 @@ impl Ctx {
             | Designation::Coven
             | Designation::Undergrowth
             | Designation::Magecraft
-            | Designation::MaxSpeed => None,
+            | Designation::MaxSpeed
+            | Designation::Siege => None,
         }
     }
 

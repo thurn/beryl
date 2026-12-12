@@ -85,6 +85,7 @@ COUNTERS: dict[str, str] = {
     "PlusOne": "P1P1",
     "MinusOne": "M1M1",
     "Loyalty": "LOYALTY",
+    "Defense": "DEFENSE",
     "Lore": "LORE",
     "Time": "TIME",
     "Age": "AGE",
@@ -191,7 +192,7 @@ ZONE_COUNTS: dict[str, str] = {
 @dataclass(frozen=True)
 class Faces:
     """What the exporter needs of the decks' cards in the store: backs, land backs, loyalty,
-    toughness, mana cost, Saga faces and each face's Oracle text."""
+    defense, toughness, mana cost, Saga faces and each face's Oracle text."""
 
     back: dict[str, str]
     land_back: dict[str, str]
@@ -200,6 +201,7 @@ class Faces:
     oracle: dict[str, str]
     toughness: dict[str, int] = field(default_factory=dict)
     sagas: set[str] = field(default_factory=set)
+    defense: dict[str, int] = field(default_factory=dict)
 
     @staticmethod
     def load(store: Path, also: Iterable[str] = ()) -> Faces:
@@ -210,6 +212,7 @@ class Faces:
         oracle: dict[str, str] = {}
         toughness: dict[str, int] = {}
         sagas: set[str] = set()
+        defense: dict[str, int] = {}
         cards, tokens = listed(store, also)
         for card in cards:
             faces = cast(list[Json], card["faces"])
@@ -226,6 +229,8 @@ class Faces:
                     sagas.add(name)
                 if "loyalty" in face:
                     loyalty[name] = int(cast(str, face["loyalty"]))
+                if "defense" in face:
+                    defense[name] = int(cast(str, face["defense"]))
                 printed = cast(str, face.get("toughness", ""))
                 if printed.isdigit():
                     toughness[name] = int(printed)
@@ -239,7 +244,9 @@ class Faces:
                 oracle[name] = text
                 if printed.isdigit():
                     toughness[name] = int(printed)
-        return Faces(back, land_back, loyalty, mana_cost, oracle, toughness, sagas)
+        return Faces(
+            back, land_back, loyalty, mana_cost, oracle, toughness, sagas, defense
+        )
 
 
 @dataclass
@@ -606,7 +613,7 @@ def listens_for_counters_put(cards: Cards) -> bool:
 def counters_to_add(faces: Faces, name: str, counters: Json | None) -> tuple[str, int]:
     """The kind and number of counters to add to the permanent `name` that a scenario starts
     with `counters`, beyond those XMage's `addCard` puts on it: a planeswalker's printed
-    loyalty, and the counters a permanent enters with ("enters with ten ice counters").
+    loyalty, a battle's printed defense, and the counters a permanent enters with ("enters with ten ice counters").
     """
     kind = cast(str, counters["kind"]) if counters else "Loyalty"
     count = cast(int, counters["count"]) if counters else 0
@@ -615,6 +622,8 @@ def counters_to_add(faces: Faces, name: str, counters: Json | None) -> tuple[str
         entered = max((entering_counters(oracle, k) for k in COUNTERS), default=0)
     elif kind == "Loyalty":
         entered = faces.loyalty.get(name, 0)
+    elif kind == "Defense":
+        entered = faces.defense.get(name, 0)
     else:
         entered = entering_counters(oracle, kind)
     if count < entered:

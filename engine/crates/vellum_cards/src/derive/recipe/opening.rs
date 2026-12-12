@@ -737,6 +737,7 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             }));
             out
         }
+        Recipe::DefeatBattle => super::battles::defeat(def, place)?,
         Recipe::RemoveLastCounter(kind) => {
             let mut out = new("remove the source's last counter");
             let (index, _) = def.front().abilities.iter().enumerate().find(|(_, a)| {

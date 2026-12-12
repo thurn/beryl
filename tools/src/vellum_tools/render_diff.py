@@ -99,7 +99,7 @@ SELF = "~"
 # name: "this creature", "this spell" and so on, by its card type.
 SELF_WORDS: str = (
     r"this (?:artifact|battle|creature|enchantment|land|permanent|planeswalker|spell"
-    r"|card|Equipment|Aura|Vehicle|Saga)"
+    r"|card|Equipment|Aura|Vehicle|Saga|Siege)"
 )
 
 

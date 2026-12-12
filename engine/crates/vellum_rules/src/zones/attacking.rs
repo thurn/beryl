@@ -68,6 +68,9 @@ pub(super) fn target<L: Layout>(
                 && defending.contains(s.controller(walker)))
             .then_some(AttackTarget::Planeswalker(walker))
         }
+        AttackTarget::Battle(battle) => (s.derived(battle).types.contains(Types::BATTLE)
+            && s.protector(battle).is_some_and(|p| defending.contains(p)))
+        .then_some(AttackTarget::Battle(battle)),
         AttackTarget::Removed => None,
     }
 }

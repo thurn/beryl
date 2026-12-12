@@ -33,6 +33,7 @@ mod malformed;
 mod modifications;
 mod movement;
 mod rooms;
+mod siege;
 mod suspend;
 mod trigger;
 use everywhere::admits_everywhere;
@@ -90,22 +91,20 @@ impl CardDef {
             // abilities in `face.grants` are granted to permanents, which do have a source.
             let has_source = !matches!(self.shape, Shape::Designation(_) | Shape::Inherent)
                 && face.types.0 & crate::Types::DUNGEON.0 == 0;
-            if let Err(malformed) = both(
-                both(
-                    casting::check_casting(face),
-                    check_abilities(face, face.abilities, has_source),
-                ),
-                both(
-                    check_abilities(face, face.grants, true),
-                    check_excepts(face),
-                ),
-            ) {
-                return Err(malformed);
-            }
-            if let Err(malformed) = both(
-                both(casting::conditions(face, has_source), flanking::face(face)),
+            let abilities = both(
+                casting::check_casting(face),
+                check_abilities(face, face.abilities, has_source),
+            );
+            let grants = both(
+                check_abilities(face, face.grants, true),
+                check_excepts(face),
+            );
+            let rules = both(casting::conditions(face, has_source), flanking::face(face));
+            let keywords = both(
                 both(suspend::face(face), craft::face(face)),
-            ) {
+                siege::face(face),
+            );
+            if let Err(malformed) = both(both(abilities, grants), both(rules, keywords)) {
                 return Err(malformed);
             }
             i += 1;

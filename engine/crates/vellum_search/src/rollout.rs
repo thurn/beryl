@@ -453,7 +453,7 @@ impl RolloutPolicy {
                     })
                 }
                 Some(Opt::AttackPlayer(seat)) => Some(p.player_target(seat, d.about.sole())),
-                Some(Opt::Defender(Some(walker))) => Some(p.walker_target(walker)),
+                Some(Opt::Defender(Some(walker))) => Some(p.walker_target(walker, d.about.sole())),
                 _ => None,
             }),
             DecisionKind::Blocker => pick.choose(d, |c| match c.option() {

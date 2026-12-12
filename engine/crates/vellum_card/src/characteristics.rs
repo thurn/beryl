@@ -558,7 +558,7 @@ impl Subtypes {
         Subtypes(bits)
     }
 
-    pub fn contains(self, subtype: Subtype) -> bool {
+    pub const fn contains(self, subtype: Subtype) -> bool {
         let s = subtype.index();
         self.0[s >> 6] & (1 << (s & 63)) != 0
     }

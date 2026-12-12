@@ -70,6 +70,7 @@ COUNTERS: Mapping[str, str] = {
     "PlusOne": "P1P1",
     "MinusOne": "M1M1",
     "Loyalty": "LOYALTY",
+    "Defense": "DEFENSE",
     "Lore": "LORE",
     "Time": "TIME",
     "Age": "AGE",
@@ -118,6 +119,7 @@ class Card:
     loyalty: int | None
     oracle: str
     land: bool
+    defense: int | None = None
 
 
 def card_faces(store: Path, also: Iterable[str] = ()) -> dict[str, Card]:
@@ -130,10 +132,12 @@ def card_faces(store: Path, also: Iterable[str] = ()) -> dict[str, Card]:
     for record in [*listed, *tokens]:
         for face in cast(list[JsonObject], record["faces"]):
             loyalty = face.get("loyalty")
+            defense = face.get("defense")
             faces[cast(str, face["name"])] = Card(
                 int(cast(str, loyalty)) if loyalty is not None else None,
                 cast(str, face.get("oracle_text", "")),
                 "Land" in str(face.get("type_line", "")).split("—", 1)[0].split(),
+                int(cast(str, defense)) if defense is not None else None,
             )
     return faces
 
@@ -222,6 +226,9 @@ def permanent_text(
         # GameState sets a permanent's counters to the listed ones, none if there are none:
         # a planeswalker needs its printed loyalty spelled out.
         parts.append(f"Counters:LOYALTY={up.loyalty}")
+    elif up is not None and up.defense is not None:
+        # Likewise a battle needs its printed defense (CR 310.4b).
+        parts.append(f"Counters:DEFENSE={up.defense}")
     return "|".join(parts)
 
 

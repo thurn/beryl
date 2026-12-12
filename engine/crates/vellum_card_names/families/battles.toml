@@ -1,0 +1,6 @@
+# Battles: a Siege enters with defense counters and an opponent as its protector, its controller
+# attacks it, the protector blocks for it, and the last defense counter removed exiles it and
+# offers its back face as a free cast.
+cards = [
+    "Invasion of Zendikar",
+]

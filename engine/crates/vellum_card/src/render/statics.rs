@@ -80,6 +80,17 @@ impl Ctx {
             Some(condition @ Condition::Holds(_, PlayerDesignation::CitysBlessing)) => {
                 vec![format!("{text} as long as {}", self.condition(condition))]
             }
+            // "As long as this creature is on the battlefield, it's a land in addition to its
+            // other types": the object names itself in the condition, and "it" after.
+            Some(Condition::OnBattlefield(Objects::This))
+                if ability.layer().is_some() && text.starts_with(&format!("{} is ", self.this)) =>
+            {
+                let rest = &text[self.this.len() + " is ".len()..];
+                vec![format!(
+                    "as long as {} is on the battlefield, it's {rest}",
+                    self.this
+                )]
+            }
             Some(condition) => {
                 let condition = self.condition(condition);
                 let clause = if condition.starts_with("any player controls ") {

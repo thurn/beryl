@@ -31,7 +31,7 @@ use crate::state::{
 use crate::table::{Capability, GameTable};
 
 use super::costs::From;
-use super::legal::special::face_down_casts;
+use super::legal::special::{face_down_casts, transformed_casts};
 use super::legal::{Situation, cast_options, split_second};
 use super::steps;
 
@@ -95,6 +95,9 @@ fn offer_spell<L: Layout>(
         CastFace::Up => offer_options(game.state, game.table, cards, player, free, only)?,
         CastFace::DownTurnedUpWhenUsed => {
             face_down_offer_options(game.state, game.table, cards, player, free)?
+        }
+        CastFace::Transformed => {
+            transformed_offer_options(game.state, game.table, cards, player, free)?
         }
         CastFace::Played => {
             let mut options = offer_options(game.state, game.table, cards, player, free, only)?;
@@ -228,6 +231,31 @@ fn face_down_offer_options<L: Layout>(
     let now = Situation::of(player);
     let from = From::Resolution { free, only: None };
     face_down_casts::<L, true>(s, t, &now, cards, from, &mut out)?;
+    now.complete()?;
+    Ok(out)
+}
+
+/// The options of a resolution's offer to cast one of `cards` transformed
+/// ([`crate::card::CastFace::Transformed`]): not casting, then casting each card with its back
+/// face up.
+#[cold]
+#[inline(never)]
+fn transformed_offer_options<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    cards: Bitboard<L::Slot>,
+    player: Seat,
+    free: bool,
+) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
+    let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
+    out.push(Opt::Pass)?;
+    // A spell with split second on the stack stops the cast (see CR 702.61a).
+    if split_second::locks(s, t) {
+        return Ok(out);
+    }
+    let now = Situation::of(player);
+    let from = From::Resolution { free, only: None };
+    transformed_casts::<L, true>(s, t, &now, cards, from, &mut out)?;
     now.complete()?;
     Ok(out)
 }

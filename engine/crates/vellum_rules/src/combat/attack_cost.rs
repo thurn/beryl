@@ -196,11 +196,13 @@ fn defending<L: Layout>(s: &State<L>) -> Option<Seat> {
     s.players_in_turn_order(s.defending_players()).next()
 }
 
-/// Whether `player` controls a planeswalker, which creatures may attack instead of them
-/// ([`super::attack_targets`]).
+/// Whether `player` controls a planeswalker or protects a battle, which creatures may attack
+/// instead of them ([`super::attack_targets`]).
 fn controls_planeswalker<L: Layout>(s: &State<L>, player: Seat) -> bool {
-    s.permanents_with_derived()
-        .any(|(_, d)| d.controller == player && d.types.contains(Types::PLANESWALKER))
+    s.permanents_with_derived().any(|(slot, d)| {
+        (d.controller == player && d.types.contains(Types::PLANESWALKER))
+            || (d.types.contains(Types::BATTLE) && s.protector(slot) == Some(player))
+    })
 }
 
 /// Of `attackers`, those that will be tapped as they attack: the ones without vigilance

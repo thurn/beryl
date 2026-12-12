@@ -498,7 +498,9 @@ fn printed(ability: &Ability) -> bool {
         && says_nothing(ability.body())
         && ability.targets().is_empty()
         && ability.modes().is_none();
+    // A Siege's intrinsic ability prints only its reminder text (see CR 310.12b).
     !(ability.is_escape()
+        || ability.is_siege()
         || ability.is_miracle()
         || ability.is_foretell()
         || ability.is_madness()

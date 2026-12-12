@@ -239,6 +239,8 @@ pub(super) fn entering<L: Layout>(
     entry.pay_life = pays_life;
     if let Some(loyalty) = face.loyalty {
         entry.counters = Some((CounterKind::Loyalty, loyalty.into()));
+    } else if t.can(Capability::Battles) {
+        crate::combat::battles::defense_entering::<L>(face, &mut entry.counters);
     }
     if t.can(Capability::Saga) {
         crate::saga::entering(s, t, slot, &mut entry, copied)?;

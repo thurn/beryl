@@ -260,7 +260,15 @@ impl Ctx {
                 noun.singular(Kind::Card(None)),
                 noun.plural(Kind::Card(None)),
             );
-            let cards = c.count_of(count, &one, &many);
+            // A search for cards with a quality may find fewer than it names (see CR 701.23b),
+            // which Oracle says as "up to" for more than one.
+            let cards = if let Amount::Fixed(n) = count
+                && n > 1
+            {
+                format!("up to {}", c.count_of(count, &one, &many))
+            } else {
+                c.count_of(count, &one, &many)
+            };
             let library = c.possessive(player);
             let it = if several { "them" } else { "it" };
             let that = if several { "those cards" } else { "that card" };

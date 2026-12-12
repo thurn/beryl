@@ -415,6 +415,7 @@ impl Ctx {
         let down = match face {
             CastFace::Up | CastFace::Played => "",
             CastFace::DownTurnedUpWhenUsed => " face down as a 2/2 creature spell",
+            CastFace::Transformed => " transformed",
         };
         let free = if free {
             " without paying its mana cost"

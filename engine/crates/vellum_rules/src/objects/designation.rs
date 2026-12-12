@@ -37,7 +37,8 @@ pub(crate) fn available<L: Layout>(s: &State<L>, slot: L::Slot, ability: &Abilit
         | Designation::Imprint
         | Designation::Revolt
         | Designation::LevelUp(_)
-        | Designation::ToSolve => true,
+        | Designation::ToSolve
+        | Designation::Siege => true,
     }
 }
 
@@ -129,6 +130,7 @@ pub fn resolve<L: Layout>(
         | Designation::Magecraft
         | Designation::Imprint
         | Designation::Revolt
-        | Designation::MaxSpeed => Ok(()),
+        | Designation::MaxSpeed
+        | Designation::Siege => Ok(()),
     }
 }

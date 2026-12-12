@@ -115,3 +115,38 @@ pub(super) fn casts<L: Layout>(
     .into_iter()
     .filter_map(|(allowed, face, costs)| allowed.then_some((face, costs)))
 }
+
+/// Appends the casts transformed of each of `cards` that an effect offers during a resolution
+/// ([`crate::card::CastFace::Transformed`]): with its back face up on the stack (see
+/// [CR 712.8a]): "If a double-faced card or a copy of a double-faced card is cast as a spell
+/// “transformed” or “converted,” it's put on the stack with its back face up." Only that face
+/// is evaluated (see [CR 712.8c]): "Only the face that will be face up on the stack is
+/// evaluated to determine if it can be cast." A card with no transforming back face offers
+/// none.
+///
+/// [CR 712.8a]: https://yawgatog.com/resources/magic-rules/#R7128a
+/// [CR 712.8c]: https://yawgatog.com/resources/magic-rules/#R7128c
+#[cold]
+#[inline(never)]
+pub(in crate::casting) fn transformed_casts<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    cards: Bitboard<L::Slot>,
+    from: From,
+    out: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    Candidates::<L>::extend_options(out, collapse(s, cards), |out, slot| {
+        if s.card_def(t, slot)
+            .is_some_and(|def| matches!(def.shape, crate::card::CardShape::Transforming))
+            && refused(s, t, now, slot, FaceIx::BACK, Castings::NONE, from, 0).is_none()
+        {
+            out.push(Opt::Cast {
+                slot,
+                face: FaceIx::BACK,
+                costs: Castings::NONE,
+            })?;
+        }
+        Ok(())
+    })
+}

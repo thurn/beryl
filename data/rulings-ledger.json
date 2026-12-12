@@ -5027,6 +5027,121 @@
       ]
     }
   ],
+  "Invasion of Zendikar // Awakened Skyclave": [
+    {
+      "published_at": "2023-04-14",
+      "hash": "86e9a892232b",
+      "scenario": [
+        "its controller defeats it and casts its back face for free"
+      ]
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "80f9db023c19",
+      "untestable": "No implemented card makes a permanent a copy of a Siege."
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "eef8effc1323",
+      "untestable": "No implemented card can give a Siege's protector control of it."
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "311292845256",
+      "scenario": [
+        "with no defense counters it goes to the graveyard and is not cast"
+      ]
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "118f12c8f3ca",
+      "untestable": "No implemented card makes a battle a creature or a creature a battle."
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "1b773d36dff7",
+      "untestable": "No implemented card makes a token or another card a copy of a Siege."
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "1360631422ff",
+      "scenario": [
+        "it enters with three defense counters and fetches two basic lands tapped"
+      ]
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "ae26c5c46d3c",
+      "untestable": "No implemented card makes a permanent on the battlefield a copy of a Siege."
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "caf5f6621d5a",
+      "scenario": [
+        "its controller defeats it and casts its back face for free"
+      ]
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "30e1cc0ff3f4",
+      "scenario": [
+        "its back face enters as a land, so landfall triggers"
+      ]
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "ec65bd393642",
+      "scenario": [
+        "its protector blocks the attacker, and its defense stays"
+      ]
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "3b48ff0778ce",
+      "scenario": [
+        "burn removes its defense counters"
+      ]
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "178a6a1f63c8",
+      "scenario": [
+        "burn removes its defense counters"
+      ]
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "de7bc5be0260",
+      "untestable": "This ruling requires a player to leave a game that goes on. Vellum plays two-player games."
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "3506a8500e69",
+      "scenario": [
+        "its protector blocks the attacker, and its defense stays"
+      ]
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "6e15f429bb49",
+      "untestable": "No implemented card stops a battle being a battle or changes its controller during combat."
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "b8d7dcf0b839",
+      "scenario": [
+        "its controller defeats it and casts its back face for free",
+        "its controller may decline the cast, and the card stays in exile"
+      ]
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "087183e8c828",
+      "scenario": [
+        "with no defense counters it goes to the graveyard and is not cast"
+      ]
+    }
+  ],
   "It That Heralds the End": [
     {
       "published_at": "2024-06-07",

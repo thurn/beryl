@@ -253,7 +253,7 @@ pub(super) fn can_declare_blockers<L: Layout>(s: &State<L>, t: &GameTable, playe
 fn is_blockable<L: Layout>(target: Option<AttackTarget<L>>) -> bool {
     matches!(
         target,
-        Some(AttackTarget::Player(_) | AttackTarget::Planeswalker(_))
+        Some(AttackTarget::Player(_) | AttackTarget::Planeswalker(_) | AttackTarget::Battle(_))
     )
 }
 

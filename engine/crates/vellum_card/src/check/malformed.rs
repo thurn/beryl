@@ -201,6 +201,9 @@ pub enum Malformed {
     /// overlap, leave a result between 1 and the die's sides out, or name a result outside it.
     /// An empty table is allowed: a roll whose result only a later instruction reads.
     DieTable,
+    /// A face with the subtype Siege does not list [`Ability::siege`] exactly once, or a face
+    /// without it lists it (see CR 310.12b).
+    Siege,
 }
 
 impl Malformed {
@@ -366,6 +369,9 @@ impl Malformed {
             }
             Malformed::SizedToken => {
                 "`Effect::CreateSizedTokens` creates a token of one face that has `Ability::sized_by_x()` and `*`/`*` power and toughness"
+            }
+            Malformed::Siege => {
+                "every face with the subtype Siege lists `Ability::siege()` once, its intrinsic ability, and no other face lists it"
             }
             Malformed::NotYet(_) => {
                 "this vocabulary entry is declared, but no game carries it out until its mechanism is built (the entry is named in the error): build the mechanism and remove its refusal from `check`, or escalate the card in `data/card-escalations.json`"

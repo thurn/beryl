@@ -26,11 +26,13 @@ mod assignment;
 pub(crate) mod attack_cost;
 pub(crate) mod attacks_player;
 mod banding;
+pub(crate) mod battles;
 mod blocks;
 pub mod damage;
 pub(super) mod defenders;
 mod evasion;
 mod finish;
+mod prune;
 pub(crate) mod requirements;
 pub(super) mod stacks;
 
@@ -40,6 +42,7 @@ pub use assignment::{begin_damage, divide};
 pub(crate) use assignment::{division_decision, exact_decision};
 pub use defenders::blocking_player;
 use finish::finish_attack;
+pub(crate) use prune::prune;
 
 fn has<L: Layout>(s: &State<L>, slot: L::Slot, keyword: Keywords) -> bool {
     s.derived(slot).keywords.contains(keyword)
@@ -83,9 +86,10 @@ fn eligible_attackers<'a, L: Layout, const NEW_COMBAT: bool>(
 ) -> impl Iterator<Item = L::Slot> + 'a {
     let active = s.turn().active();
     let restricted = rule_change::attacks_restricted(t);
-    // A game with no attack restriction and no card with defender asks each creature one
-    // test here, and the rest is out of line, so the loop stays small enough to inline.
-    let gated = restricted || t.can(Capability::CombatRequirements);
+    // A game with no attack restriction, no card with defender and no battle asks each
+    // creature one test here, and the rest is out of line, so the loop stays small enough to
+    // inline.
+    let gated = restricted || t.can_either(Capability::CombatRequirements, Capability::Battles);
     s.permanents_with_derived()
         .filter_map(move |(slot, derived)| {
             let o = s.object(slot);
@@ -99,9 +103,9 @@ fn eligible_attackers<'a, L: Layout, const NEW_COMBAT: bool>(
         })
 }
 
-/// Whether defender ([CR 702.3b]: "A creature with defender can't attack.") or a restriction a
-/// card of the game says (`restricted`, [`rule_change::cant_attack`]) keeps the creature in
-/// `slot` from attacking. No creature has defender in a game without
+/// Whether defender ([CR 702.3b]: "A creature with defender can't attack."), a restriction a
+/// card of the game says (`restricted`, [`rule_change::cant_attack`]), or being a battle too
+/// (see CR 508.1a: "they can't also be battles") keeps the creature in `slot` from attacking. No creature has defender in a game without
 /// [`Capability::CombatRequirements`], so [`eligible_attackers`] asks only behind it.
 ///
 /// [CR 702.3b]: https://yawgatog.com/resources/magic-rules/#R7023b
@@ -114,6 +118,7 @@ fn kept_from_attacking<L: Layout>(
     restricted: bool,
 ) -> bool {
     s.derived(slot).keywords.contains(Keywords::DEFENDER)
+        || s.derived(slot).types.contains(Types::BATTLE)
         || (restricted && rule_change::cant_attack(s, t, slot))
 }
 
@@ -259,7 +264,8 @@ fn class_of<L: Layout>(
 }
 
 /// What a creature can attack ([CR 506.2]): "that player, planeswalkers they control, and
-/// battles they protect may be attacked." The player options come before the planeswalkers:
+/// battles they protect may be attacked." The player options come before the planeswalkers
+/// and battles ([`battles::push_attackable`]):
 /// [`Opt::Defender`]`(None)` for the one defending player of a game of two, or one
 /// [`Opt::AttackPlayer`] for each defending player of a game with more (see CR 802.3).
 /// [`Full`] if the planeswalkers are more than a fixed layout's list of options holds.
@@ -274,7 +280,15 @@ pub(crate) fn attack_targets<L: Layout>(s: &State<L>) -> Result<L::Queue<Opt<L>,
         list.push(Opt::Defender(None))?;
     }
     for (slot, derived) in s.permanents_with_derived() {
-        if derived.types.contains(Types::PLANESWALKER) && defending.contains(derived.controller) {
+        if !derived
+            .types
+            .intersects(Types::PLANESWALKER.union(Types::BATTLE))
+        {
+            continue;
+        }
+        if derived.types.contains(Types::BATTLE) {
+            battles::push_attackable(s, slot, &mut list)?;
+        } else if defending.contains(derived.controller) {
             list.push(Opt::Defender(Some(slot)))?;
         }
     }
@@ -319,7 +333,7 @@ pub(crate) fn attack<L: Layout>(
             };
             if let Some(target) = target {
                 let attacker = s.permanent_at(attacker).expect("a declared attacker");
-                s.choose_attacked(attacker, AttackTarget::Planeswalker(target));
+                s.choose_attacked(attacker, battles::attacked(s, target));
             }
             s.ask(Pending::DeclareAttackers { attacker: None });
             Ok(())
@@ -384,8 +398,9 @@ fn declare_attacker<L: Layout>(
     s.count_by(t, Count::AttackersDeclared, s.turn().active(), count)
 }
 
-/// Whether `blocker` may block `attacker`: an attacker attacking the blocker's controller or a
-/// planeswalker they control (one attacking nothing can't be blocked; see CR 802.4a), within
+/// Whether `blocker` may block `attacker`: an attacker attacking the blocker's controller, a
+/// planeswalker they control or a battle they protect (one attacking nothing can't be blocked;
+/// see CR 802.4a), within
 /// its evasion: flying, shadow, its protection, and the keywords of
 /// [`Keywords::LIMITS_BLOCKERS`] (landwalk, fear, intimidate, skulk and horsemanship,
 /// [`evasion::evaded`]).
@@ -414,7 +429,7 @@ pub fn can_block<L: Layout>(
     };
     if !matches!(
         target,
-        AttackTarget::Player(_) | AttackTarget::Planeswalker(_)
+        AttackTarget::Player(_) | AttackTarget::Planeswalker(_) | AttackTarget::Battle(_)
     ) {
         return false;
     }
@@ -481,9 +496,19 @@ fn eligible_blockers_with<'a, L: Layout>(
     player: Seat,
     has_target: impl Fn(L::Slot, bool) -> bool + 'a,
 ) -> impl Iterator<Item = L::Slot> + 'a {
+    // A battle can't block, even if it is also a creature (see CR 509.1a), and no permanent
+    // is a battle in a game without one.
+    let barred = if t.can(Capability::Battles) {
+        Types::BATTLE
+    } else {
+        Types::NONE
+    };
     s.permanents_with_derived()
         .filter_map(move |(slot, derived)| {
-            if derived.controller != player || !derived.types.contains(Types::CREATURE) {
+            if derived.controller != player
+                || !derived.types.contains(Types::CREATURE)
+                || derived.types.intersects(barred)
+            {
                 return None;
             }
             let o = s.object(slot);
@@ -737,54 +762,6 @@ fn block_declaration_rules<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result
         blocks::raise_blocked_pairs(s, t)?;
     }
     Ok(())
-}
-
-/// Removes from combat what CR 506.4 removes while combat goes on: "A permanent is removed
-/// from combat if it leaves the battlefield, if its controller ... changes, ... if it's a
-/// planeswalker that's being attacked and stops being a planeswalker, ... or if it's an
-/// attacking or blocking creature that ... stops being a creature". Leaving the battlefield
-/// is handled as objects change zones; this handles the rest, after the layers settle.
-///
-/// [CR 506.4](https://yawgatog.com/resources/magic-rules/#R5064): "A creature that's removed from
-/// combat stops being an attacking, blocking, blocked, and/or unblocked creature. A planeswalker or
-/// battle that's removed from combat stops being attacked."
-pub(crate) fn prune<L: Layout>(s: &mut State<L>) {
-    // A permanent keeps no record of who controlled it as it was declared. An attacker's
-    // controller was the attacking player. A blocker's, and an attacked planeswalker's, was a
-    // defending player, of which a two-player game has one: with more, a change from one
-    // defending player to another is a change this does not see.
-    let attacking = s.turn().active();
-    let defending = s.defending_players();
-    let mut index = 0;
-    while let Some(&slot) = s.battlefield().get(index) {
-        index += 1;
-        let (attacker, walker) = match s.object(slot).combat() {
-            CombatRole::None => continue,
-            CombatRole::Attacking {
-                target: AttackTarget::Planeswalker(walker),
-                ..
-            } => (true, Some(*walker)),
-            CombatRole::Attacking { .. } => (true, None),
-            CombatRole::Blocking { .. } => (false, None),
-        };
-        let changed = |controller: Seat| {
-            if attacker {
-                controller != attacking
-            } else {
-                !defending.contains(controller)
-            }
-        };
-        if !s.derived(slot).types.contains(Types::CREATURE) || changed(s.controller(slot)) {
-            let permanent = s.permanent_at(slot).expect("a permanent in combat");
-            s.remove_from_combat(permanent);
-        } else if let Some(walker) = walker
-            && (!defending.contains(s.controller(walker))
-                || !s.derived(walker).types.contains(Types::PLANESWALKER))
-        {
-            let attacker = s.permanent_at(slot).expect("an attacking permanent");
-            s.choose_attacked(attacker, AttackTarget::Removed);
-        }
-    }
 }
 
 /// Whether the game is in the combat phase, after attackers may have been declared.

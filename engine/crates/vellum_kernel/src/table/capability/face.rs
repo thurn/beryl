@@ -107,6 +107,11 @@ impl Capability {
         if (0..face.grants.len()).any(|i| granted_trigger(face, i)) {
             found |= Capability::GrantsTriggers.bit();
         }
+        // A battle can be attacked, loses defense counters to damage and has state-based
+        // actions of its own (see CR 310.5, 310.6 and 704.5v to 704.5y).
+        if face.types.contains(vellum_card::Types::BATTLE) {
+            found |= Capability::Battles.bit();
+        }
         if face.subtypes.read(&Words::NONE).contains(Subtype::Aura) {
             found |= Capability::ChoosesAsEnters.bit();
             if face.abilities.iter().chain(face.grants).any(|ability| {

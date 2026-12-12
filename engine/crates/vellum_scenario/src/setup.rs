@@ -485,12 +485,31 @@ fn place_permanent<L: Layout>(
     let permanent = s.permanent_at(slot).expect("a permanent in the scenario");
     s.track(t, Tracker::EnteredThisTurn, permanent);
     // CR 306.5b: a planeswalker "enters with a number of loyalty counters on it equal
-    // to its printed loyalty number."
-    let printed = s.copiable(slot).turned(t, b.face).face(t).loyalty;
-    let counters = b
-        .counters
-        .map(|c| (c.kind, c.count))
-        .or(printed.map(|n| (CounterKind::Loyalty, n)));
+    // to its printed loyalty number." CR 310.4b says the same of a battle's defense.
+    let face = s.copiable(slot).turned(t, b.face).face(t);
+    let printed = face
+        .loyalty
+        .map(|n| (CounterKind::Loyalty, n))
+        .or(face.defense.map(|n| (CounterKind::Defense, n)));
+    let counters = b.counters.map(|c| (c.kind, c.count)).or(printed);
+    // CR 310.9a and 310.12a: a Siege's protector is an opponent of its controller, and
+    // another battle's is its controller.
+    if face.types.contains(vellum_card::Types::BATTLE) {
+        let siege = face
+            .subtypes
+            .read(&vellum_card::Words::NONE)
+            .contains(vellum_card::Subtype::Siege);
+        let protector = if siege {
+            s.players_in_turn_order_from(p, s.opponents_of(p)).next()
+        } else {
+            Some(p)
+        };
+        if let Some(protector) = protector {
+            s.board()
+                .remember(slot, Memo::Protector(protector))
+                .map_err(full)?;
+        }
+    }
     if let Some((kind, n)) = counters {
         s.board()
             .set_counters(slot, kind, L::Count::from(n))

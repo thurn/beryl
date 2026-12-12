@@ -1,6 +1,6 @@
 //! The controller the layer results last gave each permanent, where a static ability made it
-//! other than the permanent's base controller.
-//! Implements: none. Stores what the rules compare to find a change of control.
+//! other than the permanent's base controller, and each battle's protector.
+//! Implements: none. Stores the controllers and protectors the rules compare and choose.
 
 use super::{Full, Kinds, Layout, Memo, Queue, Seat, State};
 use crate::object::Flag;
@@ -63,5 +63,36 @@ impl<L: Layout> State<L> {
             }
         };
         self.memos.find(Kinds::CONTROLLED_BY, slot, by)
+    }
+
+    /// The player designated as the battle's protector ([`Memo::Protector`]), if any (see
+    /// CR 310.9). With no battle in the game, one AND.
+    #[inline]
+    pub fn protector(&self, slot: L::Slot) -> Option<Seat> {
+        let by = |memo| {
+            if let Memo::Protector(player) = memo {
+                Some(player)
+            } else {
+                None
+            }
+        };
+        self.memos.find(Kinds::CONTROLLED_BY, slot, by)
+    }
+
+    /// Makes `player` the battle's protector, its only one (see CR 310.9f): "A battle can have
+    /// only one protector at a time. A battle's protector stops being its protector if another
+    /// player becomes its protector."
+    ///
+    /// # Errors
+    ///
+    /// [`Full`] if the memo store had no room for a first protector.
+    pub fn set_protector(&mut self, slot: L::Slot, player: Seat) -> Result<(), Full> {
+        if self.protector(slot).is_some() {
+            let done = self
+                .memos
+                .end(|e| !(e.slot == slot && matches!(e.memo, Memo::Protector(_))));
+            self.settle_ended(done);
+        }
+        self.remember(slot, Memo::Protector(player))
     }
 }

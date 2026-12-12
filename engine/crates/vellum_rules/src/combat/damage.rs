@@ -238,6 +238,7 @@ fn apply<L: Layout, const GAIN: bool>(
     let mut counters_on = None;
     // The player who lost life to noncombat damage, in a game with a trigger on it.
     let mut lost_life = None;
+    let mut battle = false; // whether a permanent dealt damage may be a battle
     let e = match to {
         // A player whose life total can't change is still dealt the damage, and loses no life
         // (see [CR 119.8](https://yawgatog.com/resources/magic-rules/#R1198)): "If an effect says
@@ -265,6 +266,7 @@ fn apply<L: Layout, const GAIN: bool>(
             let Some(permanent) = game.state.permanent(r) else {
                 return Ok((L::Count::ZERO, to, None));
             };
+            battle = game.table.can(Capability::Battles);
             if L::Multiplicity::SUPPORTED && combat && game.state.multiplicity(permanent.slot()) > 1
             {
                 let (e, counters) =
@@ -290,6 +292,9 @@ fn apply<L: Layout, const GAIN: bool>(
         }
     };
     game.settle(e)?;
+    if battle {
+        super::battles::damaged(game, to, amount)?;
+    }
     if let Some(player) = lost_life {
         life::lost(game.state, game.table, player, amount)?;
     }

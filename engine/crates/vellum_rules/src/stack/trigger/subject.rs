@@ -130,8 +130,8 @@ impl<L: Layout> MatchSubject<'_, L> {
             .and_then(|slot| self.state.object(slot).attached_to())
     }
 
-    /// Whether the creature in `slot` attacks the ability's controller or a planeswalker they
-    /// control (see [CR 506.2]): "During the combat phase of a two-player game, the nonactive
+    /// Whether the creature in `slot` attacks the ability's controller, a planeswalker they
+    /// control or a battle they protect (see [CR 506.2]): "During the combat phase of a two-player game, the nonactive
     /// player is the defending player; that player, planeswalkers they control, and battles they
     /// protect may be attacked." A creature whose planeswalker left combat attacks nothing (see
     /// CR 506.4c).
@@ -144,6 +144,9 @@ impl<L: Layout> MatchSubject<'_, L> {
             Some(AttackTarget::Player(player)) => player == self.controller,
             Some(AttackTarget::Planeswalker(walker)) => {
                 self.state.controller(walker) == self.controller
+            }
+            Some(AttackTarget::Battle(battle)) => {
+                self.state.protector(battle) == Some(self.controller)
             }
             Some(AttackTarget::Removed) | None => false,
         }

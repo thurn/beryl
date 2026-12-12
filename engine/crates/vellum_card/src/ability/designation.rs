@@ -45,6 +45,9 @@ pub enum Designation {
     /// The max speed ability word ([`Ability::max_speed`]), rendered "Max speed — [text]":
     /// the object has the ability only while its controller's speed is 4 (see CR 702.178a).
     MaxSpeed,
+    /// A Siege's intrinsic triggered ability ([`Ability::siege`]), whose printed line is only
+    /// reminder text, so it renders nothing.
+    Siege,
 }
 
 const YOUR_END_STEP: Trigger = Trigger::step(TurnStep::End, Players::You);

@@ -447,6 +447,11 @@ impl SubtypeWords {
         SubtypeWords(subtypes)
     }
 
+    /// The subtypes as printed, with no word read otherwise: what a definition check reads.
+    pub(crate) const fn printed(self) -> Subtypes {
+        self.0
+    }
+
     /// The subtype words printed on either half of a split card.
     pub(crate) const fn union(self, other: Self) -> Self {
         Self(self.0.union(other.0))

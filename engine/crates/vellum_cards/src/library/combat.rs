@@ -228,6 +228,26 @@ pub const REMOVED_PLANESWALKER: &[Scenario] =
             ]),
     ];
 
+/// A Siege's controller attacks it, its last defense counter is removed by combat damage, and
+/// its controller casts its back face for free from exile.
+pub const ATTACK_AND_DEFEAT_SIEGE: &[Scenario] =
+    &[
+        Scenario::new("a Siege's controller attacks it, defeats it and casts its back face")
+            .at(1, P0, TurnStep::PrecombatMain)
+            .battlefield(P0, &[names::INVASION_OF_ZENDIKAR, names::WATCHWOLF])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(names::WATCHWOLF),
+                ME.chooses(DecisionKind::AttackTarget, names::INVASION_OF_ZENDIKAR),
+                ME.chooses(DecisionKind::CastOffer, names::INVASION_OF_ZENDIKAR),
+                Resolve,
+                ME.controls("Awakened Skyclave", 1),
+                ME.has(Zone::Exile, names::INVASION_OF_ZENDIKAR, 0),
+                THEM.life(20),
+            ]),
+    ];
+
 pub const CANNOT_BLOCK: &[Scenario] = &[
     Scenario::new("the defender is offered only creatures that can block")
         .battlefield(P0, &[GROUND])
