@@ -617,6 +617,13 @@
       "Ugin, Eye of the Storms: -11 : search your library for any number of colorless nonland cards , exile them , then shuffle . [-until end of turn ,-] you may cast [-those cards-] {+them this turn+} without paying their mana costs ."
     ]
   },
+  "Ad Nauseam": {
+    "reason": "wording",
+    "note": "Oracle says \"equal to its mana value\"; the renderer says \"equal to that card's mana value\", as Pain Seer's Oracle text does for the same revealed card. Both name the card that was just revealed and put into the hand.",
+    "diff": [
+      "Ad Nauseam: reveal the top card of your library and put that card into your hand . you lose life equal to [-its-] {+that card's+} mana value . you may repeat this process any number of times ."
+    ]
+  },
   "Pact of Negation": {
     "reason": "wording",
     "note": "Oracle says \"pay {3}{U}{U}. If you don't, you lose the game\"; the renderer says \"you lose the game unless you pay {3}{U}{U}\". Both are the same optional payment with the same penalty.",

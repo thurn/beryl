@@ -363,10 +363,10 @@ impl Ctx {
         if let Some(clauses) = self.exile_until_then_bottom(effects) {
             return clauses;
         }
-        if let Some(clauses) = self.revealed_then(effects) {
+        if let Some(clauses) = self.revealed_to_hand(effects) {
             return clauses;
         }
-        if let Some(clauses) = self.revealed_to_hand(effects) {
+        if let Some(clauses) = self.revealed_then(effects) {
             return clauses;
         }
         if let Some(clauses) = self.each_player_steps(effects) {

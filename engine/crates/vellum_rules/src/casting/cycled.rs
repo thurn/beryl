@@ -37,7 +37,7 @@ pub(crate) fn top_cycled<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result<(
     reason = "reads the activated ability by the card and face its stack entry recorded"
 )]
 fn cycled<L: Layout>(s: &State<L>, t: &GameTable, entry: &StackEntry<L>) -> Option<Event<L>> {
-    let StackItem::Activated { of } = &entry.item else {
+    let StackItem::Activated { of, .. } = &entry.item else {
         return None;
     };
     let source = of.source?;
