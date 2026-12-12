@@ -117,9 +117,10 @@ impl Menu {
                     .get(position.index?.min(self.stops.len().saturating_sub(1)))
             })
             .or_else(|| self.stops.iter().find(|stop| stop.area.is_some()))
-            // On read-only detail pages the footer is the only action
-            // after Close. Prefer it as the initial keyboard target.
-            .or_else(|| self.stops.last());
+            // On read-only detail pages the footer follows Close. On a
+            // confirmation the first footer action is the safe answer.
+            .or_else(|| self.stops.iter().find(|stop| stop.group.is_some()))
+            .or_else(|| self.stops.first());
         layer.focus(target.map(|stop| stop.id));
         if let Some(stop) = target {
             if let Some((area, y)) = stop.area {
@@ -296,7 +297,9 @@ impl Client {
             return;
         };
         menu.stops = self.layer.focus_stops(true, |element| {
-            element.name == BODY || element.role == Role::Custom("section")
+            element.name == BODY
+                || element.name == kit_ui::widgets::amethyst::FOOTER
+                || element.role == Role::Custom("section")
         });
         let popup = self.layer.menu_open();
         let entered = if self.features.screen == Screen::Start {

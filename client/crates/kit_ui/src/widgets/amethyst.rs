@@ -17,6 +17,8 @@ use kit_base::tokens::{color, gradient, ratio, shadow, size, space, type_style};
 use kit_base::typography::TypeStyle;
 use kit_frame::frame::Role;
 
+/// The first action here is the default when the body has no controls.
+pub const FOOTER: &str = "menu footer";
 /// The scroll position of this region belongs to the current menu page.
 pub const BODY: &str = "menu body";
 
@@ -179,7 +181,7 @@ impl Card {
             .border((color::AMETHYST_SILVER, size::AMETHYST_HAIRLINE))
             .child(header.shrink(0.0))
             .child(body)
-            .children(footer.map(|element| element.shrink(0.0)));
+            .children(footer.map(|element| element.name(FOOTER).shrink(0.0)));
         let safe = self.window.safe_area;
         let mut root = column()
             .name("start")
