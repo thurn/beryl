@@ -101,6 +101,18 @@ impl Menu {
             })
             .or_else(|| find(layer.screen_element(position.name.as_deref()?)?))
             .or_else(|| {
+                // Disabling Save must not focus the preceding text field
+                // and reopen the keyboard. Prefer the closest other action.
+                position.action.as_ref()?;
+                let index = position.index?;
+                self.stops
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, stop)| layer.press_of(stop.id).is_some())
+                    .min_by_key(|(at, _)| at.abs_diff(index))
+                    .map(|(_, stop)| stop)
+            })
+            .or_else(|| {
                 self.stops
                     .get(position.index?.min(self.stops.len().saturating_sub(1)))
             })

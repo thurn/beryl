@@ -86,6 +86,7 @@ fn a_guest_disconnect_keeps_the_hosts_edit_and_the_latest_untouched_value() {
         changes(&mut client),
         [LobbyChange::Settings { settings: expected }]
     );
+    assert_eq!(client.handoff()["focus"], "close");
     back(&mut client);
     assert_eq!(client.handoff()["focus"], "Game");
     assert!(reads(&frame(&mut client), "Waiting for guest…"));
