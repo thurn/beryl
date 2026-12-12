@@ -39,6 +39,10 @@ pub enum ComboStep {
         card: &'static str,
         ability: ObjectAbility,
     },
+    /// At a priority decision: tap the permanent `card` for the mana of its mana ability, which
+    /// priority offers on its own when the ability is a plain `{T}` ability that makes mana.
+    /// The mana ability uses no stack.
+    TapForMana { card: &'static str },
     /// Both players pass until the top of the stack resolves.
     Pass,
 }
