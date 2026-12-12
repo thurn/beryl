@@ -147,3 +147,26 @@ pub(crate) fn reduced<L: Layout>(
     let least = u64::from(floor).saturating_sub(cost.payment_symbols());
     after.max(least.min(cost.generic))
 }
+
+/// The mana in the cost of `ability` of the object in `source`, X as printed, once the
+/// reductions that static abilities make for `player` are taken off: what a mana ability's
+/// price is as the mana that pays a cost is found, where the activation path's
+/// [`fixed_reduction`] is not on the way. Power Artifact's "Enchanted artifact's activated
+/// abilities cost {2} less to activate." makes "{2}, {T}: Add {C}{C}{C}." cost {1}. The
+/// printed mana, and no search, in a game whose cards make no such reduction.
+#[inline]
+pub(crate) fn reduced_mana<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    source: L::Slot,
+    ability: &Ability,
+) -> ManaCost {
+    let mana = ability.cost().mana;
+    if mana.generic == 0 || t.rules_of(RuleKind::AbilityCost).is_empty() {
+        return mana;
+    }
+    let rules = reductions_in_force(s, t, player, source, ability);
+    let less = fixed_reduction(mana, 0, rules);
+    mana.map_generic(|n| n.saturating_sub(u8::try_from(less).unwrap_or(u8::MAX)))
+}

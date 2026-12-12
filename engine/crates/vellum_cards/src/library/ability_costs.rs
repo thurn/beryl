@@ -13,9 +13,10 @@ use crate::names;
 const POWER: &str = names::POWER_ARTIFACT;
 const TOME: &str = names::JAYEMDAE_TOME;
 const MILLSTONE: &str = names::MILLSTONE;
+const PRISM: &str = names::CELESTIAL_PRISM;
 
-/// Power Artifact's reduction of what the enchanted artifact's activated abilities cost, and
-/// its floor of one mana.
+/// Power Artifact's reduction of what the enchanted artifact's activated abilities cost, its
+/// floor of one mana, and its reduction of a mana ability's cost.
 pub const SCENARIOS: &[Scenario] = &[
     // Power Artifact takes {2} off the {4} that Jayemdae Tome's ability costs, so two of P0's
     // Islands pay for it, and all four are tapped once Power Artifact's own {U}{U} is paid.
@@ -63,5 +64,21 @@ pub const SCENARIOS: &[Scenario] = &[
             THEM.has(Zone::Graveyard, names::ISLAND, 2),
             // The Island in P0's hand keeps P0's priority a decision once the ability resolves.
             ME.tapped(names::ISLAND, 1),
+        ]),
+    // A mana ability costs less too: Celestial Prism's "{2}, {T}: Add one mana of any color."
+    // costs {1} under Power Artifact, so P0's third Island pays for the {G} that casts Llanowar
+    // Elves. Without the reduction, one Island can't pay the Prism's {2}.
+    Scenario::new("Power Artifact makes the enchanted artifact's mana ability cost less")
+        .interaction(&[PRISM])
+        .battlefield(P0, &[names::ISLAND, names::ISLAND, names::ISLAND, PRISM])
+        .hand(P0, &[POWER, names::LLANOWAR_ELVES])
+        .library(P0, &[names::ISLAND, names::ISLAND])
+        .actions(&[
+            ME.casts(POWER),
+            Resolve,
+            ME.casts(names::LLANOWAR_ELVES),
+            Resolve,
+            ME.has(Zone::Battlefield, names::LLANOWAR_ELVES, 1),
+            ME.tapped(names::ISLAND, 3),
         ]),
 ];
