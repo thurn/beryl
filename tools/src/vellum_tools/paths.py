@@ -118,9 +118,8 @@ NIGHTLY_PACKAGE = "vellum_link_iroh"
 BUILD_SCOPE: list[str] = ["--workspace", "--exclude", NIGHTLY_PACKAGE]
 
 # The CLI and scenario binaries select `vellum_workspace_hack` to match the dependency features
-# of [`BUILD_SCOPE`]. Selecting `vellum_card_build` also matches the fingerprints of its TOML
-# dependencies. Cargo would otherwise compile a second copy of downstream libraries, including
-# `vellum_scenario`, when building the workspace tests.
+# of [`BUILD_SCOPE`]. Selecting `vellum_card_build` as well, or leaving it out, gives the same
+# units only while the engine's `test` profile leaves `lto` unset (engine/Cargo.toml says why).
 CLI_SCOPE: list[str] = [
     "-p",
     "vellum_cli_main",

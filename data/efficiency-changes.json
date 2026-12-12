@@ -2165,5 +2165,10 @@
     "label": "A verdict landing's replay recheck waits up to 30 minutes for a free landing tree instead of refusing with \"run ignite land again when a landing tree is free\", which on one machine in the three days to 2026-12-11 ended 81 of 190 failed `ignite land` commands, one session's 36 in a row",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The engine's `test` profile leaves `lto` at its default instead of `\"off\"`. Cargo passed `-C lto=off` to `vellum_card_build` and its dependencies when a build selected them but not when only a card crate's build script needed them, so the CLI build and a test build of a few packages hashed every library and test from `vellum_card` to `vellum_session` differently, and each compiled its own copy. From 9:45 AM Pacific on Dec 10 to 5:49 PM on Dec 11, 24.9 core-hours of `rust-tests` builds (13.6 of them in landing gates) were units the tree already held under the other hash, about 130 core-hours a week. On cygnus, an edit to `vellum_card` then took 52 CPU-seconds for the CLI build and a two-package test build against 57 on a warm tree; ThinLTO adds about 4 CPU-seconds to the CLI build, so the expected net saving is about 100 core-hours a week, about 60 of them in landing gates.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

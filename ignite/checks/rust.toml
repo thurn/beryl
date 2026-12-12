@@ -295,9 +295,8 @@ outputs = ["engine/target/clippy"]
 # workspace and `engine/target` whenever a run needed both binaries. The selected packages
 # share the Rust test build's library artifacts while skipping unrelated workspace libraries
 # (`vellum_art`, `vellum_bench`, `vellum_exhaust`, `vellum_net`, `vellum_shell`, `vellum_test_files`).
-# Select `vellum_card_build` as a library so Cargo gives its TOML dependencies the same build
-# fingerprints as in `rust-tests`. Otherwise Cargo rebuilds downstream libraries such as
-# `vellum_scenario` (see `CLI_SCOPE` in tools/src/vellum_tools/paths.py).
+# Whether `vellum_card_build` is selected changes no unit only while the engine's `test` profile
+# leaves `lto` unset (engine/Cargo.toml and `CLI_SCOPE` in tools/src/vellum_tools/paths.py).
 # tools/tests/test_cli_build.py fails if a dev-dependency turns on a feature that no normal
 # dependency does, which would split the two builds again. Inputs use `crate-lib:` so edits to
 # integration tests, benches, examples, or dev-dependencies do not invalidate the binaries.

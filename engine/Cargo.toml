@@ -67,10 +67,20 @@ codegen-units = 1
 # `vellum_rules::<Small>` symbols as `vellum_search`: compiling it at opt-level 0 lets the
 # linker pick its unoptimized weak symbols for `vellum_search` tests, slowing them 5.5x.
 # Debug assertions and overflow checks stay on, as `dev` has them.
-# `lto = "off"` turns off the ThinLTO that Cargo otherwise runs across a crate's own codegen units
-# at opt-level 1. Workspace crates normally keep line tables for file and line in backtraces
-# (matching the client workspace's root `Cargo.toml` and .cargo/config.toml), while build scripts
-# and third-party dependencies omit debuginfo (`debug = 0`) to cut compile CPU and shrink
+# `lto` stays at its default, which lets rustc run ThinLTO across a crate's own codegen units at
+# opt-level 1. `lto = "off"` cut a non-incremental `vellum_rules` rebuild from 147 to 123
+# CPU-seconds, but Cargo passes `-C lto=off` only to a library that the command selects or links
+# into a target, never to one built only for a build script, which cannot take an `lto` setting.
+# `vellum_card_build` and its dependencies are both, so a build that selected `vellum_card_build`
+# (the whole workspace, or the CLI build in `tools/src/vellum_tools/paths.py`) and a test build of a
+# few packages gave them, and every library and test above a card crate's build script, two hashes.
+# Each landing compiled `vellum_card` to `vellum_session` twice: in the 32 hours to 5:49 PM Pacific
+# on 2026-12-11, 25 core-hours of `rust-tests` builds were units the tree held under the other hash.
+# With the default, a later edit to `vellum_card` took 52 CPU-seconds for the CLI build and a
+# two-package test build, against 57. `tools/tests/test_cli_build.py` keeps `lto` unset. Workspace
+# crates normally keep line tables for file and line in backtraces (matching the client workspace's
+# root `Cargo.toml` and .cargo/config.toml), while build scripts and third-party dependencies omit
+# debuginfo (`debug = 0`) to cut compile CPU and shrink
 # `engine/target/debug`. On Linux, Cargo's default `split-debuginfo` is `off`, which copied
 # per-crate DWARF into every test binary; with `unpacked` (and zstd debug-section compression in
 # `.cargo/config.toml`), `engine/target/debug/deps` on cygnus dropped from 6.3 GB to 3.3 GB
@@ -78,7 +88,6 @@ codegen-units = 1
 # build dropped from 372 s to 300 s.
 [profile.test]
 opt-level = 0
-lto = "off"
 debug = "line-tables-only"
 split-debuginfo = "unpacked"
 

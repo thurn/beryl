@@ -64,6 +64,10 @@ def test_the_cli_builds_over_the_tests_steps_packages_in_its_profile() -> None:
         "test"
     ]
     assert profile["opt-level"] == 0
+    # Cargo passes a profile's `lto` to selected libraries but not to the same library built only
+    # for a build script, so any `lto` here gives `vellum_card_build` and everything above a card
+    # crate's build script two hashes, one per kind of build (engine/Cargo.toml).
+    assert "lto" not in profile
     assert profile["build-override"]["opt-level"] == 0
     assert profile["build-override"]["debug"] == 0
     packages = profile["package"]
