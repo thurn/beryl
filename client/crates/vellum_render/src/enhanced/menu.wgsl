@@ -95,8 +95,8 @@ fn emit(s: Surface) -> @location(0) vec4<f32> {
     let d = edge(s);
     let pixel = max(fwidth(s.point.x), 0.001);
     let cover = clamp(0.5 - d / pixel, 0.0, 1.0);
-    let rim = clamp(0.5 + (d + 2.4) / pixel, 0.0, 1.0);
-    let power = s.state.x * 0.82 + contact(s) * 0.36;
+    let rim = clamp(0.5 + (d + 2.4 - 0.9 * s.state.w) / pixel, 0.0, 1.0);
+    let power = s.state.x * (0.82 - 0.54 * s.state.w) + contact(s) * 0.36;
     let light = violet * (power * rim) + vec3<f32>(0.82, 0.80, 1.0) * catches(s, d);
     return vec4<f32>(light, 1.0) * cover * s.shape.w;
 }
@@ -128,7 +128,7 @@ fn shade(s: Surface) -> @location(0) vec4<f32> {
     let inside = clamp(0.5 - d / pixel, 0.0, 1.0);
     let panel = s.shape.z == 0.0;
     let field = s.shape.z == 2.0;
-    let rim_width = select(1.45, 2.35, panel) + 0.55 * s.state.y;
+    let rim_width = select(1.45, 2.35, panel) + 0.55 * s.state.y - 0.50 * s.state.w;
     let rim = clamp(0.5 + (d + rim_width) / pixel, 0.0, 1.0);
     let n = normal(s, d);
     let key = normalize(vec3<f32>(-fall, 1));
@@ -148,6 +148,9 @@ fn shade(s: Surface) -> @location(0) vec4<f32> {
     var ink = base * (1.0 - 0.26 * s.state.x) * (shade - select(0.0, 0.21, field)) * (0.48 + 0.77 * diffuse);
     ink += silver * (streak * 0.038 + 0.024 * exp2(-abs(d + 2.0) / 3.4));
     ink += violet * local * (0.039 + 0.032 * local_spec);
+    // As the face sinks below its resting height it loses the broad key.
+    // Leave the bevel and the reflection at the contact point legible.
+    ink *= 1.0 - 0.64 * s.state.w;
     let bevel = silver * (0.34 + 0.36 * diffuse + spec * 0.54 + 0.63 * streak + 0.20 * uv.y);
     let highlight = vec3<f32>(0.84, 0.81, 1.0) * local * (0.21 + 1.6 * local_spec);
     ink = mix(ink, mix(bevel, vec3<f32>(0.62, 0.49, 1.0), s.state.x) + highlight, rim);
@@ -158,7 +161,7 @@ fn shade(s: Surface) -> @location(0) vec4<f32> {
     // Filtered light stays with its emitter so a covered row cannot shine
     // through an opaque popup. The tight part survives a zero bloom strength.
     let spread = textureSampleLevel(blurred, linear_sampler, s.uv, 0.0).rgb * bloom.strength;
-    let reach = clamp(2.0 + 0.55 * s.shape.y, 2.2, 5.8);
+    let reach = clamp(2.0 + 0.55 * s.shape.y - 1.3 * s.state.w, 1.6, 5.8);
     let spark = catches(s, d);
     let glow = violet * (0.20 * s.state.x + 0.04 * local) * exp2(-abs(d) / reach)
         + spread * min(1.0, s.state.x + local + spark) + vec3<f32>(spark * 0.64);

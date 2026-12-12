@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use kit_base::paint::MenuSurface;
-use kit_base::tokens::color;
+use kit_base::tokens::{color, size};
 use kit_frame::frame::{Frame, LAYER_ELEMENTS, MenuFace, MenuPaint, StateBits};
 
 use crate::draw::Draws;
@@ -172,6 +172,14 @@ fn instance(face: &MenuFace, display: [u32; 2], light: [f32; 3], seat: f32) -> I
     let active = matches!(face.material, MenuSurface::Button | MenuSurface::Field)
         && !disabled
         && (focused || face.state.has(StateBits::HOVERED) || face.state.has(StateBits::HELD));
+    // Only the last point of travel sinks below the resting height. Follow
+    // the spring through release, even when a drag has canceled the press.
+    let resting_height = match face.material {
+        MenuSurface::Button => size::AMETHYST_BUTTON_DEPTH,
+        MenuSurface::Field => size::AMETHYST_FIELD_DEPTH,
+        MenuSurface::Panel | MenuSurface::Popup => 0.0,
+    };
+    let compression = (resting_height * face.opacity - face.elevation).clamp(0.0, 1.0);
     let (kind, base) = match face.material {
         MenuSurface::Panel => (0.0, color::AMETHYST_PANEL),
         MenuSurface::Button => (1.0, color::AMETHYST_FIELD),
@@ -192,7 +200,7 @@ fn instance(face: &MenuFace, display: [u32; 2], light: [f32; 3], seat: f32) -> I
             f32::from(u8::from(active)),
             f32::from(u8::from(focused)),
             f32::from(u8::from(disabled)),
-            f32::from(u8::from(selected)),
+            compression,
         ],
         [r, g, b, face.glint],
         [2.0 / width, -2.0 / height, -1.0, 1.0],

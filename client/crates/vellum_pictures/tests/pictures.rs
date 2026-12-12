@@ -333,6 +333,10 @@ fn the_prompt_bar_draws_text_rasterized_on_another_thread() {
     let mut head = Headless::new(page, WINDOW.width, WINDOW.height, &Scans::app()).expect("a GPU");
     head.seek(&"prompt:1".parse::<Moment>().expect("a moment"))
         .expect("a moment of the recording");
+    // The scene checks cannot see an extra lighting pass underneath the
+    // prompt. Only menu faces should request the renderer's menu passes.
+    let frame = head.frame();
+    assert!(frame.menu_faces.is_empty() && frame.menu_light.is_none());
     let button = head.page().find(r#"button "Next""#).rect();
     let pixels = head.pixels();
     assert_eq!(

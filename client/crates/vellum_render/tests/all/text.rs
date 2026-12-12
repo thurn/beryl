@@ -603,6 +603,26 @@ fn the_nearest_bevel_follows_the_light_and_the_shadow_follows_height() {
     assert!(open[2] > shadow[2] + 5, "high {shadow:?}, low {open:?}");
 }
 
+// The layout and the label stay still. Only rendered pixels distinguish
+// a sunken face with a narrow rim from a raised, focused one.
+#[test]
+fn a_pressed_button_darkens_and_keeps_a_narrow_ring() {
+    use kit_base::tokens::size;
+    let mut renderer = super::enhanced::enhanced();
+    for tier in [Tier::Baseline, Tier::Enhanced] {
+        let mut frame = raised_row();
+        frame.tier = tier;
+        let [up, down] = [1.0, -1.0].map(|offset| {
+            frame.menu_faces[1].elevation = size::AMETHYST_BUTTON_DEPTH + offset;
+            render_menu(&mut renderer, &frame)
+        });
+        let blue = |pixels: &[u8], y| at(pixels, 100, y)[2];
+        assert!(blue(&down, 100) + 10 < blue(&up, 100), "{tier:?} face");
+        assert!(blue(&down, 61) + 8 < blue(&up, 61), "{tier:?} spill");
+        assert!(blue(&down, 65) > 185, "{tier:?} ring");
+    }
+}
+
 #[test]
 fn menu_emission_blooms_until_covered() {
     use kit_base::paint::MenuSurface;
