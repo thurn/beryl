@@ -1,0 +1,1631 @@
+{
+  "formatVersion": 18,
+  "seed": 11663037931114403441,
+  "format": "constructed",
+  "decks": [
+    [
+      [
+        3,
+        "Street Wraith"
+      ],
+      [
+        2,
+        "Thassa's Oracle"
+      ],
+      [
+        2,
+        "Lotus Petal"
+      ],
+      [
+        1,
+        "Lion's Eye Diamond"
+      ],
+      [
+        4,
+        "Brainstorm"
+      ],
+      [
+        4,
+        "Dark Ritual"
+      ],
+      [
+        4,
+        "Force of Will"
+      ],
+      [
+        3,
+        "Daze"
+      ],
+      [
+        1,
+        "Consider"
+      ],
+      [
+        4,
+        "Doomsday"
+      ],
+      [
+        4,
+        "Flow State"
+      ],
+      [
+        4,
+        "Ponder"
+      ],
+      [
+        3,
+        "Thoughtseize"
+      ],
+      [
+        2,
+        "Edge of Autumn"
+      ],
+      [
+        2,
+        "Personal Tutor"
+      ],
+      [
+        1,
+        "Duress"
+      ],
+      [
+        4,
+        "Polluted Delta"
+      ],
+      [
+        4,
+        "Underground Sea"
+      ],
+      [
+        2,
+        "Scalding Tarn"
+      ],
+      [
+        1,
+        "Cavern of Souls"
+      ],
+      [
+        1,
+        "Island"
+      ],
+      [
+        1,
+        "Marsh Flats"
+      ],
+      [
+        1,
+        "Misty Rainforest"
+      ],
+      [
+        1,
+        "Swamp"
+      ],
+      [
+        1,
+        "Undercity Sewers"
+      ]
+    ],
+    [
+      [
+        3,
+        "Street Wraith"
+      ],
+      [
+        2,
+        "Thassa's Oracle"
+      ],
+      [
+        2,
+        "Lotus Petal"
+      ],
+      [
+        1,
+        "Lion's Eye Diamond"
+      ],
+      [
+        4,
+        "Brainstorm"
+      ],
+      [
+        4,
+        "Dark Ritual"
+      ],
+      [
+        4,
+        "Force of Will"
+      ],
+      [
+        3,
+        "Daze"
+      ],
+      [
+        1,
+        "Consider"
+      ],
+      [
+        4,
+        "Doomsday"
+      ],
+      [
+        4,
+        "Flow State"
+      ],
+      [
+        4,
+        "Ponder"
+      ],
+      [
+        3,
+        "Thoughtseize"
+      ],
+      [
+        2,
+        "Edge of Autumn"
+      ],
+      [
+        2,
+        "Personal Tutor"
+      ],
+      [
+        1,
+        "Duress"
+      ],
+      [
+        4,
+        "Polluted Delta"
+      ],
+      [
+        4,
+        "Underground Sea"
+      ],
+      [
+        2,
+        "Scalding Tarn"
+      ],
+      [
+        1,
+        "Cavern of Souls"
+      ],
+      [
+        1,
+        "Island"
+      ],
+      [
+        1,
+        "Marsh Flats"
+      ],
+      [
+        1,
+        "Misty Rainforest"
+      ],
+      [
+        1,
+        "Swamp"
+      ],
+      [
+        1,
+        "Undercity Sewers"
+      ]
+    ]
+  ],
+  "sideboards": [
+    [
+      [
+        3,
+        "Fatal Push"
+      ],
+      [
+        3,
+        "Force of Negation"
+      ],
+      [
+        3,
+        "Leyline of the Void"
+      ],
+      [
+        2,
+        "Flusterstorm"
+      ],
+      [
+        2,
+        "Murktide Regent"
+      ],
+      [
+        1,
+        "Jace, Wielder of Mysteries"
+      ],
+      [
+        1,
+        "Voice of Victory"
+      ]
+    ],
+    [
+      [
+        3,
+        "Fatal Push"
+      ],
+      [
+        3,
+        "Force of Negation"
+      ],
+      [
+        3,
+        "Leyline of the Void"
+      ],
+      [
+        2,
+        "Flusterstorm"
+      ],
+      [
+        2,
+        "Murktide Regent"
+      ],
+      [
+        1,
+        "Jace, Wielder of Mysteries"
+      ],
+      [
+        1,
+        "Voice of Victory"
+      ]
+    ]
+  ],
+  "human": 0,
+  "agents": [
+    [
+      1,
+      "pimc72-hidden-30m-anchor"
+    ]
+  ],
+  "stops": {
+    "fullControl": false,
+    "yours": [
+      "precombatMain",
+      "declareAttackers",
+      "declareBlockers",
+      "postcombatMain"
+    ],
+    "theirs": [
+      "declareAttackers",
+      "declareBlockers",
+      "end"
+    ],
+    "autoTap": true,
+    "autoOrder": true,
+    "autoReplacement": true
+  },
+  "chooser": 0,
+  "log": [
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "playOrDraw",
+        "act": {
+          "act": "play"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Cavern of Souls"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Personal Tutor"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Street Wraith"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Flow State"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Polluted Delta"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Polluted Delta"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Personal Tutor"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Street Wraith"
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "keep"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "mulligan"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Daze"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Thassa's Oracle"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Island"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Doomsday"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Doomsday"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Dark Ritual"
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "keep"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 3,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Doomsday",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 1,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Cavern of Souls",
+              "Flow State",
+              "Force of Will",
+              "Personal Tutor",
+              "Ponder",
+              "Street Wraith",
+              "Underground Sea"
+            ],
+            "graveyard": [],
+            "library": 53
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Dark Ritual",
+              "Daze",
+              "Doomsday",
+              "Island",
+              "Ponder",
+              "Thassa's Oracle"
+            ],
+            "graveyard": [],
+            "library": 54,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Doomsday",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": []
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Underground Sea",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Personal Tutor",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "auto": {
+        "index": 0,
+        "player": 0,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Doomsday"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Undercity Sewers"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Polluted Delta"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Flow State"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Ritual"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Island"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Ritual"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Daze"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Misty Rainforest"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Flow State"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Edge of Autumn"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Street Wraith"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Marsh Flats"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thoughtseize"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Doomsday"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Street Wraith"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Polluted Delta"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Polluted Delta"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Doomsday"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Daze"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Swamp"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Polluted Delta"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Scalding Tarn"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Flow State"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Lotus Petal"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Scalding Tarn"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Lotus Petal"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Lion's Eye Diamond"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thassa's Oracle"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thoughtseize"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thoughtseize"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Ritual"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Consider"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Personal Tutor"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Duress"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thassa's Oracle"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Ritual"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Daze"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Edge of Autumn"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Doomsday"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "chooseUpTo",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Doomsday",
+            "zone": "library",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 1,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 2,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Cavern of Souls",
+              "Flow State",
+              "Force of Will",
+              "Ponder",
+              "Street Wraith"
+            ],
+            "graveyard": [
+              "Personal Tutor"
+            ],
+            "library": 53,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Doomsday",
+                "by": [
+                  0,
+                  1
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Dark Ritual",
+              "Daze",
+              "Doomsday",
+              "Island",
+              "Ponder",
+              "Thassa's Oracle"
+            ],
+            "graveyard": [],
+            "library": 54,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Doomsday",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Street Wraith"
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 1,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "activate",
+          "card": {
+            "name": "Street Wraith",
+            "zone": "hand",
+            "controller": 1
+          },
+          "ability": {
+            "n": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 2,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 2,
+        "step": "end",
+        "kind": "priority",
+        "act": {
+          "act": "activate",
+          "card": {
+            "name": "Street Wraith",
+            "zone": "hand",
+            "controller": 0
+          },
+          "ability": {
+            "n": 0
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 3,
+        "active": 0,
+        "players": [
+          {
+            "life": 18,
+            "hand": [
+              "Cavern of Souls",
+              "Doomsday",
+              "Flow State",
+              "Force of Will",
+              "Ponder"
+            ],
+            "shown": [
+              "Doomsday"
+            ],
+            "graveyard": [
+              "Street Wraith",
+              "Personal Tutor"
+            ],
+            "library": 52
+          },
+          {
+            "life": 18,
+            "hand": [
+              "Dark Ritual",
+              "Daze",
+              "Doomsday",
+              "Island",
+              "Ponder",
+              "Thassa's Oracle",
+              "Underground Sea"
+            ],
+            "graveyard": [
+              "Street Wraith"
+            ],
+            "library": 52,
+            "known": [
+              {
+                "depth": 51,
+                "card": "Doomsday",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Ponder"
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Ponder",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "auto": {
+        "index": 0,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Polluted Delta"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Daze"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Polluted Delta",
+            "zone": "library",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "continuation": true,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Ponder",
+            "zone": "library",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "yesNo",
+        "act": {
+          "act": "no"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Polluted Delta",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "activate",
+          "card": {
+            "name": "Polluted Delta",
+            "zone": "battlefield",
+            "controller": 0
+          },
+          "ability": {
+            "n": 0
+          }
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thassa's Oracle"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thoughtseize"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Ritual"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Polluted Delta"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Doomsday"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thassa's Oracle"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Flow State"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Ritual"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Street Wraith"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Street Wraith"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thoughtseize"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Ritual"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Doomsday"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Lotus Petal"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Scalding Tarn"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Edge of Autumn"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Swamp"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Undercity Sewers"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Flow State"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Polluted Delta"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Lotus Petal"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Personal Tutor"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Misty Rainforest"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Lion's Eye Diamond"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Doomsday"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Flow State"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Daze"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Consider"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Marsh Flats"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Island"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Duress"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Polluted Delta"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Daze"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Ritual"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thoughtseize"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Edge of Autumn"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Scalding Tarn"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "chooseUpTo",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Underground Sea",
+            "zone": "library",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "stops": {
+        "fullControl": true,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "stops": {
+        "fullControl": false,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    }
+  ],
+  "commit": "3e985b600cebc95c5d936e7ce622eae298d15573"
+}

@@ -421,5 +421,21 @@
     "played": "Taiga",
     "forbidden": ["Taiga", "done"],
     "why": "The human has Wastescape Battlemage and It That Heralds the End on a board of two lands under Chalice of the Void, with two Thought-Knot Seer in hand, so The Tabernacle at Pendrell Vale or Glacial Chasm, both in the library, would tax or stop every creature the human plays. Taiga adds a color the agent has no use for and was chosen with no search (the decision took 0 ms)."
+  },
+  {
+    "name": "pass-without-land-drop",
+    "incident": "2026-12-11-zero-land-no-land-drop",
+    "class": "a land drop skipped with lands in hand",
+    "source": {
+      "replay": "docs/incidents/2026-12-11-zero-land-no-land-drop.replay.json"
+    },
+    "seat": 1,
+    "turn": 2,
+    "index": 2,
+    "played": "pass",
+    "forbidden": [
+      "pass"
+    ],
+    "why": "It holds Island and Underground Sea with no land on the battlefield, so passing wastes its land drop and leaves Dark Ritual, Ponder and Doomsday uncastable."
   }
 ]
