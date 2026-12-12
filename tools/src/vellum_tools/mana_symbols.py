@@ -292,6 +292,10 @@ def keyword_cost(ability: Json, cost: Json, parts: list[Json]) -> str | None:
         # CR 702.29a: "Cycling [cost]" means "[Cost], Discard this card: Draw a card."
         draws = [i["kind"] for i in instructions] == ["Draw"]
         return "Cycling" if draws and instructions[0].get("count") == 1 else None
+    if ability.get("tap_keyword"):
+        # CR 702.171a and CR 702.184a: "Saddle N" taps creatures as crew's cost does, and
+        # "Station" taps one creature; each line is named by its keyword.
+        return cast(str, ability["tap_keyword"])
     if len(parts) == 1 and "total_power" in parts[0]:
         # CR 702.122a: "Crew N" means "Tap any number of other untapped creatures you control
         # with total power N or greater: This permanent becomes an artifact creature until end

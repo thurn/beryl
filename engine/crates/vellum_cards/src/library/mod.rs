@@ -34,6 +34,7 @@ pub mod life;
 pub mod linked;
 pub mod mana;
 pub mod multiplayer;
+pub mod paid;
 pub mod replacement;
 pub mod retarget;
 pub mod roles;
@@ -311,6 +312,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         names::POWER_ARTIFACT,
         ability_costs::SCENARIOS,
     ),
+    ("paid", names::MIREN_THE_MOANING_WELL, paid::SCENARIOS),
     (
         "costs",
         names::THRILL_OF_POSSIBILITY,
