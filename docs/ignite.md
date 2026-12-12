@@ -7430,21 +7430,23 @@ assumptions in its module's `//!` header.
   to 2026-12-10 12:00 PT with the settings that changed during the snapshot's
   window (the freeze off and on again, shared tip builds), each from the first
   hub record made by a release that contained the change.
+- `--fast`, accepted by `run`, `sweep`, `ablate` and `validate`, models each
+  family's checks as at most eight cost buckets instead of one by one: the
+  two-week snapshot to 2026-12-10 has 286,350 checks, which become 648 units.
+  Use it for sweeps and quick looks: `validate ignite/sim/validation/held-out.toml
+  --fast --seed 0` replays the whole window in about 12 seconds of wall time
+  (release build, on jarvis, 2026-12-12), where one seed without it takes about
+  20 minutes. Per-check mode stays the default, and `ablate --checks` refuses
+  `--fast`. The module header of `ignite_sim::snapshot::buckets` lists what it
+  simplifies.
 
 Without `--snapshot`, a verb reads the newest file in `$IGNITE_HOME/sim/`.
 `--jobs N` runs N simulations at once, one thread each. A run goes through the
-batch class:
+batch class, because one seed without `--fast` takes about 20 minutes and one
+with it about 12 seconds:
 `ignite run --class batch -- cargo run --release -p ignite_sim -- <args>`. Runs
 are deterministic: the same snapshot, scenario and seed give the same report,
 whatever `--jobs` is.
-
-`--fast` models each family's checks as at most eight cost buckets instead of
-one by one: the two-week snapshot to 2026-12-10 has 286,350 checks, which become
-648 units. A bucket runs all its members at once, so a gate budget is spent in
-coarser steps, and nothing can be learned about a single check
-(`ablate --checks` refuses `--fast`). With it, one seed of the whole two-week
-window replays in about 23 seconds on jarvis; without it, in about 20 minutes.
-The module header of `ignite_sim::snapshot::buckets` lists what it simplifies.
 
 ### What the simulator is for, and its limits
 
@@ -7454,6 +7456,8 @@ of the same order as the recorded ones and move the way the mechanism says when
 a knob changes. Compare scenarios with each other on the same snapshot and
 seeds, rather than reading one scenario's figures as a forecast.
 
+- Under `--fast`, a check's selection, cache and failure are modelled per
+  bucket, so per-check figures mean little in that mode.
 - Nothing is calibrated against held-out days. The tolerances that `validate`
   prints were set when exact replay was the goal; read a figure within a factor
   of two of the recorded one as plausible.
