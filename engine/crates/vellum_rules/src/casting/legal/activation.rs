@@ -632,6 +632,7 @@ fn ability_payable<L: Layout>(
         CostPart::Chosen(action, chosen) => {
             parts::payable_through(s, t, player, slot, *action, chosen, words)
         }
+        CostPart::Materials(chosen) => parts::materials_payable(s, t, player, slot, chosen, words),
         CostPart::This(_)
         | CostPart::Loyalty(_)
         | CostPart::Life(_)
@@ -660,6 +661,7 @@ fn player_resources_payable<L: Layout>(
         | CostPart::Chosen(..)
         | CostPart::Loyalty(_)
         | CostPart::OneOf(_)
-        | CostPart::DiscardHand => true,
+        | CostPart::DiscardHand
+        | CostPart::Materials(_) => true,
     })
 }

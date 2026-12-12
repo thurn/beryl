@@ -125,6 +125,10 @@ impl Ctx {
         if let Some(Measure::TotalPower(n)) = cost.measure() {
             return Some(format!("Crew {n}"));
         }
+        // Craft's whole ability (CR 702.167a).
+        if ability.is_craft() {
+            return self.craft_line(ability, reminder);
+        }
         // Equip's whole ability (CR 702.6a): "[Cost]: Attach this permanent to target creature
         // you control. Activate only as a sorcery."
         if ability.is_equip() {

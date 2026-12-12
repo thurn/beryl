@@ -248,8 +248,42 @@ impl<L: Layout> crate::state::State<L> {
     #[cold]
     #[inline(never)]
     fn repoint_exiled_with_of(&mut self, spell: ObjectRef<L>, permanent: ObjectRef<L>) {
-        let from = Memo::ExiledWith(Link::to(spell));
-        let to = Memo::ExiledWith(Link::to(permanent));
+        self.relink_exiled_of(Link::to(spell), permanent);
+    }
+
+    /// The link of a crafted card in exile to the permanent it was: craft's cost exiles its
+    /// own permanent and links the card to it, as it links the materials (see
+    /// [CR 702.167c](https://yawgatog.com/resources/magic-rules/#R702167c)): "This refers to
+    /// cards in exile that were exiled to pay the activation cost of the craft ability that
+    /// put this permanent onto the battlefield." No other card is exiled with an earlier
+    /// object in its own slot. With no card exiled with anything, one AND.
+    #[inline]
+    pub fn crafted_from(&self, card: L::Slot) -> Option<Link<L>> {
+        if self.memos.kinds.0 & Kinds::EXILED_WITH == 0 {
+            return None;
+        }
+        self.memos(card).iter().find_map(|memo| match memo {
+            Memo::ExiledWith(link) if link.slot == card => Some(link),
+            _ => None,
+        })
+    }
+
+    /// Moves every [`Memo::ExiledWith`] link to `from` to the object `to`: the materials of a
+    /// crafted card are exiled with the permanent it returns as (see CR 702.167c), and the
+    /// cards exiled to pay for a spell with the permanent the spell became
+    /// ([`State::repoint_exiled_with`]). With no card exiled with anything, one AND.
+    #[inline]
+    pub fn relink_exiled(&mut self, from: Link<L>, to: ObjectRef<L>) {
+        if self.memos.kinds.0 & Kinds::EXILED_WITH != 0 {
+            self.relink_exiled_of(from, to);
+        }
+    }
+
+    /// The rare path of [`State::relink_exiled`], out of line.
+    #[cold]
+    #[inline(never)]
+    fn relink_exiled_of(&mut self, from: Link<L>, to: ObjectRef<L>) {
+        let (from, to) = (Memo::ExiledWith(from), Memo::ExiledWith(Link::to(to)));
         for e in self.memos.entries.as_mut_slice() {
             if e.memo == from {
                 e.memo = to;

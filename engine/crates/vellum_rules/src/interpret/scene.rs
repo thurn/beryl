@@ -211,6 +211,23 @@ impl<L: Layout> Scene<'_, L> {
         self.s.current(source).map(Current::reference)
     }
 
+    /// The card of a craft ability's source, which the ability's cost exiled (see
+    /// [CR 400.7j](https://yawgatog.com/resources/magic-rules/#R4007j)): "If the cost of a
+    /// spell or ability causes an object to move to a public zone, that spell or ability’s
+    /// effects can find that object." Only craft links a card to the object it was itself
+    /// ([`State::crafted_from`]), so no other ability's "this" finds its source this way.
+    #[cold]
+    #[inline(never)]
+    fn crafted(&self) -> Bitboard<L::Slot> {
+        let Some(source) = self.subject.of.source else {
+            return Bitboard::EMPTY;
+        };
+        match self.s.crafted_from(source.slot) {
+            Some(link) if link.is(source) => Bitboard::single(source.slot),
+            _ => Bitboard::EMPTY,
+        }
+    }
+
     /// The copiable values of the source that has left the battlefield
     /// ([CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h)): "if it's no longer
     /// in that zone ... the effect uses the object's last known information."
@@ -384,9 +401,10 @@ impl<L: Layout> Scene<'_, L> {
     pub(crate) fn objects(&self, objects: Objects) -> Bitboard<L::Slot> {
         let s = self.s;
         match objects {
-            Objects::This => self
-                .source()
-                .map_or(Bitboard::EMPTY, |source| Bitboard::single(source.slot)),
+            Objects::This => match self.source() {
+                Some(source) => Bitboard::single(source.slot),
+                None => self.crafted(),
+            },
             Objects::Target(spec) => self
                 .targets(spec)
                 .filter_map(|(_, target)| s.current(target.as_object()?))

@@ -244,6 +244,7 @@ impl Ctx {
                 self.this
             ),
             CostPart::Chosen(action, chosen) => return self.chosen(action, chosen),
+            CostPart::Materials(chosen) => return self.materials(chosen),
             CostPart::Loyalty(_) => return None,
             CostPart::Life(n) => format!("pay {n} life"),
             CostPart::PayCounters(kind, n) => counter_payment(kind, n),
@@ -305,7 +306,8 @@ impl Ctx {
             Measure::Count(_)
             | Measure::TotalPower(_)
             | Measure::ForGeneric(_)
-            | Measure::ForMana => String::new(),
+            | Measure::ForMana
+            | Measure::AtLeast(_) => String::new(),
         };
         Some(format!("{verb} {things}{from}{among}"))
     }
@@ -329,7 +331,29 @@ impl Ctx {
                 if chosen.other { "other " } else { "" },
                 noun.plural(kind)
             ),
+            Measure::AtLeast(n) => format!("{} or more {}", number(n), noun.plural(kind)),
             Measure::ForGeneric(_) | Measure::ForMana => return None,
+        })
+    }
+
+    /// Craft's materials as its reminder text says them (CR 702.167a): "exile a creature you
+    /// control or a creature card from your graveyard", "exile three creatures you control
+    /// and/or creature cards from your graveyard".
+    fn materials(&mut self, chosen: Chosen) -> Option<String> {
+        // The materials are never the object the cost is on, which the cost exiles itself.
+        let chosen = Chosen {
+            other: false,
+            ..chosen
+        };
+        let permanents = self.chosen_things(chosen, Kind::Permanent)?;
+        let card = Kind::Card(None);
+        let noun = self.noun(chosen.filter, card);
+        Some(if chosen.measure == Measure::Count(1) {
+            let card = noun.indefinite(card);
+            format!("exile {permanents} you control or {card} from your graveyard")
+        } else {
+            let cards = noun.plural(card);
+            format!("exile {permanents} you control and/or {cards} from your graveyard")
         })
     }
 }

@@ -120,6 +120,8 @@ pub(super) enum OfKind {
     Daybound,
     /// Static abilities: nightbound ([`Ability::nightbound`]).
     Nightbound,
+    /// Activated abilities: craft ([`Ability::craft`]).
+    Craft,
 }
 
 impl OfKind {
@@ -144,6 +146,7 @@ impl OfKind {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Craft
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -205,6 +208,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Craft
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -270,6 +274,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Craft
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -342,6 +347,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Craft
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
             | OfKind::SpecialAction
@@ -419,6 +425,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Craft
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -470,6 +477,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Craft
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -529,6 +537,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Craft
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -625,6 +634,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Craft
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -659,6 +669,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Craft
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -696,6 +707,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Craft
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -733,6 +745,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Craft
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure

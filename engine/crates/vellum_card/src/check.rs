@@ -24,6 +24,7 @@ use crate::index::SpecIx;
 use crate::target::TargetKind;
 
 mod casting;
+mod craft;
 mod everywhere;
 mod expressions;
 mod flanking;
@@ -103,7 +104,7 @@ impl CardDef {
             }
             if let Err(malformed) = both(
                 both(casting::conditions(face, has_source), flanking::face(face)),
-                suspend::face(face),
+                both(suspend::face(face), craft::face(face)),
             ) {
                 return Err(malformed);
             }

@@ -477,7 +477,11 @@ fn other_parts_payable<L: Layout>(
             parts::counter_parts_fit(s, t, player, kind, || cost.parts().iter())
         }
         CostPart::Chosen(action, chosen) => parts::payable(s, t, player, slot, action, &chosen),
-        CostPart::This(_) | CostPart::Loyalty(_) | CostPart::OneOf(_) | CostPart::DiscardHand => {
+        CostPart::This(_)
+        | CostPart::Loyalty(_)
+        | CostPart::OneOf(_)
+        | CostPart::DiscardHand
+        | CostPart::Materials(_) => {
             unreachable!("the card table refuses unsupported morph costs")
         }
     })
@@ -520,7 +524,8 @@ fn pay_other_parts<L: Layout>(
             CostPart::This(_)
             | CostPart::Loyalty(_)
             | CostPart::OneOf(_)
-            | CostPart::DiscardHand => {
+            | CostPart::DiscardHand
+            | CostPart::Materials(_) => {
                 unreachable!("the card table refuses unsupported morph costs")
             }
         }

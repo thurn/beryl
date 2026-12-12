@@ -77,6 +77,16 @@ pub enum CostPart {
     DiscardHand,
     /// Pay by removing this many counters of the given kind from the payer.
     PayCounters(CounterKind, u8),
+    /// Craft's materials ([CR 702.167a]): "Exile [materials] from among permanents you control
+    /// and/or cards in your graveyard". The objects are chosen from both zones together
+    /// ([`Chosen::materials`]), and each one exiled is linked to the object the cost is on, as
+    /// that object is (see [CR 702.167c]): "An ability of a permanent may refer to the exiled
+    /// cards used to craft it." Tithing Blade's "Craft with creature", Altar of the Wretched's
+    /// "Craft with one or more creatures" and Jade Seedstones' "Craft with three creatures".
+    ///
+    /// [CR 702.167a]: https://yawgatog.com/resources/magic-rules/#R702167a
+    /// [CR 702.167c]: https://yawgatog.com/resources/magic-rules/#R702167c
+    Materials(Chosen),
 }
 
 /// What paying a cost part does to an object.
@@ -165,6 +175,27 @@ pub enum Measure {
     /// types among them." A card of two types counts for both
     /// (see [CR 205.2b](https://yawgatog.com/resources/magic-rules/#R2052b)).
     CardTypes(u8),
+    /// This many or more, as Altar of the Wretched's craft materials "one or more creatures".
+    AtLeast(u8),
+}
+
+impl Chosen {
+    /// Craft's materials ([`CostPart::Materials`]): `measure` of the objects `filter` accepts
+    /// among the permanents the player controls and the cards in their graveyard, never the
+    /// object the cost is on. Materials named by a card type or subtype alone may be either
+    /// (see [CR 702.167b](https://yawgatog.com/resources/magic-rules/#R702167b)): "If an object
+    /// in the materials list is described using only a card type or subtype without the word
+    /// “card,” it refers to either a permanent on the battlefield that is that type or subtype
+    /// or a card in a graveyard that is that type or subtype." `zone` is the graveyard, whose
+    /// cards are offered first; the part says the battlefield too.
+    pub const fn materials(filter: Filter, measure: Measure) -> Chosen {
+        Chosen {
+            zone: Zone::Graveyard,
+            filter,
+            other: true,
+            measure,
+        }
+    }
 }
 
 impl CostPart {
@@ -203,7 +234,8 @@ impl CostPart {
             | Self::Life(_)
             | Self::OneOf(_)
             | Self::DiscardHand
-            | Self::PayCounters(..) => None,
+            | Self::PayCounters(..)
+            | Self::Materials(_) => None,
         }
     }
 
@@ -433,7 +465,7 @@ impl Cost {
                 CostPart::This(CostAction::Discard) => kinds::DISCARD,
                 CostPart::This(_) => kinds::THIS,
                 CostPart::Loyalty(_) => kinds::LOYALTY,
-                CostPart::Chosen(..) => kinds::CHOSEN,
+                CostPart::Chosen(..) | CostPart::Materials(_) => kinds::CHOSEN,
                 CostPart::Life(_) | CostPart::PayCounters(..) | CostPart::OneOf(_) => kinds::OTHER,
                 CostPart::DiscardHand => kinds::HAND,
             };
@@ -532,7 +564,8 @@ impl Cost {
             | CostPart::Life(_)
             | CostPart::PayCounters(..)
             | CostPart::OneOf(_)
-            | CostPart::DiscardHand => None,
+            | CostPart::DiscardHand
+            | CostPart::Materials(_) => None,
         })
     }
 
@@ -552,7 +585,8 @@ impl Cost {
             | CostPart::Life(_)
             | CostPart::PayCounters(..)
             | CostPart::OneOf(_)
-            | CostPart::DiscardHand => None,
+            | CostPart::DiscardHand
+            | CostPart::Materials(_) => None,
         })
     }
 
@@ -564,7 +598,7 @@ impl Cost {
             return None;
         }
         self.parts.iter().find_map(|part| match part {
-            CostPart::Chosen(_, chosen) => Some(chosen.measure),
+            CostPart::Chosen(_, chosen) | CostPart::Materials(chosen) => Some(chosen.measure),
             CostPart::This(_)
             | CostPart::Loyalty(_)
             | CostPart::Life(_)

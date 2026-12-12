@@ -35,6 +35,7 @@ use super::steps::{finish, pay_mana, top};
 
 mod card_types;
 mod eligibility;
+mod materials;
 mod moving;
 mod substitutes;
 
@@ -45,6 +46,7 @@ mod source;
 pub(in crate::casting) use eligibility::payable_through;
 use eligibility::power_of;
 pub(crate) use eligibility::{candidates, candidates_through, payable};
+pub(crate) use materials::materials_payable;
 pub(crate) use player_counters::{
     counter_parts_fit, counter_payment_fits, pay_player_counter_count, pay_player_counters,
 };
@@ -101,6 +103,7 @@ pub(super) fn part_being_paid<L: Layout>(
 ) -> (CostAction, &'static Chosen) {
     match part_at(t, entry, step(c).part) {
         Some(CostPart::Chosen(action, chosen)) => (*action, chosen),
+        Some(CostPart::Materials(chosen)) => (CostAction::Exile, chosen),
         _ => unreachable!("a part paid with objects"),
     }
 }
@@ -134,14 +137,16 @@ pub(super) fn substitute(
             Measure::Count(_)
             | Measure::TotalPower(_)
             | Measure::ForMana
-            | Measure::CardTypes(_) => None,
+            | Measure::CardTypes(_)
+            | Measure::AtLeast(_) => None,
         },
         CostPart::This(_)
         | CostPart::Loyalty(_)
         | CostPart::Life(_)
         | CostPart::PayCounters(..)
         | CostPart::OneOf(_)
-        | CostPart::DiscardHand => None,
+        | CostPart::DiscardHand
+        | CostPart::Materials(_) => None,
     })
 }
 
@@ -191,7 +196,8 @@ fn spell_parts_payable<L: Layout>(
             CostPart::This(_)
             | CostPart::Loyalty(_)
             | CostPart::OneOf(_)
-            | CostPart::DiscardHand => {
+            | CostPart::DiscardHand
+            | CostPart::Materials(_) => {
                 unreachable!("the card table refuses a spell's cost the engine cannot pay")
             }
         };
@@ -312,11 +318,14 @@ pub(super) fn pay<L: Layout>(
                     counters::remove(game, source, CounterKind::Loyalty, amount.into())?;
                 }
             }
-            CostPart::Chosen(_, chosen) => match chosen.measure {
+            CostPart::Chosen(_, chosen) | CostPart::Materials(chosen) => match chosen.measure {
                 // A zero count needs no objects. Generic substitutions are paid with mana
                 // after the other parts ([`pay_substitutes`]).
                 Measure::Count(0) | Measure::ForGeneric(_) | Measure::ForMana => {}
-                Measure::Count(n) | Measure::TotalPower(n) | Measure::CardTypes(n) => {
+                Measure::Count(n)
+                | Measure::TotalPower(n)
+                | Measure::CardTypes(n)
+                | Measure::AtLeast(n) => {
                     c.step = CastStep::Objects(PayingObjects::start(index, n));
                     s.ask(Pending::Casting(c));
                     return Ok(());
@@ -438,6 +447,11 @@ fn choices<L: Layout>(
         left,
         ..
     } = paying;
+    if materials::is_materials(part_at(t, entry, paying.part)) {
+        let words = s.entry_words(entry);
+        let able = materials::candidates(s, t, c.player, itself(entry), chosen, words);
+        return Ok(collapse(s, able & !picked));
+    }
     let able = candidates_through(
         s,
         t,
@@ -502,7 +516,12 @@ pub(super) fn decision<L: Layout>(
 ) -> Result<Decision<L>, Full> {
     let entry = top(s);
     let (action, chosen) = part_being_paid(t, entry, c);
-    let purpose = purpose(action, chosen);
+    // Craft's materials are never the craft permanent, which its cost exiles first: "exile".
+    let purpose = if materials::is_materials(part_at(t, entry, step(c).part)) {
+        Purpose::ExileCost
+    } else {
+        purpose(action, chosen)
+    };
     let (prompt, left) = (Prompt::new(purpose), step(c).left);
     let (kind, candidates, prompt) = match chosen.measure {
         // Delve's cards, picked one at a time up to the generic mana left, with an end once
@@ -525,7 +544,7 @@ pub(super) fn decision<L: Layout>(
             Candidates::Objects(choices(s, t, entry, c)?),
             prompt.count(u16::from(n)).most(u16::from(left)),
         ),
-        Measure::Count(_) => (
+        Measure::Count(_) | Measure::AtLeast(_) => (
             DecisionKind::ChooseObject,
             Candidates::Objects(choices(s, t, entry, c)?),
             prompt.most(u16::from(left)),
@@ -708,18 +727,23 @@ pub(super) fn perform<L: Layout>(
             paying.left -= u8::try_from(power.min(u64::from(paying.left)))
                 .expect("bounded by the remaining cost");
         }
-        Measure::Count(_) => {
+        Measure::Count(_) | Measure::AtLeast(_) => {
             // CR 601.2h: "The player pays the total cost." The cards stay where they are
             // until the last is chosen, then move at once ([`pay_with_all`]).
             let slot = object.expect("an object to pay with");
-            if chosen.zone == Zone::Graveyard {
+            let materials = materials::is_materials(part_at(t, top(s), paying.part));
+            if chosen.zone == Zone::Graveyard && s.object(slot).zone() == Zone::Graveyard {
                 remember_cost_pick(s.graveyard(c.player), &mut paying, slot);
             } else {
                 let slot = crate::zones::tokens::stack::split_one(s, slot)?;
                 paying.chosen.insert(slot);
             }
             paying.left -= 1;
-            if paying.left == 0 {
+            if paying.left == 0 && materials {
+                let source = top(s).object().expect("a craft ability's source");
+                materials::pay(s, t, sink, c.player, source, paying.chosen)?;
+                paying.chosen = Bitboard::EMPTY;
+            } else if paying.left == 0 {
                 pay_with_all(s, t, sink, action, chosen, c.player, paying.chosen)?;
                 paying.chosen = Bitboard::EMPTY;
             }

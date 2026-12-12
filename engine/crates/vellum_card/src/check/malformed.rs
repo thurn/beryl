@@ -191,6 +191,9 @@ pub enum Malformed {
     /// A face lists [`Ability::suspend`] without [`crate::SUSPEND_UPKEEP`] and
     /// [`crate::SUSPEND_CAST`] right after it, or one of those two without suspend before it.
     Suspend,
+    /// A craft ability ([`Ability::craft`]) of another shape than the rules give it, or
+    /// [`crate::CostPart::Materials`] in the cost of any other ability.
+    Craft,
 }
 
 impl Malformed {
@@ -347,6 +350,9 @@ impl Malformed {
             }
             Malformed::Suspend => {
                 "`Ability::suspend(n, cost)` is followed by `SUSPEND_UPKEEP` and `SUSPEND_CAST`, in that order, and neither appears without it"
+            }
+            Malformed::Craft => {
+                "craft is `Ability::craft(Cost::of(mana, &CostPart::craft(Chosen::materials(filter, measure))))` as written, and `CostPart::Materials` belongs only in it"
             }
             Malformed::NotYet(_) => {
                 "this vocabulary entry is declared, but no game carries it out until its mechanism is built (the entry is named in the error): build the mechanism and remove its refusal from `check`, or escalate the card in `data/card-escalations.json`"

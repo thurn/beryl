@@ -19,6 +19,7 @@ use crate::index::GrantIx;
 use crate::trigger::{Subject, TriggerEvent};
 mod commander;
 pub(super) mod counters;
+mod craft;
 mod cycling;
 mod dies;
 mod encore;

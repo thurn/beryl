@@ -275,7 +275,8 @@ impl<L: Layout> Payment<'_, L> {
                 CostPart::This(_)
                 | CostPart::Loyalty(_)
                 | CostPart::OneOf(_)
-                | CostPart::DiscardHand => {
+                | CostPart::DiscardHand
+                | CostPart::Materials(_) => {
                     unreachable!("unsupported spell cost");
                 }
             }
