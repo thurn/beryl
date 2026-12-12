@@ -197,7 +197,8 @@ Seer remain comparison agents.
 The app also offers the Dandân shared-deck format (`decks::FORGETFUL_FISH`).
 That deck has no tuned overlay, so its card values come from
 `Knowledge::Estimate`. Seeded games cover legality for that deck. The strength
-and blunder-suite figures in this document were measured on a deck since removed (the WU Control mirror).
+and blunder-suite figures in this document were measured on a deck since removed
+(the WU Control mirror).
 
 ## 4. How a rung is run
 
@@ -390,14 +391,14 @@ ladder now uses `cede` alongside `bonus`, as the app already did.
 
 ### 6.12 `expert`
 
-`expert` makes the hand-written expert (`ExpertAgent`), written for a deck since removed, the
-default move at PIMC and whole-turn decisions. With `guard`, the search keeps
-that default unless the paired check or the turn search overturns it. Combat
-declarations still take the combat planner's answer. The expert names cards, so
-`expert` is a yardstick and is never promoted. On November 12 it scored 56.8%
-over 400 games against that day's champion, or +54 Elo [+17, +92]. Since then
-the champion has gained general versions of several of the expert's rules
-(`hold`, `waste`, `combat` and `walker`) and the whole-turn search.
+`expert` makes the hand-written expert (`ExpertAgent`), written for a deck since
+removed, the default move at PIMC and whole-turn decisions. With `guard`, the
+search keeps that default unless the paired check or the turn search overturns
+it. Combat declarations still take the combat planner's answer. The expert names
+cards, so `expert` is a yardstick and is never promoted. On November 12 it
+scored 56.8% over 400 games against that day's champion, or +54 Elo [+17, +92].
+Since then the champion has gained general versions of several of the expert's
+rules (`hold`, `waste`, `combat` and `walker`) and the whole-turn search.
 
 The December 3 audit added `expert` to the current champion and played 800 games
 at 3M steps, four pairs in five from a set of 107 positions. The challenger won
