@@ -768,6 +768,9 @@ fn a_newer_tip_does_not_stop_a_running_culprit_search() {
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(machine.switch.stops.load(Ordering::SeqCst), 0);
     machine.commands.finish_all();
+    // The search confirms the commit before its culprit with an uncached run, a third command.
+    assert!(until(|| machine.commands.begun() == 3));
+    machine.commands.finish_all();
     let (_, turn) = searching.join().unwrap();
     let (tip, outcome) = turn.unwrap().unwrap();
     assert_eq!(tip, target);
