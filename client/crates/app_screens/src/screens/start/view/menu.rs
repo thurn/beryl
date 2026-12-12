@@ -115,21 +115,7 @@ fn setup(card: Card, state: &State, input: &Inputs) -> Element {
         button
     };
     let choice = |format, name| {
-        let selected = state.format == format;
-        let button = card
-            .action(&words.format(&name))
-            .padding(space::S)
-            .selected(selected)
-            .grow(1.0)
-            .basis(0.0)
-            .on_press(Message::Format(format));
-        if selected {
-            button
-                .background_image(Vec::new())
-                .background(color::AMETHYST_SELECTION)
-        } else {
-            button
-        }
+        option(card, &words.format(&name), state.format == format).on_press(Message::Format(format))
     };
     let formats = row()
         .name(&words.format(&Msg::screen_format()))
@@ -151,27 +137,94 @@ fn setup(card: Card, state: &State, input: &Inputs) -> Element {
         &super::effort_label(level),
         Action::new(Message::Effort(level)),
     );
+    let advanced = state.advanced || !chosen.seed_ok;
+    let disclosure = amethyst::disclosure(&words.format(&Msg::screen_advanced()), advanced)
+        .enabled(chosen.seed_ok)
+        .on_press(Message::Advanced);
+    // Keep Start in the same scroll and focus order as the fields. Even a
+    // keyboard-sized window can then reveal the active control in full.
+    let body = card.body().gap(space::M);
+    let width = card.width - 2.0 * (body.style.padding[1] + size::AMETHYST_HAIRLINE);
+    body.child(formats)
+        .child(super::deck_pickers(words, state, None, Some(card)))
+        .children(
+            state
+                .commander_game()
+                .then(|| opponents(card, state, input, width)),
+        )
+        .child(card.row(&label, slider))
+        .child(disclosure)
+        .children(advanced.then(|| details(card, state, input, &chosen)))
+        .child(row().grow(1.0))
+        .children(back.map(action))
+        .child(action(start))
+}
+
+fn option(card: Card, name: &str, selected: bool) -> Element {
+    let button = card
+        .action(name)
+        .padding(space::S)
+        .selected(selected)
+        .grow(1.0)
+        .basis(0.0);
+    if selected {
+        button
+            .background_image(Vec::new())
+            .background(color::AMETHYST_SELECTION)
+    } else {
+        button
+    }
+}
+
+fn opponents(card: Card, state: &State, input: &Inputs, width: f32) -> Element {
+    use kit_base::tokens::type_style;
+    use kit_ui::element::text;
+    let label = input.words.format(&Msg::screen_opponents());
+    let counts = |range: std::ops::RangeInclusive<u8>| {
+        row().shrink(0.0).gap(space::S).children(range.map(|count| {
+            option(card, &count.to_string(), state.opponents == count)
+                .on_press(Message::Opponents(count))
+        }))
+    };
+    let group = column().gap(space::S).shrink(0.0).child(
+        text(&label)
+            .style(type_style::AMETHYST_LABEL)
+            .color(color::AMETHYST_TEXT),
+    );
+    let (first, last) = super::OPPONENTS.into_inner();
+    let gaps = f32::from(last - first);
+    if width >= (gaps + 1.0) * size::AMETHYST_TARGET + gaps * space::S {
+        group.child(counts(super::OPPONENTS))
+    } else {
+        // Split the count across two lines on short landscape phones.
+        let middle = first.midpoint(last);
+        group
+            .child(counts(first..=middle))
+            .child(counts(middle + 1..=last))
+    }
+}
+
+fn details(card: Card, state: &State, input: &Inputs, chosen: &Chosen) -> Element {
+    use kit_base::tokens::type_style;
+    use kit_ui::element::text;
+    let words = input.words;
     let mut seed = amethyst::text_field(super::super::SEED, &chosen.seed_state);
     if !chosen.seed_ok {
         seed = seed
             .border((color::EMBER, size::BORDER))
             .color(color::EMBER);
     }
-    card.body()
-        .child(formats)
-        .child(super::deck_pickers(words, state, None, Some(card)))
-        .children(super::opponents_row(
-            words,
-            state,
-            super::LABEL,
-            Some(size::AMETHYST_TARGET),
-        ))
-        .child(card.row(&label, slider))
+    column()
+        .gap(space::S)
+        .shrink(0.0)
         .child(card.row(&words.format(&Msg::screen_seed()), seed))
+        .children((!chosen.seed_ok).then(|| {
+            text(&words.format(&Msg::screen_invalid_seed()))
+                .style(type_style::AMETHYST_HELP)
+                .color(color::EMBER)
+        }))
         .child(
             amethyst::checkbox(&words.format(&Msg::screen_fair_deal()), state.fair)
                 .on_press(Message::FairDeal),
         )
-        .children(back.map(action))
-        .child(action(start))
 }

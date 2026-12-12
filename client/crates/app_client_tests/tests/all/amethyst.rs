@@ -503,6 +503,8 @@ fn reflow_preserves_the_active_seed_edit_and_reveals_the_field() {
     let mut page = home();
     page.nav(Nav::Confirm);
     page.still();
+    page.press("button \"Advanced\"");
+    page.still();
     page.type_text("field \"seed\"", "123");
     page.key(KeyCode::ArrowLeft);
     rotate(&mut page);

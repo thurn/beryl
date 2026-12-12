@@ -3610,7 +3610,7 @@
     {
       "kind": "not-seen",
       "name": "Dealing a fair game",
-      "rule": "With Fair deal ticked, Start leaves the start screen up while the session judges candidate deals, which takes a few seconds. The start button is disabled and reads \"Dealing…\" until the new game's first view arrives, and then the game screen opens. Arena has no fair deal."
+      "rule": "In Single Player, Advanced shows Seed and Fair deal. If the seed is invalid, Advanced stays open and Start stays disabled until the player corrects or clears the field. With Fair deal ticked, Start leaves the start screen up while the session judges candidate deals, which takes a few seconds. The start button is disabled and reads \"Dealing…\" until the new game's first view arrives, and then the game screen opens. Arena has no fair deal."
     },
     {
       "kind": "not-seen",

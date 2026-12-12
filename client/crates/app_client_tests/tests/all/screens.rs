@@ -22,6 +22,8 @@ use vellum_protocol::protocol::{LossReason, OutcomeView, Side, Status};
 use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 use vellum_protocol::{AgentView, SessionError, SessionId, StartRequest};
 
+mod solo;
+
 const START: &str = "button \"Start\"";
 
 /// Three agents, as a host offers them: the start screen plays against the first.
@@ -746,13 +748,7 @@ fn the_gallery_builds_its_story_only_when_shown_within_a_small_stack() {
 fn the_menu_preview_restores_nested_openers_and_keeps_the_form_draft() {
     use kit_ui::input::Nav;
 
-    let mut page = page(vec![
-        FixtureMessage::response(LIST_AGENTS, &agents()),
-        FixtureMessage::Event {
-            event: OPEN.to_owned(),
-            payload: "amethyst".into(),
-        },
-    ]);
+    let mut page = solo::home(Vec::new());
     for name in ["Single Player", "Multiplayer", "Settings", "About"] {
         page.find(&format!("button \"{name}\""));
     }
@@ -770,6 +766,8 @@ fn the_menu_preview_restores_nested_openers_and_keeps_the_form_draft() {
     page.still();
     assert_eq!(page.client_mut().handoff()["focus"], "About");
     page.press("button \"Single Player\"");
+    page.still();
+    page.press("button \"Advanced\"");
     page.still();
     page.press("toggle \"Fair deal\"");
     page.press("button \"close\"");

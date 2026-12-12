@@ -133,6 +133,11 @@ impl Client {
         let Some(parent) = self.menu_page() else {
             return false;
         };
+        // Closing a replacement setup returns to the match without conceding.
+        if parent == Page::SinglePlayer && action == MenuAction::Back && self.game_in_progress() {
+            self.features.screen = Screen::Game;
+            return true;
+        }
         if action == MenuAction::Quit {
             if parent == Page::Home && !self.quit_pending() {
                 self.requests.push_back(crate::command::Request::Quit);

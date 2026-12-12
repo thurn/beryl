@@ -1772,10 +1772,13 @@ recordings do not show them.
   stack. Whether the land could still be played is unknown (by-lzl, by-9fb).
   Arena shows no chooser before these cycles (RwKoGGUmw2k 19:23.5, WQiYBv23buw
   45:29.5).
-- **Dealing a fair game.** With Fair deal ticked, Start leaves the start screen
-  up while the session judges candidate deals, which takes a few seconds. The
-  start button is disabled and reads "Dealing…" until the new game's first view
-  arrives, and then the game screen opens. Arena has no fair deal.
+- **Dealing a fair game.** In Single Player, Advanced shows Seed and Fair deal.
+  If the seed is invalid, Advanced stays open and Start stays disabled until the
+  player corrects or clears the field. With Fair deal ticked, Start leaves the
+  start screen up while the session judges candidate deals, which takes a few
+  seconds. The start button is disabled and reads "Dealing…" until the new
+  game's first view arrives, and then the game screen opens. Arena has no fair
+  deal.
 - **Delve and convoke when mana cannot be spent.** Hogaak, Arisen Necropolis
   appears at the right end of the hand fan with the castable graveyard effect.
   Casting it opens Delve for the generic cost, then Tap creatures to Convoke for

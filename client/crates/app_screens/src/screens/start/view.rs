@@ -325,7 +325,7 @@ fn start_buttons(
     }
     let label = words.format(&if !going_on {
         Msg::screen_start()
-    } else if state.confirming {
+    } else if state.confirming.is_some() && state.confirming == session {
         Msg::screen_concede_and_start()
     } else {
         Msg::screen_new_game()

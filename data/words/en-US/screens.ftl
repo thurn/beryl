@@ -245,8 +245,14 @@ screen-sound = Sound
 # Composed.
 screen-ai-effort = AI effort
 
+# Composed: the disclosure for Seed and Fair deal.
+screen-advanced = Advanced
+
 # Composed.
 screen-seed = Seed
+
+# Composed: blank means random. The largest accepted seed is a 32-bit unsigned integer.
+screen-invalid-seed = Enter a whole number from 0 to 4294967295, or leave blank.
 
 # Composed.
 screen-dealing = Dealing…

@@ -75,7 +75,9 @@ pub struct State {
     /// The deck dropdown whose list is open, if any.
     open: Option<Side>,
     fair: bool,
-    confirming: bool,
+    advanced: bool,
+    /// Only another press for this same session can concede it.
+    confirming: Option<SessionId>,
     seed: String,
     /// What a view from a new session should do while the start screen is up.
     waiting: Waiting,
@@ -199,6 +201,7 @@ pub enum Message {
     Dropdown(Side),
     /// Close the open deck dropdown, as a press outside its list or Escape does.
     CloseDropdown,
+    Advanced,
     FairDeal,
     Seed(String),
     /// Set every control of the new-game form at once, as when a new version of the library
@@ -289,13 +292,15 @@ impl Feature for StartScreen {
         message: &Message,
         context: &mut Context<'_, Command, Request>,
     ) -> bool {
+        // Leaving or changing the setup requires a fresh confirmation.
+        let reset = !matches!(message, Message::Start(_)) && state.confirming.take().is_some();
         match message {
             Message::Menu(action) => {
                 if state.dealing() {
-                    return false;
+                    return reset;
                 }
                 context.request(Request::Menu(*action));
-                return false;
+                return reset;
             }
             Message::Agents(agents, before_view) => {
                 state.agent = agents.first().map(|agent| agent.name.clone());
@@ -314,21 +319,20 @@ impl Feature for StartScreen {
                     Waiting::Nothing if *resuming => context.request(Request::ResumeGame),
                     Waiting::Nothing => {}
                 }
-                return false;
+                return reset;
             }
             Message::Leave => {
                 state.waiting = Waiting::Nothing;
-                return false;
+                return reset;
             }
             Message::StartRefused => {
                 state.waiting = Waiting::Nothing;
-                state.confirming = false;
                 return true;
             }
             Message::Open(screen) => {
                 state.waiting = Waiting::Nothing;
                 context.request(Request::Open(*screen));
-                return false;
+                return reset;
             }
             Message::Start(_) if state.dealing() => return false,
             Message::Start(going_on) => return start(state, *going_on, context),
@@ -360,7 +364,10 @@ impl Feature for StartScreen {
             }
             Message::OpponentDeck(pick) => {
                 state.open = None;
-                if !pick.shared() && (pick.deck().is_some() || *pick == DeckPick::Random) {
+                if !pick.shared()
+                    && !pick.is_commander()
+                    && (pick.deck().is_some() || *pick == DeckPick::Random)
+                {
                     state.opponent_deck = *pick;
                 }
             }
@@ -369,9 +376,10 @@ impl Feature for StartScreen {
             }
             Message::CloseDropdown => {
                 if state.open.take().is_none() {
-                    return false;
+                    return reset;
                 }
             }
+            Message::Advanced => state.advanced = !state.advanced,
             Message::FairDeal => state.fair = !state.fair,
             Message::Seed(text) => state.seed.clone_from(text),
             Message::Restore(form) => restore(state, form),
@@ -414,7 +422,8 @@ impl Default for State {
             opponent_deck: DeckPick::Random,
             open: None,
             fair: true,
-            confirming: false,
+            advanced: false,
+            confirming: None,
             seed: String::new(),
             waiting: Waiting::Nothing,
         }
@@ -469,7 +478,7 @@ impl State {
 /// Sets every control of the form to `form`'s values, as a new version of the library does.
 fn restore(state: &mut State, form: &Form) {
     // A deck this version does not offer keeps the deck chosen now.
-    if let Some(pick) = DeckPick::of_key(&form.deck) {
+    if let Some(pick) = DeckPick::of_key(&form.deck).filter(|pick| !pick.is_commander()) {
         state.deck = pick;
     }
     if let Some(pick) = DeckPick::of_key(&form.commander).filter(|p| p.is_commander()) {
@@ -479,7 +488,9 @@ fn restore(state: &mut State, form: &Form) {
     if OPPONENTS.contains(&form.opponents) {
         state.opponents = form.opponents;
     }
-    if let Some(pick) = DeckPick::of_key(&form.opponent_deck).filter(|pick| !pick.shared()) {
+    if let Some(pick) =
+        DeckPick::of_key(&form.opponent_deck).filter(|pick| !pick.shared() && !pick.is_commander())
+    {
         state.opponent_deck = pick;
     }
     // The form the previous version showed is the level shown now. It is not saved:
@@ -490,6 +501,7 @@ fn restore(state: &mut State, form: &Form) {
     }
     state.fair = form.fair;
     state.seed.clone_from(&form.seed);
+    state.advanced |= seed(&form.seed).is_err();
 }
 
 /// Starts the game the form asks for, after asking to confirm when a game `going_on` would be
@@ -506,8 +518,8 @@ fn start(
         return false;
     };
     if let Some(session) = going_on {
-        if !state.confirming {
-            state.confirming = true;
+        if state.confirming != Some(session) {
+            state.confirming = Some(session);
             return true;
         }
         context.command(Command::Concede(session));
@@ -538,7 +550,7 @@ fn start(
         }
     };
     context.command(Command::Start(request));
-    state.confirming = false;
+    state.confirming = None;
     state.open = None;
     if fair {
         // The game screen would show the previous game until the deal is judged.
