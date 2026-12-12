@@ -144,13 +144,10 @@ impl CardDef {
     /// The face at `face`, or for [`FaceIx::DOWN`] the characteristics every face-down
     /// permanent has, [`FACE_DOWN`], and for [`FaceIx::DOWN_WARD`] those of a cloaked or
     /// disguised one, [`FACE_DOWN_WARD`].
+    #[inline]
     pub fn face(&self, face: FaceIx) -> &'static Face {
         if face.is_face_down() {
-            return if face == FaceIx::DOWN_WARD {
-                &FACE_DOWN_WARD
-            } else {
-                &FACE_DOWN
-            };
+            return face_down(face);
         }
         &self.faces[usize::from(face.0)]
     }
@@ -194,6 +191,17 @@ impl CardDef {
         } else {
             self.face(face).name
         }
+    }
+}
+
+/// The characteristics of the face-down face `face`, out of line: most games have none.
+#[cold]
+#[inline(never)]
+fn face_down(face: FaceIx) -> &'static Face {
+    if face == FaceIx::DOWN_WARD {
+        &FACE_DOWN_WARD
+    } else {
+        &FACE_DOWN
     }
 }
 
