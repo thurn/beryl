@@ -408,7 +408,7 @@ impl Client {
     /// Delivers the routed event to the feature using the captured node.
     fn deliver_point(&mut self, point: &ScenePoint) {
         let pointer = point.pointer;
-        if self.menu_page().is_some()
+        if self.menu_location().is_some()
             && (pointer.phase == PointerPhase::Wheel
                 || (pointer.phase == PointerPhase::Move
                     && point.captured
@@ -484,7 +484,7 @@ impl Client {
     /// Updates visual hover using the same screen node that receives the pointer.
     pub(super) fn hover_flat(&mut self, point: &ScenePoint) {
         let pointer = &point.pointer;
-        if self.menu_page().is_some() && self.focus_shown() {
+        if self.menu_location().is_some() && self.focus_shown() {
             return;
         }
         let flat = point.flat.as_ref().filter(|_| point.hovering());
@@ -567,9 +567,9 @@ impl Client {
                     return;
                 };
                 let focus =
-                    if flat.focus || (self.menu_page().is_some() && point.action().is_some()) {
+                    if flat.focus || (self.menu_location().is_some() && point.action().is_some()) {
                         Some(flat.id)
-                    } else if self.menu_page().is_none() {
+                    } else if self.menu_location().is_none() {
                         flat.scroller.map(|(id, _)| id)
                     } else {
                         None

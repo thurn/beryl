@@ -181,6 +181,7 @@ impl Mounted for LobbyScreen {
     fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
         let view = features.lobby_view.as_ref();
         Some(Self::slot_mut(&mut features.slots).view(lobby::Inputs {
+            menu: features.menu.is_some(),
             window: inputs.window,
             column: inputs.profile.screen_column(),
             fields: inputs.fields,

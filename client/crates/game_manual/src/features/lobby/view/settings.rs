@@ -185,7 +185,7 @@ fn first(view: &LobbyView, words: &Words) -> Element {
 
 /// The name of who plays first: the named seat, or by default a roll, or after a game the
 /// loser's choice.
-fn first_name(view: &LobbyView, words: &Words) -> String {
+pub(super) fn first_name(view: &LobbyView, words: &Words) -> String {
     match view.settings.first {
         Some(first) => (view.seats.iter())
             .find(|seat| seat.seat == first)

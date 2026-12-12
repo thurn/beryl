@@ -54,7 +54,7 @@ impl Client {
         let card = self.data().card.size();
         // Tideglass Observatory is the third image in the shipped table array.
         // A session's own table always takes precedence over this menu background.
-        let floor = self.menu_page().map(|_| 2);
+        let floor = self.menu_location().map(|_| 2);
         let focus = self.focus_shown().then(|| self.layer.focused()).flatten();
         let mut builder = FrameBuilder::new(&mut self.frame, self.tier, card);
         // The flat layer is placed for the table's camera, so the frame takes it even when no
@@ -286,7 +286,7 @@ impl features::Features {
         builder: &mut FrameBuilder<'_>,
     ) {
         if let Some(menu) = &mut self.menu {
-            if self.screen == Screen::Start
+            if matches!(self.screen, Screen::Start | Screen::Lobby)
                 && !self.background.unfocused
                 && !self.background.suspended
                 && !reporting

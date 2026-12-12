@@ -1,4 +1,4 @@
-//! Navigation inside Start. The retained layout supplies the full focus order,
+//! Navigation inside Start and the connected lobby. The retained layout supplies the full focus order,
 //! including rows which scroll out of the frame. The page, its sheet and a
 //! dropdown each have their own return position.
 
@@ -6,7 +6,7 @@ mod input;
 
 use app_screens::screens::Screen;
 use app_screens::screens::start::menu::{BODY, MenuAction, Page};
-use game_manual::features::lobby::{EntryMessage, Message as LobbyMessage};
+use game_manual::features::lobby::{self, EntryMessage, Message as LobbyMessage};
 use game_manual::screens::table_entries::EntryMode;
 use glam::Vec2;
 use kit_frame::frame::{ElementId, Role};
@@ -15,11 +15,20 @@ use kit_ui::layout::{FocusStop, Layer};
 
 use super::Client;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Location {
+    Start(Page),
+    Connecting,
+    Lobby(lobby::Page),
+}
+
 pub(super) struct Menu {
     pub page: Page,
     parents: Vec<(Page, Position)>,
     arriving: Option<Position>,
     covered: Option<Position>,
+    overview: Option<Position>,
+    report: Option<Position>,
     popup: Option<Position>,
     stops: Vec<FocusStop>,
     press: Option<input::Press>,
@@ -122,6 +131,21 @@ impl Client {
             .map(|menu| menu.page)
     }
 
+    pub(super) fn menu_location(&self) -> Option<Location> {
+        if self.features.screen == Screen::Lobby && self.features.menu.is_some() {
+            return Some(
+                if self.features.lobby_view.is_some()
+                    || self.features.lobby().lobby.page == lobby::Page::ConfirmLeave
+                {
+                    Location::Lobby(self.features.lobby().lobby.page)
+                } else {
+                    Location::Connecting
+                },
+            );
+        }
+        self.menu_page().map(Location::Start)
+    }
+
     pub(super) fn navigate_menu(&mut self, action: MenuAction) -> bool {
         if self.features.sheet.is_some() {
             return false;
@@ -142,6 +166,8 @@ impl Client {
                 parents: Vec::new(),
                 arriving: Some(Position::default()),
                 covered: None,
+                overview: None,
+                report: None,
                 popup: None,
                 stops: Vec::new(),
                 press: None,
@@ -202,26 +228,50 @@ impl Client {
 
     /// Remember the previous layout before a sheet or another screen replaces it.
     pub(super) fn leaving_menu(&mut self) -> Option<Position> {
-        let (screen, sheet, page) = self.features.shown;
+        let (_, sheet, previous) = self.features.shown;
+        let next = self.menu_location();
         let menu = self.features.menu.as_mut()?;
-        if screen != Screen::Start || page.is_none() {
-            return None;
-        }
         let old = menu.position(&self.layer);
-        if sheet.is_none()
-            && (self.features.sheet.is_some() || self.features.screen != Screen::Start)
-        {
-            menu.covered = Some(old);
+        if previous != next || sheet != self.features.sheet {
             menu.press = None;
+        }
+        if matches!(previous, Some(Location::Start(_))) {
+            if sheet.is_none()
+                && (self.features.sheet.is_some() || self.features.screen != Screen::Start)
+            {
+                menu.covered = Some(old);
+                return None;
+            }
+            return Some(old);
+        }
+        if self.features.screen != Screen::Lobby {
+            menu.overview = None;
+            menu.report = None;
             return None;
         }
-        Some(old)
+        if sheet.is_none() && self.features.sheet.is_some() {
+            menu.report = Some(old);
+            return None;
+        }
+        if sheet.is_some() && self.features.sheet.is_none() {
+            return menu.report.take();
+        }
+        if previous == next {
+            return Some(old);
+        }
+        if previous == Some(Location::Lobby(lobby::Page::Overview)) {
+            menu.overview = Some(old);
+        }
+        if next == Some(Location::Lobby(lobby::Page::Overview)) {
+            return menu.overview.take();
+        }
+        None
     }
 
     /// Called after layout, before drawing. A popup takes precedence over its
     /// page and owns input until it closes.
     pub(super) fn restore_menu_position(&mut self, previous: Option<Position>) {
-        if self.menu_page().is_none() {
+        if self.menu_location().is_none() {
             return;
         }
         let Some(menu) = &mut self.features.menu else {
@@ -231,13 +281,17 @@ impl Client {
             element.name == BODY || element.role == Role::Custom("section")
         });
         let popup = self.layer.menu_open();
-        let entered = menu.arriving.take().or_else(|| {
-            if self.features.sheet.is_none() {
-                menu.covered.take()
-            } else {
-                None
-            }
-        });
+        let entered = if self.features.screen == Screen::Start {
+            menu.arriving.take().or_else(|| {
+                if self.features.sheet.is_none() {
+                    menu.covered.take()
+                } else {
+                    None
+                }
+            })
+        } else {
+            None
+        };
         if popup && menu.popup.is_none() {
             menu.popup = previous;
             menu.press = None;

@@ -3,6 +3,7 @@
 //! its game starts and comes back when a game ends. The deck picker loads a saved deck or a
 //! pasted decklist, and the sideboard swap moves cards between the main deck and sideboard.
 
+mod connected;
 mod multiplayer;
 
 use app_client::Input;

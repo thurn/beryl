@@ -224,7 +224,7 @@ pub(super) struct Features {
     pub screen: Screen,
     pub music: Option<Music>,
     pub menu: Option<super::menu::Menu>,
-    pub shown: (Screen, Option<Sheet>, Option<start::menu::Page>),
+    pub shown: (Screen, Option<Sheet>, Option<super::menu::Location>),
     pub prompts: prompts::router::Router,
     /// The layer's waiting elements draw and take input after playback settles.
     /// The bug report opens the layer even while it freezes the table.

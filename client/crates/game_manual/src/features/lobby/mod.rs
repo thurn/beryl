@@ -3,6 +3,7 @@
 mod entries;
 mod view;
 
+pub use crate::manual::lobby::Page;
 pub use entries::EntryMessage;
 
 use kit_scene::{Context, Feature};
@@ -21,6 +22,10 @@ pub use view::{Inputs, SHORTCUTS, shortcut};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Message {
     Entry(EntryMessage),
+    Assists,
+    Game,
+    ConfirmLeave,
+    Back,
     /// Open the deck picker on the saved decks ('Change').
     Change,
     ChooseOpponent,
@@ -98,20 +103,29 @@ impl Feature for LobbyScreen {
         let lobby = &mut state.lobby;
         match message {
             Message::Entry(message) => return entries::update(state, message, effects),
+            Message::Assists => lobby.page = Page::Assists,
+            Message::Game => lobby.page = Page::Game,
+            Message::ConfirmLeave => lobby.page = Page::ConfirmLeave,
+            Message::Back => {
+                if lobby.page == Page::Game {
+                    clear_settings(effects);
+                }
+                lobby.page = Page::Overview;
+            }
             Message::Change | Message::ChooseOpponent | Message::Paste => {
                 let panel = match message {
                     Message::ChooseOpponent => DeckPanel::Opponent,
                     Message::Paste => DeckPanel::Paste,
                     _ => DeckPanel::Saved,
                 };
-                lobby.picker = Some(panel);
+                lobby.page = Page::Deck(panel);
                 lobby.deck_error = None;
                 if panel != DeckPanel::Paste {
                     lobby.saved.clear();
                     effects.command(Command::SavedDecks);
                 }
             }
-            Message::ClosePicker => lobby.picker = None,
+            Message::ClosePicker => lobby.page = Page::Overview,
             Message::Pick(at) => return pick_deck(lobby, effects, *at),
             Message::Import { name, text }
                 if !name.is_empty() && !text.trim().is_empty() && !lobby.importing =>
@@ -124,11 +138,17 @@ impl Feature for LobbyScreen {
                     cod: None,
                 }));
             }
-            Message::Sideboard => lobby.sideboard = !lobby.sideboard,
+            Message::Sideboard => {
+                lobby.page = if lobby.page == Page::Sideboard {
+                    Page::Overview
+                } else {
+                    Page::Sideboard
+                };
+            }
             Message::ChangeLobby(change) => send(lobby, effects, change.clone()),
             Message::Unload => {
                 lobby.deck_name = None;
-                lobby.sideboard = false;
+                lobby.page = Page::Overview;
                 send(
                     lobby,
                     effects,
@@ -139,10 +159,7 @@ impl Feature for LobbyScreen {
                 );
             }
             Message::SaveSettings(Some(settings)) => {
-                effects.request(Request::ClearFields(&[
-                    lobby::STARTING_LIFE,
-                    lobby::STARTING_HAND_SIZE,
-                ]));
+                clear_settings(effects);
                 send(
                     lobby,
                     effects,
@@ -162,7 +179,10 @@ impl Feature for LobbyScreen {
             Message::LinkError(error) => lobby.link_error.clone_from(error),
             Message::Refused => lobby.error = Some(Msg::screen_lobby_refused()),
             Message::SavedDecks(saved)
-                if matches!(lobby.picker, Some(DeckPanel::Saved | DeckPanel::Opponent)) =>
+                if matches!(
+                    lobby.page,
+                    Page::Deck(DeckPanel::Saved | DeckPanel::Opponent)
+                ) =>
             {
                 match saved {
                     Ok(saved) => lobby.saved.clone_from(saved),
@@ -176,7 +196,11 @@ impl Feature for LobbyScreen {
                     lobby.deck_error = Some(lobby::deck_error(error));
                 }
             },
-            Message::Reset => *lobby = Lobby::new(),
+            Message::Reset => {
+                *lobby = Lobby::new();
+                clear_settings(effects);
+                effects.request(Request::ClearFields(&[lobby::DECK_NAME, lobby::DECKLIST]));
+            }
             Message::Import { .. }
             | Message::SavedDecks(_)
             | Message::ImportedDeck(_)
@@ -196,6 +220,13 @@ impl Feature for LobbyScreen {
     }
 }
 
+fn clear_settings(effects: &mut Effects<'_>) {
+    effects.request(Request::ClearFields(&[
+        lobby::STARTING_LIFE,
+        lobby::STARTING_HAND_SIZE,
+    ]));
+}
+
 fn send(lobby: &mut Lobby, effects: &mut Effects<'_>, change: LobbyChange) {
     lobby.error = None;
     effects.command(Command::Change(change));
@@ -205,13 +236,13 @@ fn pick_deck(lobby: &mut Lobby, effects: &mut Effects<'_>, at: u16) -> bool {
     let Some(saved) = lobby.saved.get(usize::from(at)) else {
         return false;
     };
-    match lobby.picker {
-        Some(DeckPanel::Opponent) => {
+    match lobby.page {
+        Page::Deck(DeckPanel::Opponent) => {
             let name = saved.deck.name.clone();
-            lobby.picker = None;
+            lobby.page = Page::Overview;
             send(lobby, effects, LobbyChange::AiDeck { name });
         }
-        Some(DeckPanel::Saved) => load_deck(lobby, effects, saved.deck.clone()),
+        Page::Deck(DeckPanel::Saved) => load_deck(lobby, effects, saved.deck.clone()),
         _ => return false,
     }
     true
@@ -220,9 +251,8 @@ fn pick_deck(lobby: &mut Lobby, effects: &mut Effects<'_>, at: u16) -> bool {
 fn load_deck(lobby: &mut Lobby, effects: &mut Effects<'_>, deck: DeckImportReply) {
     effects.request(Request::ClearFields(&[lobby::DECK_NAME, lobby::DECKLIST]));
     lobby.deck_name = Some(deck.name);
-    lobby.picker = None;
+    lobby.page = Page::Overview;
     lobby.importing = false;
-    lobby.sideboard = false;
     send(
         lobby,
         effects,

@@ -27,6 +27,18 @@ pub enum DeckPanel {
     Paste,
 }
 
+/// The connected table owns these pages even when the Start screen is covered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Page {
+    #[default]
+    Overview,
+    Assists,
+    Game,
+    ConfirmLeave,
+    Deck(DeckPanel),
+    Sideboard,
+}
+
 /// The lobby's assist switches.
 pub const ASSISTS: [Assist; 6] = [
     Assist::TurnUpkeep,
@@ -60,14 +72,13 @@ pub struct Lobby {
     /// another version of Vellum, until the connection is up again.
     pub link_error: Option<String>,
     pub deck_name: Option<String>,
-    pub picker: Option<DeckPanel>,
+    pub page: Page,
     /// The saved decks the picker lists, once the session has sent them.
     pub saved: Vec<SavedDeck>,
     /// A pasted decklist has gone to the session to be read, and its answer has not come back.
     pub importing: bool,
     /// Why the picker could not list the saved decks or read a decklist.
     pub deck_error: Option<Msg>,
-    pub sideboard: bool,
 }
 
 impl Lobby {
@@ -78,11 +89,10 @@ impl Lobby {
             error: None,
             link_error: None,
             deck_name: None,
-            picker: None,
+            page: Page::Overview,
             saved: Vec::new(),
             importing: false,
             deck_error: None,
-            sideboard: false,
         }
     }
 }

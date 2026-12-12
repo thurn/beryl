@@ -319,7 +319,7 @@ impl Client {
     }
 
     fn handle_device(&mut self, event: DeviceInput) {
-        if self.menu_page().is_some()
+        if self.menu_location().is_some()
             && matches!(
                 event,
                 DeviceInput::Surface { .. }

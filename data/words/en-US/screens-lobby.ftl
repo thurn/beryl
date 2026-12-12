@@ -19,6 +19,9 @@ screen-lobby-table = Table
 # Composed: the button that leaves the table and goes back to the start screen.
 screen-lobby-leave = Leave table
 
+# Composed: the question before closing a connected manual table.
+screen-lobby-confirm-leave = Leave this table?
+
 # Composed: the deck's name while none is loaded, and a seat's deck in the match.
 screen-lobby-no-deck = No deck loaded
 

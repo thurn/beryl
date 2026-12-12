@@ -9,10 +9,11 @@
 //! (`lobby_phone`), every control at least a finger's 44 points, since the web interface has no
 //! phone lobby to follow.
 
+mod menu;
 mod settings;
 mod summary;
 
-use super::Message;
+use super::{Message, Page};
 use game_table::words::Words;
 use kit_scene::Shortcut;
 use vellum_messages::{MessageId, Msg};
@@ -39,6 +40,7 @@ use kit_ui::widgets::{FieldState, Fields, button, field, primary};
 /// Inputs from the window and the layer's field editor.
 #[derive(Clone, Copy)]
 pub struct Inputs<'a> {
+    pub menu: bool,
     pub window: Window,
     pub column: Option<ScreenColumn>,
     pub fields: &'a Fields,
@@ -47,6 +49,7 @@ pub struct Inputs<'a> {
 }
 
 pub type ViewKey = (
+    bool,
     Window,
     Option<ScreenColumn>,
     [FieldState; 4],
@@ -55,6 +58,7 @@ pub type ViewKey = (
 
 pub(super) fn key(input: &Inputs<'_>) -> ViewKey {
     (
+        input.menu,
         input.window,
         input.column,
         [DECK_NAME, DECKLIST, STARTING_LIFE, STARTING_HAND_SIZE].map(|name| input.fields.get(name)),
@@ -63,14 +67,19 @@ pub(super) fn key(input: &Inputs<'_>) -> ViewKey {
 }
 
 pub(super) fn render(lobby: &Lobby, input: Inputs<'_>) -> Element {
-    render_lobby(&LobbyIn {
+    let data = LobbyIn {
         window: input.window,
         column: input.column,
         lobby,
         fields: input.fields,
         view: input.view,
         words: input.words,
-    })
+    };
+    if input.menu {
+        menu::render(&data)
+    } else {
+        render_lobby(&data)
+    }
 }
 
 /// The text of `message` in the player's language.
@@ -213,7 +222,10 @@ fn sections(holder: Element, input: &LobbyIn, fit: Fit) -> Element {
         holder = holder
             .children(summary::render(view, fit, words))
             .child(deck(lobby, view, fit, words))
-            .children(lobby.picker.map(|panel| picker(lobby, panel, input, fit)))
+            .children(match lobby.page {
+                Page::Deck(panel) => Some(picker(lobby, panel, input, fit)),
+                _ => None,
+            })
             .children(sideboard(lobby, view, fit, words))
             .child(assists(view, fit, words))
             .child(if hosting(view) {
@@ -223,8 +235,8 @@ fn sections(holder: Element, input: &LobbyIn, fit: Fit) -> Element {
             })
             .child(match fit {
                 // `.lobby-start` stands in the middle of the panel.
-                Fit::Regular => start(view, words).align_self(Align::Center),
-                Fit::Column(_) => fit.action(start(view, words)),
+                Fit::Regular => start(view, words, primary).align_self(Align::Center),
+                Fit::Column(_) => fit.action(start(view, words, primary)),
             });
     }
     if let Some(error) = &lobby.error {
@@ -349,7 +361,7 @@ fn deck(lobby: &Lobby, view: &LobbyView, fit: Fit, words: &Words) -> Element {
             fit.action(
                 button(&say(words, Msg::screen_lobby_sideboard()))
                     .enabled(loaded)
-                    .selected(lobby.sideboard && loaded)
+                    .selected(lobby.page == Page::Sideboard && loaded)
                     .on_press(Message::Sideboard),
             ),
         )
@@ -481,7 +493,7 @@ fn saved_deck(at: u16, saved: &SavedDeck, fit: Fit, words: &Words) -> Element {
 /// the sideboard's, each with its count and a small button that moves one copy to the other,
 /// and 'Done'.
 fn sideboard(lobby: &Lobby, view: &LobbyView, fit: Fit, words: &Words) -> Option<Element> {
-    if !lobby.sideboard || !own(view).is_some_and(|own| own.loaded) {
+    if lobby.page != Page::Sideboard || !own(view).is_some_and(|own| own.loaded) {
         return None;
     }
     let mut swap = fit.section(&say(words, Msg::screen_lobby_sideboard_swap()), words);
@@ -594,14 +606,14 @@ fn switch(label: &str, on: bool, press: Message) -> Element {
 
 /// The host's 'Start', enabled when the table can start, or the guest's 'Ready', enabled once
 /// their deck is loaded and selected while they are ready.
-fn start(view: &LobbyView, words: &Words) -> Element {
+fn start(view: &LobbyView, words: &Words, action: impl Fn(&str) -> Element) -> Element {
     if hosting(view) {
-        return primary(&say(words, Msg::screen_lobby_start()))
+        return action(&say(words, Msg::screen_lobby_start()))
             .enabled(view.can_start)
             .on_press(Message::ChangeLobby(LobbyChange::Start));
     }
     let own = own(view);
-    primary(&say(words, Msg::screen_lobby_ready()))
+    action(&say(words, Msg::screen_lobby_ready()))
         .enabled(own.is_some_and(|own| own.loaded))
         .selected(own.is_some_and(|own| own.ready))
         .on_press(Message::ChangeLobby(LobbyChange::Ready {

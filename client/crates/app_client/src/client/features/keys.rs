@@ -203,7 +203,7 @@ pub(super) fn lobby(client: &mut Client, pressed: Pressed) -> Option<KeyResponse
     let Keys::Command(id) = lobby::SHORTCUTS.get(pressed.index)?.keys else {
         return None;
     };
-    let message = lobby::shortcut(id, client.features.lobby_view.as_ref())?;
+    let message = client.lobby_shortcut(id)?;
     Some(KeyResponse::Action(Action::new(message)))
 }
 

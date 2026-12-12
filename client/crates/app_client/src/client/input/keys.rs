@@ -14,7 +14,7 @@ use super::Client;
 impl Client {
     /// Gives the open overlay and focused control the key before looking for shortcuts.
     pub(in crate::client) fn key(&mut self, key: Key) {
-        if self.menu_page().is_some() {
+        if self.menu_location().is_some() {
             self.menu_key(key);
             return;
         }

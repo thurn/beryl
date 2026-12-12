@@ -143,7 +143,7 @@ impl Client {
     /// The scroll area that holds the shown focus, or with nothing shown focused the one under
     /// the pointer.
     fn scroll_area(&self) -> Option<Target> {
-        if self.menu_page().is_some() {
+        if self.menu_location().is_some() {
             let area = self
                 .layer
                 .focused()
@@ -251,7 +251,7 @@ impl Client {
         };
         self.routes.scrolling.cancel();
         self.apply_scroll(target, offset);
-        if self.menu_page().is_some()
+        if self.menu_location().is_some()
             && let Target::Element(id) = target
         {
             self.follow_menu_scroll(id);

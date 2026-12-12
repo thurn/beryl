@@ -74,7 +74,7 @@ impl Client {
     pub(in crate::client) fn point_hover(&mut self, table_now: u64) -> bool {
         // The menu layer already marked the pointer's target. The table would
         // mark the focused control as hovered even after switching devices.
-        if self.menu_page().is_some() {
+        if self.menu_location().is_some() {
             return false;
         }
         if !self.bug_open() {

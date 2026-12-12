@@ -68,7 +68,7 @@ impl Client {
     /// have: Confirm presses the focused control or the orange button, and the group actions
     /// walk the open sheet's controls.
     pub(super) fn nav_input(&mut self, event: DeviceInput) {
-        if self.menu_page().is_some() {
+        if self.menu_location().is_some() {
             self.menu_nav(&event);
             self.features.navigation.carried = Some(event);
             return;
@@ -178,7 +178,7 @@ impl Client {
 
     /// A manual table or lobby command bound to controller `button`, if one applies on the
     /// current screen after navigation has had first refusal.
-    fn pad_manual_command(&self, button: &str) -> Option<Action> {
+    pub(super) fn pad_manual_command(&self, button: &str) -> Option<Action> {
         let bindings = Bindings::from_input(&self.settings.input);
         if self.screen_shown(Screen::Table) {
             let frozen = (self.show.latest()).is_some_and(|update| link::frozen(&update.view));
@@ -191,7 +191,7 @@ impl Client {
         }
         if self.screen_shown(Screen::Lobby) {
             let id = bindings.owner(LOBBY, Device::Controller, button, false)?;
-            let message = lobby::shortcut(id, self.features.lobby_view.as_ref())?;
+            let message = self.lobby_shortcut(id)?;
             return Some(Action::new(message));
         }
         None
@@ -210,7 +210,7 @@ impl Client {
             return "sheet";
         }
         match self.features.screen {
-            Screen::Start if self.menu_page().is_some() => kit_scene::rebinds::GLOBAL,
+            Screen::Start if self.menu_location().is_some() => kit_scene::rebinds::GLOBAL,
             Screen::Start | Screen::Gallery => "start",
             Screen::Testing => "testing",
             Screen::Game if self.features.dock_over(self.session) => "testing",
@@ -392,10 +392,18 @@ impl Client {
         {
             return Some(KeyResponse::Action(action));
         }
-        if self.menu_page().is_some() {
+        if self.menu_location().is_some() {
             use app_screens::screens::start::{Message, menu::MenuAction};
             if self.features.sheet.is_some() || self.features.start_dealing() {
                 return Some(KeyResponse::Handled);
+            }
+            if self.features.screen == Screen::Lobby {
+                let back = if self.features.lobby().lobby.page == lobby::Page::Overview {
+                    lobby::Message::ConfirmLeave
+                } else {
+                    lobby::Message::Back
+                };
+                return Some(KeyResponse::Action(Action::new(back)));
             }
             return Some(KeyResponse::Action(Action::new(Message::Menu(
                 MenuAction::Back,

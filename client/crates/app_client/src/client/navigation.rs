@@ -226,7 +226,7 @@ impl Client {
     /// Takes a pointer event, first hiding the focus highlight when the mouse moved or a
     /// finger or pen touched the screen.
     pub(super) fn point_hiding_focus(&mut self, pointer: Pointer) {
-        let menu = self.menu_page().is_some();
+        let menu = self.menu_location().is_some();
         if menu
             && pointer.kind == PointerKind::Mouse
             && pointer.phase == PointerPhase::Move
@@ -320,10 +320,13 @@ impl Client {
                 None => lost = true,
             }
         }
-        // Start already restored its scoped focus in the retained layer.
+        // The menu already restored its scoped focus in the retained layer.
         // The table's saved focus must not override it as a sheet closes.
         if self.features.menu.is_some()
-            && self.features.screen == app_screens::screens::Screen::Start
+            && matches!(
+                self.features.screen,
+                app_screens::screens::Screen::Start | app_screens::screens::Screen::Lobby
+            )
         {
             if layer_focus.is_none() {
                 nav.focus = None;

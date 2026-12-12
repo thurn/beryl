@@ -3,7 +3,7 @@
 use app_screens::screens::{Screen, could_not_open, start::menu::Page};
 use game_manual::features::{
     context_menu,
-    lobby::{EntryMessage, Message},
+    lobby::{self, EntryMessage, Message},
 };
 use vellum_messages::Msg;
 use vellum_protocol::SessionError;
@@ -85,9 +85,39 @@ impl Client {
         }
     }
 
+    /// Both keyboard and controller bindings respect the current page.
+    pub(super) fn lobby_shortcut(&self, id: &str) -> Option<Message> {
+        let view = self.features.lobby_view.as_ref();
+        let message = lobby::shortcut(id, view)?;
+        if self.features.menu.is_none() {
+            return Some(message);
+        }
+        if self.features.lobby().lobby.page != lobby::Page::Overview {
+            return None;
+        }
+        if message == Message::Leave {
+            return Some(Message::ConfirmLeave);
+        }
+        view.map(|_| message)
+    }
+
     pub(super) fn take_lobby(&mut self, update: LobbyUpdate) {
+        // A bound shortcut does not target a retained element. A new snapshot
+        // can reverse Ready or replace a seat between key down and key up.
+        if self.features.screen == Screen::Lobby && self.features.lobby_view != update.view {
+            self.cancel_menu_press();
+            self.suppress_press();
+        }
         match update.view {
             Some(view) => {
+                if self
+                    .features
+                    .lobby_view
+                    .as_ref()
+                    .is_some_and(|old| old.you != view.you)
+                {
+                    self.update_lobby(&Message::Reset);
+                }
                 if view.seats.len() > 1 && view.seats.iter().all(|seat| seat.name.is_some()) {
                     self.update_lobby(&Message::LinkError(None));
                 }
@@ -97,7 +127,10 @@ impl Client {
                     self.features.screen = Screen::Lobby;
                 }
             }
-            None if self.features.screen == Screen::Lobby => self.features.screen = Screen::Table,
+            None if self.features.screen == Screen::Lobby => {
+                self.update_lobby(&Message::Back);
+                self.features.screen = Screen::Table;
+            }
             None => {}
         }
         self.show_screen();

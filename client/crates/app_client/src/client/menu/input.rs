@@ -102,7 +102,8 @@ impl Client {
             && !self.layer.menu_open()
             && self.features.sheet.is_none()
             && let Some(KeyResponse::Action(action)) = self
-                .feature_shortcut("start", key)
+                .feature_shortcut("table-lobby", key)
+                .or_else(|| self.feature_shortcut("start", key))
                 .or_else(|| self.declared_shortcut(key, Reach::App))
         {
             self.begin_menu_press(source, None, action);
@@ -180,7 +181,9 @@ impl Client {
         } else if phase == NavPhase::Down
             && self.features.sheet.is_none()
             && !self.layer.menu_open()
-            && let Some(action) = self.pad_app_action(button.name())
+            && let Some(action) = self
+                .pad_app_action(button.name())
+                .or_else(|| self.pad_manual_command(button.name()))
         {
             self.begin_menu_press(source, None, action);
         }
@@ -317,18 +320,25 @@ impl Client {
                 .iter()
                 .enumerate()
                 .filter(|(at, stop)| *at == 0 || stops[at - 1].group != stop.group)
-                .map(|(_, stop)| stop)
+                .map(|(at, _)| at)
                 .collect();
             if groups.len() == 1 {
                 Some(&stops[step(index, stops.len(), forward)])
             } else {
-                groups
-                    .iter()
-                    .position(|stop| stop.group == from.group)
-                    .map(|at| groups[step(at, groups.len(), forward)])
+                // The header and footer can both be outside a named section.
+                // Their order, not the shared absence of a name, distinguishes them.
+                let at = groups.partition_point(|start| *start <= index) - 1;
+                Some(&stops[groups[step(at, groups.len(), forward)]])
             }
         } else {
+            // The lobby pins its primary action below the scroll viewport.
+            // Keep it next in reading order while the header remains a separate group.
+            let lobby = self.features.screen == app_screens::screens::Screen::Lobby;
             let other_row = |stop: &&FocusStop| {
+                if lobby {
+                    return stop.id != stops[0].id
+                        && (from.area.is_some() != stop.area.is_some() || !same_row(&from, stop));
+                }
                 stop.area.map(|(id, _)| id) == from.area.map(|(id, _)| id) && !same_row(&from, stop)
             };
             if forward {

@@ -72,7 +72,7 @@ impl Client {
         if opening {
             self.features.bug_inspected = self.hovered_slot();
             // The menu records the opener just before mounting the report.
-            if self.menu_page().is_none() {
+            if self.menu_location().is_none() {
                 self.layer.focus(None);
             }
             self.update_bug(&Message::Opened {

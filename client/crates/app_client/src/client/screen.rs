@@ -39,7 +39,7 @@ impl Client {
         self.load_pending_story();
         // The element a gesture began on is gone with the screen or sheet it was on.
         let sheet = self.features.sheet;
-        let shown = (self.features.screen, sheet, self.menu_page());
+        let shown = (self.features.screen, sheet, self.menu_location());
         let previous = self.features.shown;
         let exchange = shown != previous
             && shown.2.is_some()
