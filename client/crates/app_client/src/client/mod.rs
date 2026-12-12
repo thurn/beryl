@@ -126,6 +126,8 @@ pub struct Client {
     step_timings: OwnTimings,
     /// How many session views the client has been given.
     views: usize,
+    /// The session reported a restored game before its first board arrived.
+    resuming: bool,
     /// The host's platform, which says what `Cmd` in a shortcut means.
     platform: Platform,
     /// The `now` of the latest frame: the time of every input since, which has none of its own.
@@ -161,6 +163,7 @@ impl Client {
             session: None,
             step_timings: own_timings(),
             views: 0,
+            resuming: false,
             platform: Platform::Mac,
             now: 0,
             wake: Wake::Never,
@@ -275,7 +278,10 @@ impl Client {
                 cores,
             } => self.take_calibration(level, brand, cores),
             Input::Agents(agents) => {
-                self.update_start(&start::Message::Agents(agents, self.views == 0));
+                self.update_start(&start::Message::Agents(
+                    agents,
+                    self.views == 0 && !self.resuming,
+                ));
                 self.show_screen();
             }
             Input::Recordings(recordings) => {
@@ -294,7 +300,18 @@ impl Client {
                 let list = FaceList::from_records(&records);
                 self.show.faces_mut().replace(list);
             }
-            Input::GameStopped(_) => self.show_failure(Failure::GameStopped),
+            Input::GameStarted { resumed: true, .. } if self.views == 0 => {
+                self.resuming = true;
+                self.update_start(&start::Message::NewSession { resuming: true });
+                self.show_screen();
+            }
+            Input::GameStopped(_) => {
+                if std::mem::take(&mut self.resuming) {
+                    self.update_start(&start::Message::Open(Screen::Start));
+                    self.show_screen();
+                }
+                self.show_failure(Failure::GameStopped);
+            }
             Input::Reply(Reply::Started(Err(_))) => self.start_refused(),
             // Any other refusal raises no notice: it is usually a stale click, which the next
             // view corrects. The host journals it (`Feed::failed`).
@@ -399,6 +416,7 @@ impl Client {
             self.update_start(&start::Message::NewSession { resuming });
             self.features.companion_inspected = None;
         }
+        self.resuming = false;
         self.views += 1;
         self.show.faces_mut().sync_view(&update.view);
         self.take_session(&update);

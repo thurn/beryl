@@ -244,3 +244,30 @@ fn only_an_unoccupied_menu_can_swap_while_the_particles_move() {
     page.still();
     assert!(page.client_mut().ready_for_swap());
 }
+
+// The installed session announces a resumed game before its first board.
+// The agent list can arrive in the gap and the host can draw that frame.
+#[test]
+fn an_announced_resume_never_shows_home_while_waiting_for_the_board() {
+    let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
+    client.handle(Input::GameStarted {
+        session: vellum_protocol::SessionId(1),
+        game: None,
+        resumed: true,
+    });
+    client.handle(Input::Agents(Vec::new()));
+    client.apply_handoff(&serde_json::json!({"screen":"start","menu":{"route":"single-player"}}));
+    assert_eq!(client.screen(), Screen::Game);
+    assert!(!client.ready_for_swap());
+    let frame = client.frame(0);
+    assert!(frame.menu_faces.is_empty());
+    assert!(
+        !frame
+            .resolved
+            .iter()
+            .any(|node| frame.name(node.name) == "start")
+    );
+    client.handle(Input::Update(Box::new(game_view(Status::Playing))));
+    assert!(client.frame(1).menu_faces.is_empty());
+    assert!(client.game_in_progress());
+}
