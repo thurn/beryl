@@ -407,7 +407,8 @@ fn blight_chosen() -> Chosen {
         | CostPart::Life(_)
         | CostPart::OneOf(_)
         | CostPart::DiscardHand
-        | CostPart::PayCounters(..) => unreachable!("blight chooses a creature"),
+        | CostPart::PayCounters(..)
+        | CostPart::Materials(_) => unreachable!("blight chooses a creature"),
     }
 }
 
@@ -433,7 +434,8 @@ pub(super) fn blight_reminder(parts: &[CostPart]) -> Option<String> {
         | CostPart::Loyalty(_)
         | CostPart::Life(_)
         | CostPart::DiscardHand
-        | CostPart::PayCounters(..) => None,
+        | CostPart::PayCounters(..)
+        | CostPart::Materials(_) => None,
     })
 }
 
