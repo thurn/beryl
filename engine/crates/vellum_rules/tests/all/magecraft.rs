@@ -16,7 +16,9 @@ use super::LAND;
 use super::cast::{Game, cast};
 use crate::facade::ids::Seat;
 use crate::facade::state::Zone;
-use crate::facade::{CardTable, Choice, Decklist, Profile};
+use crate::facade::{
+    CardTable, Choice, DecisionKind, Decklist, Large, Profile, Replay, Scratch, Step, apply, next,
+};
 
 const fn card(name: &'static str, face: &'static Face) -> CardDef {
     vellum_card::prelude::card(name, std::slice::from_ref(face))
@@ -62,6 +64,36 @@ static COPY: CardDef = card(
             })]),
 );
 
+/// "Tap target creature."
+static TAP: CardDef = card(
+    "Test Magecraft Tap",
+    &Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::INSTANT)
+        .abilities(&[Ability::spell()
+            .target(&TargetSpec::one(
+                TargetKind::Permanent,
+                Filter::Types(Types::CREATURE),
+            ))
+            .effect(&Effect::Tap(Objects::Target(SpecIx::new(0))))]),
+);
+
+/// "Copy target spell three times. You may choose new targets for the copies."
+static TRIPLE: CardDef = card(
+    "Test Magecraft Triple",
+    &Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::INSTANT)
+        .abilities(&[Ability::spell()
+            .target(&TargetSpec::one(TargetKind::Spell, Filter::Any))
+            .effect(&Effect::CopySpell {
+                spells: Objects::Target(SpecIx::new(0)),
+                count: Amount::Fixed(3),
+                except: None,
+                new_targets: true,
+            })]),
+);
+
 /// A 2/2 creature with nothing else.
 static BEAR: CardDef = card(
     "Test Magecraft Bear",
@@ -71,13 +103,16 @@ static BEAR: CardDef = card(
         .power_toughness(2, 2),
 );
 
-static CARDS: CardTable = CardTable::new(&[&LAND, &APPRENTICE, &SOOTHE, &COPY, &BEAR]);
+static CARDS: CardTable =
+    CardTable::new(&[&LAND, &APPRENTICE, &SOOTHE, &COPY, &TAP, &TRIPLE, &BEAR]);
 
 const DECK: &Decklist = &[
     (30, "Test Land"),
     (2, "Test Apprentice"),
     (4, "Test Magecraft Soothe"),
     (2, "Test Magecraft Copy"),
+    (1, "Test Magecraft Tap"),
+    (1, "Test Magecraft Triple"),
     (2, "Test Magecraft Bear"),
 ];
 
@@ -172,4 +207,36 @@ fn a_copy_i_make_of_the_opponents_spell_triggers_it() {
         "the copy spell, and the copy I control"
     );
     assert_eq!(life(&g, them), 21);
+}
+
+/// In the large layout, copies of a spell that keep the same targets are held as one entry on
+/// the stack. Each is a copy all the same (CR 707.10), and each triggers.
+#[test]
+fn each_copy_triggers_it_when_the_large_layout_holds_alike_copies_as_one_entry() {
+    let mut g = game();
+    let me = g.me;
+    // Each copy is asked for new targets the same way, so the second and third copies keep
+    // the first copy's target and join its entry.
+    let bear = g.give(me, BEAR.name, Zone::Battlefield);
+    cast_one(&mut g, me, TAP.name);
+    g.pick_object(bear);
+    g.pass_both();
+    assert_eq!(life(&g, me), 30);
+    cast_one(&mut g, me, TRIPLE.name);
+    let mut large = g.s.widen();
+    let mut x = Scratch::<Large>::new();
+    loop {
+        match next(&mut large, &g.t, &mut x, &mut Replay) {
+            Step::Decide(d) if d.kind == DecisionKind::Priority && large.stack().is_empty() => {
+                break;
+            }
+            Step::Decide(_) => apply(&mut large, &g.t, &mut x, &mut Replay, Choice(0)),
+            Step::Over(o) => panic!("the game ended: {o:?}"),
+        }
+    }
+    assert_eq!(
+        vellum_kernel::Number::to_i64(large.player(me).life()),
+        20 + 10 + 10 + 3 * 10,
+        "the tap spell, the copy spell, and each of the three copies"
+    );
 }

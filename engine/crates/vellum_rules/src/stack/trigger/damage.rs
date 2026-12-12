@@ -204,7 +204,7 @@ pub(crate) fn add_combat_dealt<L: Layout>(
         .iter_mut()
         .find(|total| total.to == Some(to))
     {
-        total.amount = total.amount.saturating_add(amount);
+        total.amount = total.amount.checked_add(amount).ok_or_else(Full::here)?;
         return Ok(());
     }
     totals.push(CombatTotal {

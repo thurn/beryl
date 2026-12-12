@@ -377,8 +377,9 @@ pub enum TriggerEvent {
     /// that spell or ability targets at least one opponent; at least one permanent, spell, or
     /// ability an opponent controls; and/or at least one card in an opponent's graveyard."
     /// Once for each spell or ability, however many such targets it has; a copy is never cast
-    /// and commits none. The player is the criminal, and the trigger's object the spell or the
-    /// ability's source. No subject. Blood Hustler's and Magda, the Hoardmaster's.
+    /// and commits none. The player is the criminal; the trigger has no object, since the
+    /// crime event names only the player. No subject. Blood Hustler's and Magda, the
+    /// Hoardmaster's.
     ///
     /// [CR 700.13]: https://yawgatog.com/resources/magic-rules/#R70013
     CommitsCrime,

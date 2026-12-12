@@ -4,10 +4,11 @@
 //! Implements: none. The trigger module declares the rule of occurrences (CR 603.2).
 
 use super::draw;
-use crate::card::{Subject, Trigger};
+use crate::card::{Subject, Trigger, TriggerEvent};
 use crate::layout::Layout;
 use crate::replacement::event::{MatchedEvent, Recipient};
 use crate::state::{ObjectRef, State};
+use vellum_card::DamageTaker;
 use vellum_kernel::stacks::{TokenMultiplicity as _, TriggerBatch as _};
 
 /// How many times a trigger that fires on `e` triggers: for a draw event, as many as the cards it
@@ -108,7 +109,8 @@ pub(super) fn batch<L: Layout>(
             pair_count(source, dmg_source, &trigger.subject, ms, me).saturating_mul(base)
         }
         // The object the trigger is about: the permanent dealt damage, or for a player dealt
-        // damage, the source that dealt it.
+        // damage, the source that dealt it. "Whenever you're dealt damage" counts the player
+        // once for all the damage dealt at once, however many tokens a stack of sources holds.
         MatchedEvent::DealtDamage {
             source: dmg_source,
             to,
@@ -118,7 +120,14 @@ pub(super) fn batch<L: Layout>(
                 Recipient::Permanent(object) => object,
                 Recipient::Player(_) => dmg_source,
             };
-            let me = if s.is_current(object) {
+            let per_player = matches!(
+                trigger.event,
+                TriggerEvent::IsDealtDamage {
+                    to: DamageTaker::Player,
+                    ..
+                }
+            );
+            let me = if s.is_current(object) && !per_player {
                 s.multiplicity(object.slot)
             } else {
                 1

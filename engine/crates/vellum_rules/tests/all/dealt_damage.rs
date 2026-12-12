@@ -18,9 +18,16 @@ use crate::facade::card::{
 };
 use crate::facade::filter::Filter;
 use crate::facade::ids::Slot;
+use crate::facade::replacement::event::Sink;
 use crate::facade::replacement::event::{EventKind, Recipient};
 use crate::facade::state::Zone;
-use crate::facade::{CardTable, Choice, DecisionKind, Decklist, Opt, Profile, TurnStep};
+use crate::facade::{
+    CardTable, Choice, DecisionKind, Decklist, Large, Opt, Outcome, Profile, Replay, Scratch,
+    StallReason, Step, TurnStep, apply, next,
+};
+use vellum_kernel::ids::{LargeCardIx, LargeSlot, SlotId as _};
+use vellum_kernel::query::Copiable;
+use vellum_kernel::zone::Place;
 
 const CREATURE: Filter = Filter::Types(Types::CREATURE);
 const PLANESWALKER: Filter = Filter::Types(Types::PLANESWALKER);
@@ -107,6 +114,16 @@ static LICH: CardDef = vellum_card::definition::card(
         &const { Trigger::player_dealt_damage(Players::You, false) },
     )])],
 );
+/// "Whenever you're dealt damage, you gain 10 life."
+static TENFOLD_LICH: CardDef = vellum_card::definition::card(
+    "Test Tenfold Lich",
+    &[Face::EMPTY
+        .types(Types::ENCHANTMENT)
+        .abilities(&[Ability::triggered(
+            &const { Trigger::player_dealt_damage(Players::You, false) },
+        )
+        .effect(&gain_life(you(), 10))])],
+);
 /// "Whenever a planeswalker is dealt damage, ..."
 static WATCHER: CardDef = vellum_card::definition::card(
     "Test Watcher",
@@ -145,10 +162,23 @@ static WALKER: CardDef = vellum_card::definition::card(
 );
 static BEAR: CardDef = creature!("Test Bear", 2, 2, Keywords::NONE, &[]);
 static KNIGHT: CardDef = creature!("Test Knight", 2, 2, Keywords::FIRST_STRIKE, &[]);
+static GIANT: CardDef = creature!("Test Giant", 127, 127, Keywords::NONE, &[]);
 
 static CARDS: CardTable = CardTable::new(&[
-    &LAND, &REACTOR, &WALL, &RECKONER, &DREAD, &LICH, &WATCHER, &CHASM, &SHIELD, &WALKER, &BEAR,
+    &LAND,
+    &REACTOR,
+    &WALL,
+    &RECKONER,
+    &DREAD,
+    &LICH,
+    &WATCHER,
+    &CHASM,
+    &SHIELD,
+    &WALKER,
+    &BEAR,
     &KNIGHT,
+    &GIANT,
+    &TENFOLD_LICH,
 ]);
 
 const DECK: &Decklist = &[
@@ -164,6 +194,8 @@ const DECK: &Decklist = &[
     (1, WALKER.name),
     (4, BEAR.name),
     (2, KNIGHT.name),
+    (3, GIANT.name),
+    (1, TENFOLD_LICH.name),
 ];
 
 fn game() -> Game {
@@ -189,7 +221,12 @@ fn fight(g: &mut Game, attackers: &[Slot], blocks: &[(Slot, Slot)]) {
     let mut blocking = blocks.iter();
     let mut block_target = None;
     loop {
-        let d = g.decide();
+        // A game that stops (`a_combat_total_past_the_small_count_needs_the_large_layout`)
+        // ends the fight.
+        let d = match next(&mut g.s, &g.t, &mut g.x, &mut Replay) {
+            Step::Decide(d) => d,
+            Step::Over(_) => return,
+        };
         if g.s.turn().step() == TurnStep::PostcombatMain
             && g.s.stack().is_empty()
             && g.s.triggers().is_empty()
@@ -267,6 +304,23 @@ fn a_creature_blocked_by_two_creatures_triggers_once_for_the_total() {
     let second = theirs(&mut g, BEAR.name);
     fight(&mut g, &[reactor], &[(first, reactor), (second, reactor)]);
     assert_eq!(g.s.player(g.me).life(), 20 + 10 + 4);
+}
+
+/// Three unblocked attackers deal a player 381 damage at once, more than the small layout's
+/// count holds: the game stops for want of capacity, so it is replayed in the large layout,
+/// rather than "you're dealt damage" triggering for a total cut down to 255.
+#[test]
+fn a_combat_total_past_the_small_count_needs_the_large_layout() {
+    let mut g = game();
+    theirs(&mut g, LICH.name);
+    let giants = [0; 3].map(|_| mine(&mut g, GIANT.name));
+    fight(&mut g, &giants, &[]);
+    assert_eq!(
+        g.s.outcome(),
+        Some(Outcome::Stalled(StallReason::Capacity)),
+        "their life {}",
+        g.s.player(g.them).life()
+    );
 }
 
 #[test]
@@ -449,4 +503,42 @@ fn decks_without_the_trigger_do_not_listen_for_it() {
     let deck: &Decklist = &[(30, LAND.name), (10, BEAR.name), (2, KNIGHT.name)];
     let g = Game::with(&CARDS, deck, Profile::EXACT);
     assert!(!g.t.listens_anywhere().hears(EventKind::DealtDamage));
+}
+
+/// In the large layout, five alike tokens are one token stack. Damage the stack deals a player
+/// at once is still one dealing to that player, so "whenever you're dealt damage" triggers once.
+#[test]
+fn a_token_stack_dealing_you_damage_triggers_you_are_dealt_damage_once() {
+    let mut g = game();
+    let them = g.them;
+    theirs(&mut g, TENFOLD_LICH.name);
+    let mut large = g.s.widen();
+    let card = g.t.index_of::<LargeCardIx>(&BEAR).unwrap();
+    let slot = LargeSlot::pool()
+        .find(|&slot| large.object(slot).zone() == Zone::Nowhere)
+        .expect("a free slot");
+    large
+        .make_token_stack(&g.t, slot, g.me, Copiable::of_card(card), 5)
+        .unwrap();
+    large
+        .move_object(&mut Sink::off(), slot, Zone::Battlefield, Place::Top)
+        .unwrap();
+    let mut x = Scratch::<Large>::new();
+    crate::facade::continuous::layers::refresh(&mut large, &g.t, &mut x.events).unwrap();
+    let source = large.object_ref(slot);
+    let mut game = crate::facade::game::Game::new(&mut large, &g.t, &mut x.events);
+    let dealt =
+        crate::facade::combat::damage::deal(&mut game, source, Recipient::Player(them), 2, false)
+            .unwrap();
+    loop {
+        match next(&mut large, &g.t, &mut x, &mut Replay) {
+            Step::Decide(d) if d.kind == DecisionKind::Priority && large.stack().is_empty() => {
+                break;
+            }
+            Step::Decide(_) => apply(&mut large, &g.t, &mut x, &mut Replay, Choice(0)),
+            Step::Over(o) => panic!("the game ended: {o:?}"),
+        }
+    }
+    let life = vellum_kernel::Number::to_i64(large.player(them).life());
+    assert_eq!(life, 20 - dealt.cast_signed() + 10, "one trigger");
 }

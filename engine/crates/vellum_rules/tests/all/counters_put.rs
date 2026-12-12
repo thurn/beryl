@@ -82,6 +82,18 @@ static WATCHER: CardDef = vellum_card::definition::card(
         )
         .effect(&gain_life(you(), 100))])],
 );
+/// "Whenever one or more counters are put on a creature, you gain 50 life. This ability
+/// triggers only once each turn."
+static ONCE_WATCHER: CardDef = vellum_card::definition::card(
+    "Test Once Watcher",
+    &[Face::EMPTY
+        .types(Types::ENCHANTMENT)
+        .abilities(&[Ability::triggered(
+            &const { Trigger::counters_put(None, Subject::A(CREATURE)).batched() },
+        )
+        .effect(&gain_life(you(), 50))
+        .triggers_once_each_turn()])],
+);
 /// "Put a +1/+1 counter on each creature."
 static GROWTH: CardDef = vellum_card::definition::card(
     "Test Growth",
@@ -100,7 +112,15 @@ static GROWTH: CardDef = vellum_card::definition::card(
     }],
 );
 
-static CARDS: CardTable = CardTable::new(&[&LAND, &ADAPTER, &TALLY, &GROWN, &WATCHER, &GROWTH]);
+static CARDS: CardTable = CardTable::new(&[
+    &LAND,
+    &ADAPTER,
+    &TALLY,
+    &GROWN,
+    &WATCHER,
+    &ONCE_WATCHER,
+    &GROWTH,
+]);
 
 const DECK: &Decklist = &[
     (20, LAND.name),
@@ -108,7 +128,8 @@ const DECK: &Decklist = &[
     (2, TALLY.name),
     (1, GROWN.name),
     (1, WATCHER.name),
-    (1, GROWTH.name),
+    (1, ONCE_WATCHER.name),
+    (2, GROWTH.name),
 ];
 
 fn game() -> Game {
@@ -239,5 +260,28 @@ fn one_instruction_putting_counters_on_several_creatures_triggers_one_or_more_on
         gained(&g),
         100 + 10 + 1 + 1,
         "the watcher once for all three creatures, each creature's own once"
+    );
+}
+
+#[test]
+fn a_one_or_more_ability_on_several_creatures_triggers_only_once_each_turn() {
+    let mut g = game();
+    mine(&mut g, ONCE_WATCHER.name);
+    mine(&mut g, TALLY.name);
+    mine(&mut g, TALLY.name);
+    for _ in 0..2 {
+        let growth = g.give(g.me, GROWTH.name, Zone::Hand);
+        g.main(g.me);
+        g.pick(cast(growth));
+        // Pass only while something waits, so the turn stays in the main phase.
+        while !g.s.stack().is_empty() || !g.s.triggers().is_empty() {
+            g.decide();
+            g.choose(crate::facade::Choice(0));
+        }
+    }
+    assert_eq!(
+        gained(&g),
+        50 + 2 * (1 + 1),
+        "the watcher only for the first spell, each creature's own both times"
     );
 }

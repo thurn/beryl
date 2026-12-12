@@ -254,6 +254,10 @@ impl<L: Layout> Copies<L> {
             {
                 let next = top.batch.count().saturating_add(1);
                 game.state.set_top_batch_count(next);
+                // The copy joins the entry before it, but it was put on the stack all the same.
+                if game.table.listens_anywhere().hears(EventKind::SpellCopied) {
+                    copied(game.state, game.table, prev_slot, self.controller, 1)?;
+                }
             } else {
                 let slot = put_copy(
                     game,

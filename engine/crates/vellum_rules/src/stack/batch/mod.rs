@@ -338,6 +338,12 @@ fn resolve_linear<L: Layout>(
                 || replaces.replaces(ReplacementKind::Damage)
                 || replaces.protects()
                 || t.listens_anywhere().hears(EventKind::Damage)
+                // Each copy deals its damage, and its lifelink gains life, in an event of its
+                // own (see CR 702.15e: "If multiple sources with lifelink deal damage at the
+                // same time, they cause separate life gain events"), so an ability that
+                // triggers on being dealt damage or on gaining life triggers once per copy.
+                || t.listens_anywhere().hears(EventKind::DealtDamage)
+                || t.listens_anywhere().hears(EventKind::LifeGained)
             {
                 return Ok(BatchOutcome::PeelOne);
             }

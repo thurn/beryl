@@ -11,7 +11,7 @@ use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::replacement::event::EventKind;
 use crate::state::{AbilityRef, PendingTrigger, State, TriggerInfo, TriggeredAbility, Zone};
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 
 /// Matches each "one or more cards are put into" listener against all the cards that
 /// reached the graveyard after replacements. It fires once if any matches (see [CR 603.2c]):
@@ -96,7 +96,15 @@ pub(super) fn queue_batched_zone_trigger<L: Layout>(
         words: None,
         batch: Default::default(),
     };
-    if !crate::interpret::condition_holds_through(s, t, &pending, ability(t, &of), words) {
+    let a = ability(t, &of);
+    if !crate::interpret::condition_holds_through(s, t, &pending, a, words) {
+        return Ok(false);
+    }
+    // "This ability triggers only once each turn", as for every other trigger.
+    if t.can(Capability::AbilityUsedThisTurn)
+        && a.is_once_each_turn()
+        && !super::fires::first_this_turn(s, &of)?
+    {
         return Ok(false);
     }
     if L::Batch::SUPPORTED {
