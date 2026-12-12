@@ -17,7 +17,8 @@ use crate::script::Subject;
 use super::ObjectId;
 use super::costs::{casting_options, cost_text};
 use super::{
-    Candidate, CandidateView, CastingCost, CastingName, Side, ability_order, face_name, name, side,
+    Candidate, CandidateView, CastingCost, CastingName, HandKeyword, Side, ability_order,
+    face_name, name, side,
 };
 
 /// A division's remaining recipients in announcement order. The decision's object set alone
@@ -488,40 +489,6 @@ pub(super) fn face_ability<L: Layout>(
             (card, face, FaceAbility::Own(i))
         }
     })
-}
-
-/// The keyword the way chooser captions a card's hand-activated ability with: channel, or one
-/// of the special actions plot, foretell and suspend
-/// ([CR 116.2](https://yawgatog.com/resources/magic-rules/#R1162): "There are twelve special
-/// actions").
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum HandKeyword {
-    Channel,
-    Plot,
-    Foretell,
-    Suspend,
-}
-
-impl HandKeyword {
-    /// The keyword of `ability`, where the chooser captions it with one.
-    fn of(ability: &vellum_card::Ability) -> Option<HandKeyword> {
-        if ability.is_channel() {
-            Some(HandKeyword::Channel)
-        } else if ability.is_plot() {
-            Some(HandKeyword::Plot)
-        } else if ability.is_foretell() {
-            Some(HandKeyword::Foretell)
-        } else if ability.suspend_time().is_some() {
-            Some(HandKeyword::Suspend)
-        } else {
-            None
-        }
-    }
-
-    /// Whether the ability is a special action rather than an ability that uses the stack.
-    pub(crate) fn is_special_action(self) -> bool {
-        self != HandKeyword::Channel
-    }
 }
 
 /// An activated ability of an object's own face that is not a mana ability, as an activation

@@ -103,7 +103,7 @@ pub(super) fn decision_view<L: Layout>(
         && does != Does::PlayCard
         && let Some(question) = asker.and_then(super::rules_text::cast_offer_question)
     {
-        prompt.subtitle = Msg::literal(question);
+        prompt.subtitle = Msg::prompt_cast_offer_question(question);
     }
     // A target on a stack ability uses the fallback candidate buttons. The first candidate
     // keeps the original target, just as Decline does on a table pick.
