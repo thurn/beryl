@@ -253,6 +253,7 @@ fn last_drop_in_filter(
         | Filter::Renowned
         | Filter::Unpaired
         | Filter::RingBearer(_)
+        | Filter::FaceDown
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

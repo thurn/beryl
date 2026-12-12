@@ -229,6 +229,7 @@ pub(in crate::derive) fn printed(
         | Filter::WithCounter(_)
         | Filter::Renowned
         | Filter::RingBearer(_)
+        | Filter::FaceDown
         | Filter::Commander => false,
         Filter::Token => permanent.token,
         Filter::Named(name) => face.name == name,

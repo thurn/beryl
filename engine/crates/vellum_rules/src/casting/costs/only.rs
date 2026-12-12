@@ -44,6 +44,8 @@ pub(in crate::casting) fn only_sets(
                 | CastingOption::Flashback { .. }
                 | CastingOption::Mutate { .. }
                 | CastingOption::Morph(_)
+                | CastingOption::Megamorph(_)
+                | CastingOption::Disguise(_)
                 | CastingOption::Fuse
                 | CastingOption::Prototype { .. }
                 | CastingOption::Replicate(_)

@@ -705,7 +705,7 @@ impl Act {
                 Act::Cast {
                     card: obj(slot),
                     back: face == vellum_engine::card::FaceIx::BACK,
-                    face_down: face == vellum_engine::card::FaceIx::DOWN,
+                    face_down: face.is_face_down(),
                     costs: options
                         .iter()
                         .enumerate()

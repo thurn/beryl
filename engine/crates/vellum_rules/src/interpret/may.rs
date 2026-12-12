@@ -154,6 +154,7 @@ pub(super) fn instruction<L: Layout>(
         | Effect::Explore(_)
         | Effect::Keyword(_)
         | Effect::ManifestDread(_)
+        | Effect::Manifest(_)
         | Effect::Amass { .. }
         | Effect::Subgame
         | Effect::FlipCoin(_)

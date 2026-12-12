@@ -1,7 +1,7 @@
 //! The facts about a position that a scenario's own assertions may leave out.
 
 use vellum_card::{Ability, Behavior, CostPart, Effect, Players};
-use vellum_engine::card::{AbilityKind, FaceIx, ObjectAbility, Subtypes, Types};
+use vellum_engine::card::{AbilityKind, ObjectAbility, Subtypes, Types};
 use vellum_engine::chance::Chance;
 use vellum_engine::chosen::ANOTHER;
 use vellum_engine::event::Event;
@@ -293,7 +293,7 @@ impl<L: Layout> Runner<L> {
         }
         let (down, up): (Vec<L::Slot>, Vec<L::Slot>) = mine
             .into_iter()
-            .partition(|&slot| s.object(slot).face() == FaceIx::DOWN);
+            .partition(|&slot| s.object(slot).face().is_face_down());
         let up_names: Vec<&'static str> = up.iter().map(|&slot| self.name(slot)).collect();
         let down_names: Vec<&'static str> = down.iter().map(|&slot| self.name(slot)).collect();
         // A nameless permanent, as a face-down copy, has nothing an oracle could name it by;
@@ -446,7 +446,7 @@ impl<L: Layout> Runner<L> {
     }
 
     fn public_name(&self, slot: L::Slot) -> Option<&'static str> {
-        (self.s.object(slot).face() != FaceIx::DOWN).then(|| self.name(slot))
+        (!self.s.object(slot).face().is_face_down()).then(|| self.name(slot))
     }
 
     fn matching_permanents(

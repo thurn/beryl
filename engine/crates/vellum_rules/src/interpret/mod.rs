@@ -611,6 +611,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         | Condition::Monstrous(_)
         | Condition::Renowned(_)
         | Condition::Paired(_)
+        | Condition::WasControlledBy(..)
         | Condition::HasChosenName(_)
         | Condition::WonFlip
         | Condition::WonClash

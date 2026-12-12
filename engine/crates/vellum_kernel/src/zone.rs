@@ -124,8 +124,8 @@ impl<L: Layout> State<L> {
         // to every player already, and the card it becomes is that component
         // ([`crate::Memo::FaceDownUnder`]).
         let o = self.object(slot).clone();
-        let stays_down = o.zone == Zone::Stack && to == Zone::Battlefield && o.face == FaceIx::DOWN;
-        if o.face == FaceIx::DOWN && !stays_down {
+        let stays_down = o.zone == Zone::Stack && to == Zone::Battlefield && o.face.is_face_down();
+        if o.face.is_face_down() && !stays_down {
             // CR 708.9: "If a face-down spell moves from the stack to any zone other than
             // the battlefield, its owner must reveal it to all players as they move it."
             self.reveal(sink, o.pile_seat(), slot);

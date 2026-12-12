@@ -44,6 +44,7 @@ pub(in crate::render) fn names_noncreatures(filter: &Filter) -> Option<bool> {
         | Filter::Renowned
         | Filter::Unpaired
         | Filter::RingBearer(_)
+        | Filter::FaceDown
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

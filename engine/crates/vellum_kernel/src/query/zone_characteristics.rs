@@ -27,7 +27,7 @@
 
 use vellum_card::definition::Shape;
 use vellum_card::{
-    Colors, Condition, FaceIx, Filter, Layer, LayerSpec, Modification, Objects, Players, Subtype,
+    Colors, Condition, Filter, Layer, LayerSpec, Modification, Objects, Players, Subtype,
     Supertypes, Types, Zone,
 };
 
@@ -103,7 +103,7 @@ impl<L: Layout> State<L> {
     /// [`Capability::OtherZoneCharacteristics`].
     fn exiled_face_down(&self, slot: L::Slot) -> bool {
         let o = self.object(slot);
-        o.face == FaceIx::DOWN && o.zone == Zone::Exile
+        o.face.is_face_down() && o.zone == Zone::Exile
     }
 
     /// The effects that reach objects off the battlefield, in the order they apply.

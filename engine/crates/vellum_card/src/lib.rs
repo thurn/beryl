@@ -76,14 +76,16 @@ pub use cost::{
 pub use counter::CounterKind;
 pub use decision::DecisionKind;
 pub use definition::{
-    BESTOW_ENCHANT, CardDef, FACE_DOWN, FACE_DOWN_COPY, Face, FaceAbility, FaceIx, FlavorWord,
-    ObjectAbility, card, card_with_shape,
+    BESTOW_ENCHANT, CardDef, FACE_DOWN, FACE_DOWN_COPY, FACE_DOWN_WARD, FACE_DOWN_WARD_CARD,
+    FACE_DOWN_WARD_COPY, Face, FaceAbility, FaceIx, FlavorWord, ObjectAbility, card,
+    card_with_shape,
 };
 pub use effect::{
     Amount, Attacking, CastFace, CastTerms, Comparison, Condition, CopyChange, CopyException,
-    DieResult, Drawers, Effect, ExileMatch, Found, KeywordEffect, LibraryOrder, LibraryPosition,
-    LibraryRest, Objects, PermitStatus, Players, PreventSide, Prevention, PutOnto, Recipients,
-    Regeneration, Roll, SizedTokens, StackEffect, Stop, Taken, TargetChange, TimeOfDay,
+    DieResult, Drawers, Effect, ExileMatch, FaceDownWay, Found, KeywordEffect, LibraryOrder,
+    LibraryPosition, LibraryRest, Manifest, Objects, PermitStatus, Players, PreventSide,
+    Prevention, PutOnto, Recipients, Regeneration, Roll, SizedTokens, StackEffect, Stop, Taken,
+    TargetChange, TimeOfDay,
 };
 pub use filter::Filter;
 pub use ids::{Seat, TurnPhase, TurnStep, Zone, ZoneSet};

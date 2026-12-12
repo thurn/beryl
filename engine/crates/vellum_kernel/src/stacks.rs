@@ -10,7 +10,7 @@ use std::fmt::Debug;
 use std::hash::{Hash, Hasher};
 use std::num::NonZeroU64;
 
-use vellum_card::{FaceIx, Zone};
+use vellum_card::Zone;
 
 use crate::bitboard::Bitboard;
 use crate::fixed::Full;
@@ -463,7 +463,7 @@ impl<L: Layout> State<L> {
         for &slot in self.battlefield.iter() {
             let o = self.object(slot);
             if o.is_token()
-                && o.face != FaceIx::DOWN
+                && !o.face.is_face_down()
                 && o.attached_to.is_none()
                 && !excluded.contains(slot)
                 && may_stack(self, slot)

@@ -210,6 +210,11 @@ pub enum Filter {
     ///
     /// [CR 701.54e]: https://yawgatog.com/resources/magic-rules/#R70154e
     RingBearer(&'static Players),
+    /// Is a face-down permanent ([`crate::FaceIx::is_face_down`]): Ixidron's "face-down
+    /// creatures" and Expose the Culprit's "target face-down creature";
+    /// `Filter::Not(&Filter::FaceDown)` is Whisperwood Elemental's "face-up". A card in any
+    /// other zone than the battlefield never passes.
+    FaceDown,
 }
 
 impl Filter {
@@ -278,6 +283,7 @@ impl Filter {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::RingBearer(_)
+            | Filter::FaceDown
             | Filter::InZone(_) => false,
         }
     }
@@ -333,6 +339,7 @@ impl Filter {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::RingBearer(_)
+            | Filter::FaceDown
             | Filter::InZone(_) => false,
         }
     }
@@ -396,6 +403,7 @@ impl Filter {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::RingBearer(_)
+            | Filter::FaceDown
             | Filter::InZone(_) => None,
         }
     }
@@ -441,6 +449,7 @@ impl Filter {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::RingBearer(_)
+            | Filter::FaceDown
             | Filter::InZone(_) => None,
         }
     }
@@ -494,6 +503,7 @@ impl Filter {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::RingBearer(_)
+            | Filter::FaceDown
             | Filter::InZone(_) => false,
         }
     }
@@ -543,6 +553,7 @@ impl Filter {
             | Filter::PowerLessThanThis
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::FaceDown
             | Filter::InZone(_) => false,
             Filter::ManaValueAtMostX | Filter::HasChosenName => true,
             Filter::SameNameAs(objects) => objects.needs_a_resolution(),

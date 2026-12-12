@@ -214,6 +214,23 @@ pub enum CastingOption {
     /// [CR 702.174a]: https://yawgatog.com/resources/magic-rules/#R702174a
     /// [CR 702.174k]: https://yawgatog.com/resources/magic-rules/#R702174k
     Gift,
+    /// Megamorph ([CR 702.37b]), a variant of morph: "'Megamorph [cost]' means 'You may cast
+    /// this card as a 2/2 face-down creature with no text, no name, no subtypes, and no mana
+    /// cost by paying {3} rather than paying its mana cost' and 'As this permanent is turned
+    /// face up, put a +1/+1 counter on it if its megamorph cost was paid to turn it face up.' A
+    /// megamorph cost is a morph cost." The listed cost turns the permanent face up. Read with
+    /// [`CastingOption::face_down_cast`].
+    ///
+    /// [CR 702.37b]: https://yawgatog.com/resources/magic-rules/#R70237b
+    Megamorph(Cost),
+    /// Disguise ([CR 702.168a]): "'Disguise [cost]' means 'You may cast this card as a 2/2
+    /// face-down creature with ward {2}, no name, no subtypes, and no mana cost by paying {3}
+    /// rather than paying its mana cost.'" The spell's face is [`crate::FaceIx::DOWN_WARD`],
+    /// and the listed cost turns the permanent face up (see CR 702.168d). Read with
+    /// [`CastingOption::face_down_cast`].
+    ///
+    /// [CR 702.168a]: https://yawgatog.com/resources/magic-rules/#R702168a
+    Disguise(Cost),
 }
 
 /// The part of a granted escape cost that is not mana ([`CastingOption::Escape`]): "exile
@@ -304,6 +321,8 @@ pub enum OptionKind {
     Multikicker,
     Aftermath,
     Gift,
+    Megamorph,
+    Disguise,
 }
 
 /// When the ability a paid option supplies ([`CastingOption::trigger`]) triggers.
@@ -366,6 +385,8 @@ impl CastingOption {
             | CastingOption::Escape { .. }
             | CastingOption::Mutate { .. }
             | CastingOption::Morph(_)
+            | CastingOption::Megamorph(_)
+            | CastingOption::Disguise(_)
             | CastingOption::Fuse
             | CastingOption::Prototype { .. }
             | CastingOption::Miracle(_)
@@ -419,6 +440,8 @@ impl CastingOption {
             | CastingOption::Alternative { .. }
             | CastingOption::Escape { .. }
             | CastingOption::Morph(_)
+            | CastingOption::Megamorph(_)
+            | CastingOption::Disguise(_)
             | CastingOption::Fuse
             | CastingOption::Prototype { .. }
             | CastingOption::Miracle(_)
@@ -471,6 +494,8 @@ impl CastingOption {
             CastingOption::Bargain => CastingKind::Bargain,
             CastingOption::Gift => CastingKind::Gift,
             CastingOption::Morph(_)
+            | CastingOption::Megamorph(_)
+            | CastingOption::Disguise(_)
             | CastingOption::Fuse
             | CastingOption::Prototype { .. }
             | CastingOption::Emerge { .. }
@@ -486,6 +511,20 @@ impl CastingOption {
         })
     }
 
+    /// The cost that turns a permanent cast face down with this option face up, and the face
+    /// the spell has: [`crate::FaceIx::DOWN`] for morph and megamorph, and
+    /// [`crate::FaceIx::DOWN_WARD`] for disguise, which adds ward {2}. Every reader of a
+    /// face-down cast asks this, so the three keywords are one path.
+    pub const fn face_down_cast(&self) -> Option<(Cost, crate::FaceIx)> {
+        match *self {
+            CastingOption::Morph(cost) | CastingOption::Megamorph(cost) => {
+                Some((cost, crate::FaceIx::DOWN))
+            }
+            CastingOption::Disguise(cost) => Some((cost, crate::FaceIx::DOWN_WARD)),
+            _ => None,
+        }
+    }
+
     /// Which option this is, without its costs.
     pub const fn option_kind(self) -> OptionKind {
         match self {
@@ -498,6 +537,8 @@ impl CastingOption {
             CastingOption::Escape { .. } => OptionKind::Escape,
             CastingOption::Mutate { .. } => OptionKind::Mutate,
             CastingOption::Morph(_) => OptionKind::Morph,
+            CastingOption::Megamorph(_) => OptionKind::Megamorph,
+            CastingOption::Disguise(_) => OptionKind::Disguise,
             CastingOption::Fuse => OptionKind::Fuse,
             CastingOption::Prototype { .. } => OptionKind::Prototype,
             CastingOption::Dash(_) => OptionKind::Dash,
@@ -537,6 +578,8 @@ impl CastingOption {
                 | CastingOption::Escape { .. }
                 | CastingOption::Mutate { .. }
                 | CastingOption::Morph(_)
+                | CastingOption::Megamorph(_)
+                | CastingOption::Disguise(_)
                 | CastingOption::Miracle(_)
                 | CastingOption::Flashback { .. }
                 | CastingOption::Madness(_)
@@ -588,7 +631,9 @@ impl CastingOption {
             | CastingOption::Buyback(cost)
             | CastingOption::Entwine { cost, .. }
             | CastingOption::Multikicker(cost) => cost,
-            CastingOption::Morph(_) => ManaCost::generic(3),
+            CastingOption::Morph(_) | CastingOption::Megamorph(_) | CastingOption::Disguise(_) => {
+                ManaCost::generic(3)
+            }
             // The prototyped face's own mana cost is the spell's: nothing is added to it.
             CastingOption::Fuse
             | CastingOption::Prototype { .. }
@@ -625,6 +670,8 @@ impl CastingOption {
             | CastingOption::Warp(_)
             | CastingOption::Mutate { .. }
             | CastingOption::Morph(_)
+            | CastingOption::Megamorph(_)
+            | CastingOption::Disguise(_)
             | CastingOption::Fuse
             | CastingOption::Prototype { .. }
             | CastingOption::Miracle(_)

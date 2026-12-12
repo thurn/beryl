@@ -93,6 +93,7 @@ impl Effect {
                 | Effect::DiscardUpTo { .. }
                 | Effect::DiscardAtRandom { .. }
                 | Effect::Mill { .. }
+                | Effect::Manifest(_)
                 | Effect::Scry { .. }
                 | Effect::Surveil { .. }
                 | Effect::Explore(_)
@@ -242,6 +243,7 @@ impl Effect {
             | Effect::DiscardUpTo { .. }
             | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
+            | Effect::Manifest(_)
             | Effect::Scry { .. }
             | Effect::Surveil { .. }
             | Effect::Explore(_)

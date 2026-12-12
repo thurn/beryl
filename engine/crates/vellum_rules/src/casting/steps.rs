@@ -4,7 +4,7 @@
 //! Implements: CR 702.37c, CR 708.4
 
 use crate::bitboard::Bitboard;
-use crate::card::{CastingIx, CastingOption, FaceIx, Part, Prompt, Purpose, SpecIx, TargetSpec};
+use crate::card::{CastingIx, FaceIx, Part, Prompt, Purpose, SpecIx, TargetSpec};
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
 use crate::fixed::Full;
 use crate::ids::Seat;
@@ -105,7 +105,7 @@ pub(crate) fn begin_cast<L: Layout>(
     // CR 702.37c: "Put it onto the stack (as a face-down spell with the same characteristics)".
     // CR 708.4: "Objects that are cast face down are turned face down before they are put
     // onto the stack". The stack record carries only the public characteristics.
-    let down = (face == FaceIx::DOWN).then(|| s.who_knows(slot));
+    let down = face.is_face_down().then(|| s.who_knows(slot));
     // The player who casts a card from a shared library or graveyard takes it.
     event::move_one_by(s, t, sink, player, slot, Zone::Stack, Reason::Cast)?;
     let card = if let Some(knew) = down {
@@ -488,7 +488,7 @@ pub(super) fn finish<L: Layout>(
         costs,
     } = entry.item
     {
-        if face == FaceIx::DOWN
+        if face.is_face_down()
             && cfg!(debug_assertions)
             && let Some(def) = s.card_def(t, spell.slot)
         {
@@ -496,7 +496,7 @@ pub(super) fn finish<L: Layout>(
                 .front()
                 .casting
                 .iter()
-                .filter(|o| matches!(o, CastingOption::Morph(_)))
+                .filter(|o| o.face_down_cast().is_some())
             {
                 crate::coverage::hit(option);
             }

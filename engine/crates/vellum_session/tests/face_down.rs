@@ -154,7 +154,7 @@ fn morphs_hide_the_card_on_the_stack_and_in_saved_targets() {
     let mut recorded = None;
     vellum_scenario::visit(&CARDS, &SCENARIO, |t, s, d| {
         let obs = Observation::new(s, P1);
-        for entry in obs.stack().iter().filter(|e| e.face() == FaceIx::DOWN) {
+        for entry in obs.stack().iter().filter(|e| e.face().is_face_down()) {
             let slot = entry.spell().unwrap().slot;
             assert_eq!(obs.card(slot), None);
             assert_eq!(entry.card(), t.face_down_copy::<vellum_engine::Small>());
@@ -179,7 +179,7 @@ fn morphs_hide_the_card_on_the_stack_and_in_saved_targets() {
             .battlefield()
             .iter()
             .copied()
-            .filter(|&slot| s.object(slot).face() == FaceIx::DOWN)
+            .filter(|&slot| s.object(slot).face().is_face_down())
             .collect();
         assert_eq!(down.len(), 2);
         assert_hidden_face_down_permanents(t, obs);
@@ -219,7 +219,7 @@ fn morphs_hide_the_card_on_the_stack_and_in_saved_targets() {
 fn a_card_cast_face_down_through_a_mask_is_dealt_as_a_creature() {
     use vellum_cards::names::{ILLUSIONARY_MASK, LIGHTNING_BOLT, MOUNTAIN, PLAINS};
     use vellum_engine::DecisionKind;
-    use vellum_engine::card::{FaceIx, Types};
+    use vellum_engine::card::Types;
     use vellum_engine::rng::SplitMix64;
     use vellum_scenario::prelude::{ME, Resolve};
     use vellum_scenario::{P0, P1, Scenario};
@@ -259,13 +259,13 @@ fn a_card_cast_face_down_through_a_mask_is_dealt_as_a_creature() {
             let on_stack = s
                 .stack()
                 .iter()
-                .filter(|e| e.face() == FaceIx::DOWN)
+                .filter(|e| e.face().is_face_down())
                 .filter_map(vellum_engine::state::StackEntry::spell)
                 .map(|spell| (0, spell.slot));
             let on_battlefield = s
                 .battlefield()
                 .iter()
-                .filter(|&&slot| s.object(slot).face() == FaceIx::DOWN)
+                .filter(|&&slot| s.object(slot).face().is_face_down())
                 .map(|&slot| (1, slot));
             for (zone, slot) in on_stack.chain(on_battlefield).collect::<Vec<_>>() {
                 for _ in 0..16 {
@@ -296,7 +296,6 @@ fn assert_saved_face_down_target(
     table: &vellum_engine::GameTable,
     saved: &vellum_session::save::Chosen,
 ) {
-    use vellum_engine::card::FaceIx;
     use vellum_engine::state::{CastStep, Pending};
     use vellum_engine::{Opt, Replay, Scratch, Step, next};
     use vellum_scenario::Slots;
@@ -313,7 +312,7 @@ fn assert_saved_face_down_target(
                 panic!("the target choice must still be open");
             };
             let second = state.battlefield().iter().copied()
-                .filter(|&slot| state.object(slot).face() == FaceIx::DOWN).nth(1).unwrap();
+                .filter(|&slot| state.object(slot).face().is_face_down()).nth(1).unwrap();
             for (_, _, perturbation) in perturb::Perturbation::EACH {
                 let choice = perturb::with(perturbation, || saved.find(table, &state, &d))
                     .expect("the saved answer has the same target");

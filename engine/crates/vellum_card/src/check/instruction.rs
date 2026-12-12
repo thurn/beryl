@@ -492,6 +492,7 @@ impl Scope<'_> {
             | Effect::DiscardUpTo { .. }
             | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
+            | Effect::Manifest(_)
             | Effect::Scry { .. }
             | Effect::Surveil { .. }
             | Effect::Explore(_)

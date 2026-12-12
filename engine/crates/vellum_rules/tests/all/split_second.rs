@@ -175,9 +175,7 @@ fn a_face_down_creature_may_be_turned_face_up() {
     let face_down = (0..g.current().len())
         .map(|i| g.current().candidates.option(Choice(i as u16)))
         .find_map(|o| match o {
-            Some(o @ Opt::Cast { slot, face, .. })
-                if slot == morph && face == crate::facade::card::FaceIx::DOWN =>
-            {
+            Some(o @ Opt::Cast { slot, face, .. }) if slot == morph && face.is_face_down() => {
                 Some(o)
             }
             _ => None,

@@ -70,7 +70,7 @@ impl<L: Layout> State<L> {
         // it, but its face-down card stays hidden from those who didn't know it (see [CR 731.2e]):
         // "If a merged permanent contains face-up and face-down components, the permanent's
         // status is determined by its topmost component."
-        let hidden = top && self.object(onto.slot()).face == FaceIx::DOWN;
+        let hidden = top && self.object(onto.slot()).face.is_face_down();
         if hidden {
             let knew = self.who_knows(onto.slot());
             self.remember(onto.slot(), Memo::FaceDownUnder(knew))?;

@@ -6,7 +6,7 @@
 //! [CR 616.1]: https://yawgatog.com/resources/magic-rules/#R6161
 
 use vellum_card::effect::build::{create_tokens, draw, each_player, hand_of, win_game, you};
-use vellum_card::{Amount, Comparison, Condition, CounterKind};
+use vellum_card::{Amount, Comparison, Condition, CounterKind, FaceDownWay};
 
 use crate::facade::actions::destroy::destroy;
 use crate::facade::actions::manifest::manifest;
@@ -563,7 +563,7 @@ fn a_card_manifested_under_a_priest_is_exiled_face_up() {
     let priest = put(&t, &mut s, &mut x, p, "Test Priest");
     let card = library::top(&s, p, 1).sole().unwrap();
     with_game(&t, &mut s, &mut x, priest, |game, _| {
-        manifest(game, card, p).unwrap();
+        manifest(game, card, p, FaceDownWay::Manifest, true).unwrap();
     });
     assert_eq!(s.object(card).zone(), Zone::Exile);
     assert_eq!(s.who_knows(card), s.players());

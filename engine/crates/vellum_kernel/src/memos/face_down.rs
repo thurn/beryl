@@ -16,4 +16,14 @@ impl<L: Layout> State<L> {
     pub fn morphed(&self, slot: L::Slot) -> bool {
         self.memos.has(Kinds::MORPHED, slot, Memo::Morphed)
     }
+
+    /// Whether the permanent in `slot` is face down because it was manifested or cloaked, so
+    /// that it can be turned face up for its mana cost if its card is a creature card (see
+    /// CR 701.40b and CR 701.58b). Such a permanent remembers it ([`Memo::Manifested`]),
+    /// except one manifested by manifest dread, which remembers nothing; and so is any
+    /// face-down permanent that is not a face-down spell resolved ([`Memo::Morphed`]).
+    pub fn manifested(&self, slot: L::Slot) -> bool {
+        self.object(slot).face().is_face_down()
+            && (self.memos.has(Kinds::MORPHED, slot, Memo::Manifested) || !self.morphed(slot))
+    }
 }

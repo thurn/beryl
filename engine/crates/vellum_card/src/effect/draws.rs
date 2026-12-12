@@ -140,6 +140,7 @@ impl Effect {
             | Effect::MayPay { .. }
             | Effect::Meld(_)
             | Effect::Mill { .. }
+            | Effect::Manifest(_)
             | Effect::Modify { .. }
             | Effect::Mutate(_)
             | Effect::PermitCast { .. }

@@ -42,6 +42,7 @@ fn requires_basic(filter: Filter) -> bool {
         | Filter::Renowned
         | Filter::Unpaired
         | Filter::RingBearer(_)
+        | Filter::FaceDown
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
@@ -152,6 +153,7 @@ impl Effect {
             | Effect::DiscardUpTo { .. }
             | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
+            | Effect::Manifest(_)
             | Effect::Scry { .. }
             | Effect::Surveil { .. }
             | Effect::Explore(_)

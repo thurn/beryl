@@ -154,7 +154,7 @@ impl<L: Layout> State<L> {
         // mana cost." A spell on the stack used its chosen face above.
         if matches!(definition.shape, Shape::Split { .. })
             && o.zone != Zone::Stack
-            && o.face != FaceIx::DOWN
+            && !o.face.is_face_down()
         {
             return definition
                 .front()

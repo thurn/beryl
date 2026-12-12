@@ -399,7 +399,7 @@ pub(crate) fn name<L: Layout>(
     slot: L::Slot,
 ) -> Option<&'static str> {
     let face = match obs.object(slot).face() {
-        FaceIx::DOWN => FaceIx::FRONT,
+        face if face.is_face_down() => FaceIx::FRONT,
         face => face,
     };
     face_name(t, obs, slot, face)
@@ -429,7 +429,7 @@ fn owner_and_controller<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> (S
 
 /// Whether a face-up permanent is still counting down a paid impending cost.
 fn impending<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> bool {
-    obs.object(slot).face() != FaceIx::DOWN
+    !obs.object(slot).face().is_face_down()
         && obs.memos(slot).paid(CastingKind::Impending)
         && vellum_engine::UnsignedNumber::to_u64(obs.counters(slot).get(CounterKind::Time)) > 0
 }
@@ -487,7 +487,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         printing: None,
         other_face: obs.other_face_name(t, slot).map(str::to_owned),
         transformed: on_battlefield && is_transformed(t, obs, slot),
-        facing: if o.face() == FaceIx::DOWN {
+        facing: if o.face().is_face_down() {
             Facing::Down
         } else {
             Facing::Up
@@ -503,7 +503,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         damage: vellum_engine::Number::to_i64(o.damage()),
         counters: counter_views(obs, slot),
         // CR 702.26b: a phased-out permanent "does not exist", so it has no layer results.
-        saga_chapters: saga_chapters(t, obs, slot, o.on_battlefield() && o.face() != FaceIx::DOWN),
+        saga_chapters: saga_chapters(t, obs, slot, o.on_battlefield() && !o.face().is_face_down()),
         class_bars,
         types: CardType::ALL
             .iter()
@@ -605,7 +605,7 @@ fn class_bars<L: Layout>(
 ) -> Vec<LevelBar> {
     let face = obs.object(slot).face();
     if !on_battlefield
-        || face == FaceIx::DOWN
+        || face.is_face_down()
         || !t.can(vellum_engine::table::Capability::DesignatedAbilities)
     {
         return Vec::new();
@@ -654,7 +654,7 @@ fn really<L: Layout>(
 /// [CR 708.2a]: https://yawgatog.com/resources/magic-rules/#R7082a
 fn has_mana_ability<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> bool {
     let face = obs.object(slot).face();
-    face != FaceIx::DOWN
+    !face.is_face_down()
         && obs.card(slot).is_some_and(|card| {
             t.def(card)
                 .face(face)
@@ -698,7 +698,9 @@ fn characteristics<L: Layout>(
             });
         }
         t.def(obs.card(slot)?).face(object.face())
-    } else if object.zone() == Zone::Stack && object.face() == FaceIx::DOWN {
+    } else if object.zone() == Zone::Stack && object.face() == FaceIx::DOWN_WARD {
+        &vellum_engine::card::FACE_DOWN_WARD
+    } else if object.zone() == Zone::Stack && object.face().is_face_down() {
         &vellum_engine::card::FACE_DOWN
     } else {
         return None;

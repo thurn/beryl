@@ -28,6 +28,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::PutOntoBattlefield(PutOnto { objects, .. })
         | Effect::ReturnTransformed { cards: objects, .. }
         | Effect::PutIntoLibrary { objects, .. }
+        | Effect::Manifest(crate::Manifest { cards: objects, .. })
         | Effect::ShuffleInto { cards: objects, .. } => Some(objects),
         // Meld exiles this object, and the permanent it melds into is another object.
         // Cumulative upkeep, unpaid, sacrifices this permanent.

@@ -17,7 +17,7 @@ use vellum_card::render::{
     render_casting_option, render_chosen_modes, render_face_read, render_mode,
 };
 use vellum_card_store::STORE;
-use vellum_engine::card::{Amount, CastingOption, FaceAbility, FaceIx, Players, Subtype, Words};
+use vellum_engine::card::{Amount, FaceAbility, FaceIx, Players, Subtype, Words};
 use vellum_engine::state::{CastStep, Count, Flag, Pending, StackEntry};
 use vellum_engine::{CardId, GameTable, Layout, Observation, UnsignedNumber as _, Zone};
 use vellum_protocol::protocol::{is_activated_ability_paragraph, is_triggered_ability_paragraph};
@@ -233,7 +233,7 @@ pub(super) fn turn_face_up(t: &GameTable, card: impl CardId) -> Option<String> {
         .casting
         .iter()
         .copied()
-        .find(|option| matches!(option, CastingOption::Morph(_)))?;
+        .find(|option| option.face_down_cast().is_some())?;
     render_casting_option(def, FaceIx::FRONT, morph)
 }
 
@@ -251,7 +251,7 @@ pub(super) fn object_rules<L: Layout>(
     let (mut text, mut type_line) =
         changed.map_or((None, None), |(text, line)| (Some(text), Some(line)));
     if object.flags().has(Flag::Copy)
-        && object.face() != FaceIx::DOWN
+        && !object.face().is_face_down()
         && let Some(card) = obs.card(slot)
     {
         let copy = obs.shown().copiable(slot);
@@ -315,7 +315,7 @@ pub(super) fn granted_text<L: Layout>(
 ) -> Vec<String> {
     let object = obs.object(slot);
     if object.zone() != Zone::Battlefield
-        || object.face() == FaceIx::DOWN
+        || object.face().is_face_down()
         || obs.granted_ability(slot, 0).is_none()
     {
         return Vec::new();

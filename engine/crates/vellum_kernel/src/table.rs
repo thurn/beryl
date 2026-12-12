@@ -516,7 +516,7 @@ impl GameTable {
     pub fn face_subtypes(&self, card: impl CardId, face: FaceIx) -> GameSubtypes {
         match self.face_subtypes[card.index()].get(usize::from(face.get())) {
             Some(&subtypes) => subtypes,
-            None if face == FaceIx::DOWN => GameSubtypes::NONE,
+            None if face.is_face_down() => GameSubtypes::NONE,
             None => self
                 .subtypes
                 .of(self.def(card).face(face).subtypes.read(&Words::NONE)),

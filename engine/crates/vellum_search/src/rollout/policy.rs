@@ -312,6 +312,8 @@ impl<L: Layout> Policy<'_, L> {
                 | CastingOption::Mutate { .. } => 10,
                 // Miracle: the same spell, cheaper, as its card is drawn.
                 CastingOption::Morph(_)
+                | CastingOption::Megamorph(_)
+                | CastingOption::Disguise(_)
                 | CastingOption::Fuse
                 | CastingOption::Prototype { .. }
                 | CastingOption::Miracle(_)
@@ -588,7 +590,7 @@ impl<L: Layout> Policy<'_, L> {
                 let o = self.obs.object(slot);
                 self.obs.controller(slot) == who
                     && !o.is_tapped()
-                    && o.face() != FaceIx::DOWN
+                    && !o.face().is_face_down()
                     && self.obs.card(slot).is_some_and(|card| {
                         self.t
                             .def(card)

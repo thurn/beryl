@@ -19,7 +19,7 @@ impl<L: Layout> Copiable<L> {
     /// [CR 707.2]: https://yawgatog.com/resources/magic-rules/#R7072
     #[must_use]
     pub fn with_flipped_status(self, t: &GameTable, flipped: bool) -> Self {
-        if self.face != FaceIx::DOWN && self.shape(t) == Shape::Flip {
+        if !self.face.is_face_down() && self.shape(t) == Shape::Flip {
             self.turned(t, if flipped { FaceIx::BACK } else { FaceIx::FRONT })
         } else {
             self

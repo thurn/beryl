@@ -49,6 +49,7 @@ impl<L: Layout> Scene<'_, L> {
                 comparison.holds_wide(self.value(left)?.max(0), self.value(right)?.max(0))
             }
             Condition::Token(names) => self.is_a_token(names),
+            Condition::WasControlledBy(names, players) => self.was_controlled_by(names, players),
             // "If it's on the battlefield": of the ability's source, still the object it was
             // (see CR 400.7).
             Condition::OnBattlefield(names) => {
@@ -195,6 +196,18 @@ impl<L: Layout> Scene<'_, L> {
     /// information an ability that triggered on its leaving kept ([`State::last_known`])
     /// (see [CR 603.10a](https://yawgatog.com/resources/magic-rules/#R60310a)): "Some zone-change
     /// triggers look back in time."
+    /// "If you controlled it": an object the resolution moved is read from what it knew of it
+    /// as it left (see CR 608.2h), and one still where it was by who controls it now.
+    fn was_controlled_by(&self, names: Objects, players: &Players) -> bool {
+        let who = self.players(*players);
+        let mut moved = self.moved(names).peekable();
+        if moved.peek().is_some() {
+            return moved.all(|known| who.contains(known.controller));
+        }
+        let objects = self.objects(names);
+        !objects.is_empty() && objects.all(|slot| who.contains(self.s.controller(slot)))
+    }
+
     fn is_a_token(&self, names: Objects) -> bool {
         let objects = self.objects(names);
         if objects.is_empty() && names == Objects::This {

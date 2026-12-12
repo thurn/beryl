@@ -176,13 +176,13 @@ impl Obj {
         let controller = s.controller_or_owner(slot).unwrap_or(Seat::P0);
         let permanent = o.zone() == Zone::Battlefield;
         let public_name = |slot| {
-            if !legacy && s.object(slot).face() == FaceIx::DOWN {
+            if !legacy && s.object(slot).face().is_face_down() {
                 "Face-down card"
             } else {
                 s.name(t, slot)
             }
         };
-        let hidden = !legacy && o.face() == FaceIx::DOWN;
+        let hidden = !legacy && o.face().is_face_down();
         Obj {
             name: public_name(slot).to_owned(),
             zone: o.zone().into(),

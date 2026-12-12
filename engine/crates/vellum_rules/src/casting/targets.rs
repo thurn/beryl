@@ -175,6 +175,7 @@ pub(crate) fn player_matches(spec: &TargetSpec, player: Seat, you: Seat) -> bool
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::RingBearer(_)
+            | Filter::FaceDown
             | Filter::ManaValueIs(_)
             | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)
@@ -776,7 +777,7 @@ fn face_down_targets<L: Layout>(
     objects: Bitboard<L::Slot>,
 ) -> Bitboard<L::Slot> {
     if t.can(Capability::Morph) {
-        objects.filter(|slot| s.object(slot).face() == FaceIx::DOWN)
+        objects.filter(|slot| s.object(slot).face().is_face_down())
     } else {
         Bitboard::EMPTY
     }
