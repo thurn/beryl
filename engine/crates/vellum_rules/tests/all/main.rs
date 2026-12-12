@@ -93,6 +93,7 @@ mod events;
 mod every_creature_type;
 mod fight;
 mod finality;
+mod firebending;
 mod flashback;
 mod floating_triggers;
 mod free_play;

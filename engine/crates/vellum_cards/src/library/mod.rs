@@ -477,6 +477,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::exalted::SCENARIOS,
     ),
     (
+        "keywords::firebending",
+        keywords::firebending::SAGES,
+        keywords::firebending::SCENARIOS,
+    ),
+    (
         "keywords::flanking",
         keywords::flanking::CAVALRY,
         keywords::flanking::SCENARIOS,
