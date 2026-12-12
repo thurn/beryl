@@ -421,11 +421,8 @@ impl Show {
         self.table.rest(slot)
     }
 
-    /// Where the object in `slot` is drawn at `now`: where `pose` puts it, moved as the table
-    /// draws it by a row's slide, the tray's move and the box that shows it
-    /// (`Table::drawn_pose`). A mark, arrow or effect on a card goes with the card, instead of
-    /// staying where its track or its rest is while the card stands in a box or flies to the
-    /// tray.
+    /// Marks, arrows and effects follow the card through a row slide, a tray
+    /// move or a box placement. The underlying track only gives its base pose.
     fn drawn_pose(&self, slot: usize, now: u64) -> Option<Pose> {
         Some(self.table.drawn_pose(slot, self.pose(slot, now)?, now))
     }
@@ -554,8 +551,14 @@ impl Show {
 
     /// Advances the clock to `now`, ending each script whose time is up and starting the next,
     /// and writes the table as it is at `now`. `show_hands` controls whether either hand is
-    /// drawn. Allocates nothing.
-    pub fn frame_with_hands(&mut self, now: u64, show_hands: bool, builder: &mut FrameBuilder) {
+    /// drawn. A fallback floor appears only when the session has no image. Allocates nothing.
+    pub fn frame_with_floor(
+        &mut self,
+        now: u64,
+        show_hands: bool,
+        fallback: Option<u16>,
+        builder: &mut FrameBuilder,
+    ) {
         self.prepare(now);
         self.take_recompiled(now);
         // When the script before ended, so that the next starts then and not at a later frame.
@@ -618,6 +621,9 @@ impl Show {
         self.lit.advance(now);
         self.forget_ended(now);
         let Some(shown) = self.shown.as_ref().map(|update| &update.view) else {
+            if fallback.is_some() {
+                self.table.write_floor(fallback, builder);
+            }
             return;
         };
         let motion = self
@@ -640,7 +646,7 @@ impl Show {
                 .cloned(),
         );
         self.table.settle_cover(self.settled());
-        self.write_table(shown, motion, now, show_hands, builder);
+        self.write_table(shown, motion, now, show_hands, fallback, builder);
         // The view shown, its scripts played out, asks something other than priority, as the
         // web stage's `#prompt` says: the line from an ability to its source is hidden then.
         let prompt = self.settled()

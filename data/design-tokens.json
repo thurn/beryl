@@ -294,6 +294,64 @@
       }
     },
     "type_style": {
+      "AMETHYST_WORDMARK": {
+        "font": "Cinzel",
+        "weight": 515,
+        "size": 77,
+        "line_height": 1.1,
+        "letter_spacing": 0.04,
+        "note": "The wordmark on the main menu."
+      },
+      "AMETHYST_TITLE": {
+        "font": "Cinzel",
+        "weight": 520,
+        "size": 43,
+        "line_height": 1.1,
+        "letter_spacing": 0.02,
+        "note": "The fixed title of a menu page."
+      },
+      "AMETHYST_SECTION": {
+        "font": "Cinzel",
+        "weight": 560,
+        "size": 24,
+        "line_height": 1.2,
+        "note": "A section heading inside a scrolling menu."
+      },
+      "AMETHYST_ACTION": {
+        "font": "CrimsonPro",
+        "weight": 500,
+        "size": 34,
+        "line_height": 1.15,
+        "note": "A main menu action."
+      },
+      "AMETHYST_LABEL": {
+        "font": "CrimsonPro",
+        "weight": 450,
+        "size": 21,
+        "line_height": 1.2,
+        "note": "A wrapping menu row label."
+      },
+      "AMETHYST_VALUE": {
+        "font": "OpenSans",
+        "weight": 500,
+        "size": 16,
+        "line_height": 1.3,
+        "note": "A field or list value."
+      },
+      "AMETHYST_HELP": {
+        "font": "OpenSans",
+        "weight": 400,
+        "size": 15,
+        "line_height": 1.35,
+        "note": "Explanatory text in a menu."
+      },
+      "AMETHYST_BINDING": {
+        "font": "OpenSans",
+        "weight": 500,
+        "size": 14,
+        "line_height": 1.3,
+        "note": "A key or controller binding."
+      },
       "LIFE": {
         "font": "CrimsonPro",
         "weight": 700,
@@ -845,6 +903,30 @@
       }
     },
     "size": {
+      "AMETHYST_REFERENCE": {
+        "value": 708.75,
+        "note": "The card height at the reference desktop size of 1600 by 900."
+      },
+      "AMETHYST_TARGET": {
+        "value": 40,
+        "note": "The shortest side of a compact control."
+      },
+      "AMETHYST_GUTTER": {
+        "value": 16,
+        "note": "The minimum space around the card in portrait."
+      },
+      "AMETHYST_SHORT_GUTTER": {
+        "value": 8,
+        "note": "The minimum space around the card in landscape."
+      },
+      "AMETHYST_RADIUS": {
+        "value": 12,
+        "note": "The corner radius of the reference card."
+      },
+      "AMETHYST_HAIRLINE": {
+        "value": 1,
+        "note": "The silver rim of an Amethyst surface."
+      },
       "TURN_BANNER_RING_SIZE": {
         "value": 240,
         "note": "The circles of a turn announcement occupy the 240-point square of `.turn-banner-rings` in `ui/src/screens/styles/turn-banner.css`. The circles inside it use the 220-unit SVG view box from `ui/src/game/TurnBanner.tsx`."
@@ -1646,6 +1728,34 @@
       }
     },
     "color": {
+      "AMETHYST_PANEL": {
+        "value": "#171d28",
+        "note": "The ink blue base under the glass."
+      },
+      "AMETHYST_FIELD": {
+        "value": "#303849",
+        "note": "A raised control at rest."
+      },
+      "AMETHYST_SELECTION": {
+        "value": "#38256c",
+        "note": "The field behind a saved selection."
+      },
+      "AMETHYST_GLOW": {
+        "value": "#9775ff",
+        "note": "The violet light at an active edge."
+      },
+      "AMETHYST_HEADING": {
+        "value": "#d6c5ff",
+        "note": "Section headings and icons."
+      },
+      "AMETHYST_TEXT": {
+        "value": "#f4f2fa",
+        "note": "Text on the menu glass."
+      },
+      "AMETHYST_SILVER": {
+        "value": "#969db6",
+        "note": "The unlit rim of the card and its controls."
+      },
       "PANEL": {
         "color": "surface",
         "alpha": 224,
@@ -1935,6 +2045,34 @@
       }
     },
     "ratio": {
+      "AMETHYST_ASPECT": {
+        "value": 1.4,
+        "note": "The card is seven units high for every five units of width."
+      },
+      "AMETHYST_SHORT_HEADER": {
+        "value": 0.2,
+        "note": "Keep a fifth of the height for the wordmark when the body needs to scroll."
+      },
+      "AMETHYST_HEIGHT_CAP": {
+        "value": 0.7875,
+        "note": "The fraction of the desktop safe height available to a card."
+      },
+      "AMETHYST_ACTION_WIDTH": {
+        "value": 0.786,
+        "note": "The main actions span this fraction of the card width."
+      },
+      "AMETHYST_ACTION_HEIGHT": {
+        "value": 0.1,
+        "note": "The main action height relative to the card height."
+      },
+      "AMETHYST_ACTION_GAP": {
+        "value": 0.034,
+        "note": "The gap between actions relative to the card height."
+      },
+      "AMETHYST_MASTHEAD": {
+        "value": 0.375,
+        "note": "The fraction of the card above the first action on the main menu."
+      },
       "MANA_WHEEL_RADIUS": {
         "value": 1.15,
         "note": "The radius of the ring of button centers in button diameters. Adjacent square press targets stay separate."
@@ -2073,6 +2211,14 @@
       }
     },
     "shadow": {
+      "AMETHYST_PANEL": {
+        "value": "inset 0 1px 2px rgb(224 224 255 / 34%), 0 12px 32px rgb(0 0 0 / 60%)",
+        "note": "The inside bevel and shadow of a card."
+      },
+      "AMETHYST_FACE": {
+        "value": "inset 0 1px 1px rgb(255 255 255 / 18%), 0 4px 8px rgb(0 0 0 / 45%)",
+        "note": "The top edge and shadow of a raised control."
+      },
       "SECONDARY": {
         "value": "inset 0 1px 1px rgb(255 255 255 / 14%), 0 0 0 1px rgb(14 9 7 / 75%), 0 4px 8px rgb(0 0 0 / 35%)",
         "note": "An action button that is not the primary one: `.button-secondary` in `ui/src/design/components/buttons.css`, a soft highlight along its top edge inside, a dark hairline ring and a drop shadow below."
@@ -2219,6 +2365,14 @@
       }
     },
     "gradient": {
+      "AMETHYST_PANEL": {
+        "value": "linear-gradient(180deg, #252c3c, #171d28 40%, #101520 85%, #1b2030)",
+        "note": "The cool reflection on dark glass."
+      },
+      "AMETHYST_FACE": {
+        "value": "linear-gradient(180deg, #363e51, #282f40 48%, #1c2231 90%, #272b40)",
+        "note": "The face of a raised control."
+      },
       "PRIMARY": {
         "value": "linear-gradient(180deg, #e28322, #cc6f1c 12%, #b45e12 30%, #a7570f 48%, #ad5b10 60%, #c46a18 74%, #e08122 87%, #f6a83c 100%)",
         "note": "The primary action button's face: `.button-primary` in `ui/src/design/components/buttons.css`, deep amber darkest just above its middle and bright at its foot."

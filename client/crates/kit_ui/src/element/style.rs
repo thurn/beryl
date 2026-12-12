@@ -96,7 +96,7 @@ pub enum Overflow {
     ScrollY,
 }
 
-use kit_base::paint::{Border, Shadow};
+use kit_base::paint::{Border, MenuSurface, Shadow};
 
 /// An element's layout and look, with CSS's names.
 #[derive(Clone, Debug, PartialEq)]
@@ -202,6 +202,8 @@ pub struct Style {
     /// under the element's panel and only outside its border box; an inset one over the panel's
     /// fill, inside its padding box. An element with shadows and no panel still casts them.
     pub box_shadow: Vec<Shadow>,
+    /// An optional material for the menu light, independent of layout.
+    pub surface: Option<MenuSurface>,
     /// Box shadows added in place of the ordinary ones while the enabled parent control is
     /// hovered or focused. The child keeps its own bounds and does not take the pointer.
     pub parent_highlight_shadow: &'static [Shadow],
@@ -293,6 +295,7 @@ impl Default for Style {
             radius: 0.0,
             legend: false,
             box_shadow: Vec::new(),
+            surface: None,
             parent_highlight_shadow: &[],
             drop_shadow: Vec::new(),
             text: type_style::BODY,
@@ -368,6 +371,7 @@ macro_rules! optional_setters {
 }
 
 optional_setters! {
+    surface: MenuSurface,
     basis: f32,
     enter: Presence,
     leave: Presence,

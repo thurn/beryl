@@ -445,6 +445,20 @@ impl Table {
         self.write_tray_library(back, builder);
         self.write_abilities(view, motion, faces, (back, dress), builder);
         self.write_revealed(faces, (back, dress.now), revealed, builder);
+        self.write_floor(dress.tabletop, builder);
+        let ambient = &self.data().own.ambient;
+        super::ambient::write(
+            &self.camera,
+            self.layout.cloth.depth,
+            ambient,
+            dress.now,
+            builder,
+        );
+        self.write_tray_grids(builder);
+    }
+
+    /// The floor uses the same camera, shade and cloth before a game view arrives.
+    pub fn write_floor(&self, image: Option<u16>, builder: &mut FrameBuilder) {
         let cloth = self.layout.cloth;
         let cloth_transform = Affine3A::from_scale_rotation_translation(
             Vec3::new(
@@ -455,7 +469,7 @@ impl Table {
             glam::Quat::IDENTITY,
             Vec3::new(0.0, 0.0, -cloth.depth),
         );
-        let mut tabletop = dress.tabletop.map_or_else(
+        let mut tabletop = image.map_or_else(
             || Draw::tabletop(cloth_transform, [255; 4]),
             |layer| Draw::tabletop_image(cloth_transform, layer),
         );
@@ -463,9 +477,6 @@ impl Table {
             tabletop = tabletop.with_tabletop_shade(shade.centre, shade.radii);
         }
         builder.draw(Band::Opaque, tabletop);
-        let ambient = &self.data().own.ambient;
-        super::ambient::write(&self.camera, cloth.depth, ambient, dress.now, builder);
-        self.write_tray_grids(builder);
     }
 
     /// The object in `slot` as this frame draws it, its current record, and whether it is

@@ -35,6 +35,11 @@ impl Show {
         self.frame_with_hands(now, true, builder);
     }
 
+    /// Draws the current session without a fallback floor.
+    pub fn frame_with_hands(&mut self, now: u64, show_hands: bool, builder: &mut FrameBuilder) {
+        self.frame_with_floor(now, show_hands, None, builder);
+    }
+
     /// Draws `focused` as focused (`StateBits::FOCUSED` and focus ring) from the next frame, or
     /// no table target with `None`.
     pub fn set_focused(&mut self, focused: Option<Focused>) {
@@ -57,6 +62,7 @@ impl Show {
         motion: Option<Motion<'_>>,
         now: u64,
         show_hands: bool,
+        fallback: Option<u16>,
         builder: &mut FrameBuilder<'_>,
     ) {
         let data = self.table.data();
@@ -85,7 +91,7 @@ impl Show {
                 Some(Focused::Pile(index)) => Some(index),
                 _ => None,
             },
-            tabletop: self.tabletop,
+            tabletop: self.tabletop.or(fallback),
             hands_hidden: !show_hands,
         };
         let revealed = self.lit.open().iter().filter_map(|open| match open.span {

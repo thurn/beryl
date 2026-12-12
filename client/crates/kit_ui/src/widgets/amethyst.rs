@@ -1,0 +1,174 @@
+//! A front-facing menu card. The same measured box holds the page chrome,
+//! the scroll viewport and the interactive controls at every screen size.
+
+use crate::element::{Align, Element, Justify, Overflow, TextAlign, column, row, text};
+use crate::widgets::{button, screen::whole_window};
+use kit_base::geometry::Window;
+use kit_base::paint::MenuSurface;
+use kit_base::tokens::{color, gradient, ratio, shadow, size, space, type_style};
+use kit_base::typography::TypeStyle;
+
+/// The scroll position of this region belongs to the current menu page.
+pub const BODY: &str = "menu body";
+
+/// The outer rectangle is stable across pages, including pages with a footer.
+#[derive(Clone, Copy, Debug)]
+pub struct Card {
+    window: Window,
+    pub width: f32,
+    pub height: f32,
+    scale: f32,
+}
+
+impl Card {
+    /// Keep fractional points until layout has placed both sides of every edge.
+    #[must_use]
+    pub fn fit(window: Window, compact: bool) -> Self {
+        let safe = window.safe_rect();
+        let width = safe.width;
+        let height = safe.height;
+        let gutter = if width > height {
+            size::AMETHYST_SHORT_GUTTER
+        } else {
+            size::AMETHYST_GUTTER
+        };
+        let available = height - 2.0 * gutter;
+        let limit = if compact {
+            available
+        } else {
+            available.min(height * ratio::AMETHYST_HEIGHT_CAP)
+        };
+        let height = ((width - 2.0 * gutter) * ratio::AMETHYST_ASPECT)
+            .min(limit)
+            .max(0.0);
+        Self {
+            window,
+            width: height / ratio::AMETHYST_ASPECT,
+            height,
+            scale: height / size::AMETHYST_REFERENCE,
+        }
+    }
+
+    fn display_type(self, mut style: TypeStyle, minimum: f32) -> TypeStyle {
+        style.size = (style.size * self.scale).max(minimum);
+        style.letter_spacing *= self.scale;
+        style
+    }
+
+    /// A main action retains its accessible label when a translation needs
+    /// smaller lettering to fit the available width.
+    #[must_use]
+    pub fn action(self, label: &str) -> Element {
+        button(label)
+            .surface(MenuSurface::Button)
+            .style(self.display_type(type_style::AMETHYST_ACTION, type_style::AMETHYST_LABEL.size))
+            .padding(0.0)
+            .height((self.height * ratio::AMETHYST_ACTION_HEIGHT).max(size::AMETHYST_TARGET))
+            .min_width(0.0)
+            .shrink(0.0)
+            .radius(self.scale * size::AMETHYST_RADIUS / 2.0)
+            .background(color::AMETHYST_FIELD)
+            .background_image(vec![gradient::AMETHYST_FACE])
+            .border((color::AMETHYST_SILVER, size::AMETHYST_HAIRLINE))
+            .box_shadow(shadow::AMETHYST_FACE.to_vec())
+            .color(color::AMETHYST_TEXT)
+    }
+
+    /// A shorter header on small screens leaves space for four touch targets.
+    #[must_use]
+    pub fn home(self, title: &str, actions: [Element; 4]) -> Element {
+        let count = actions.len() as f32;
+        let free = (self.height - count * size::AMETHYST_TARGET).max(0.0);
+        let spaces = count + 1.0;
+        let gap = (self.height * ratio::AMETHYST_ACTION_GAP).min(free / (2.0 * spaces));
+        let top = (self.height * ratio::AMETHYST_MASTHEAD)
+            .min((free - spaces * gap).max(self.height * ratio::AMETHYST_SHORT_HEADER));
+        let inset = self.width * (1.0 - ratio::AMETHYST_ACTION_WIDTH) / 2.0;
+        let header = column()
+            .height(top - gap)
+            .justify_content(Justify::Center)
+            .padding(inset)
+            .child(
+                text(title)
+                    .style(self.display_type(type_style::AMETHYST_WORDMARK, 0.0))
+                    .color(color::AMETHYST_TEXT)
+                    .text_align(TextAlign::Center)
+                    .fit(true)
+                    .min_width(0.0),
+            );
+        let mut body = column().gap(gap).children(actions);
+        body.style.padding = [gap, inset, gap, inset];
+        self.assemble(header, body, None)
+    }
+
+    /// The close control and the space opposite it have the same width, so
+    /// the title remains centered even when it has to fit a long translation.
+    #[must_use]
+    pub fn header(self, title: &str, close: Element) -> Element {
+        let side = size::ICON_BUTTON.max(size::AMETHYST_TARGET);
+        row()
+            .align_items(Align::Center)
+            .padding(space::S)
+            .child(row().width(side).shrink(0.0))
+            .child(
+                text(title)
+                    .style(self.display_type(
+                        type_style::AMETHYST_TITLE,
+                        type_style::AMETHYST_SECTION.size,
+                    ))
+                    .text_align(TextAlign::Center)
+                    .color(color::AMETHYST_TEXT)
+                    .fit(true)
+                    .min_width(0.0)
+                    .grow(1.0)
+                    .basis(0.0),
+            )
+            .child(
+                close
+                    .width(side)
+                    .height(side)
+                    .shrink(0.0)
+                    .surface(MenuSurface::Button)
+                    .background(color::AMETHYST_FIELD)
+                    .box_shadow(shadow::AMETHYST_FACE.to_vec())
+                    .color(color::AMETHYST_HEADING),
+            )
+    }
+
+    /// Only the body scrolls. Its padding leaves space for shadows and
+    /// navigation rings inside the clip.
+    #[must_use]
+    pub fn assemble(self, header: Element, body: Element, footer: Option<Element>) -> Element {
+        let body = body
+            .name(BODY)
+            .overflow(Overflow::ScrollY)
+            .min_height(0.0)
+            .grow(1.0)
+            .shrink(1.0)
+            .basis(0.0);
+        let panel = column()
+            .name("menu")
+            .width(self.width)
+            .height(self.height)
+            .shrink(0.0)
+            .surface(MenuSurface::Panel)
+            .radius(self.scale * size::AMETHYST_RADIUS)
+            .background(color::AMETHYST_PANEL)
+            .background_image(vec![gradient::AMETHYST_PANEL])
+            .box_shadow(shadow::AMETHYST_PANEL.to_vec())
+            .border((color::AMETHYST_SILVER, size::AMETHYST_HAIRLINE))
+            .child(header.shrink(0.0))
+            .child(body)
+            .children(footer.map(|element| element.shrink(0.0)));
+        let safe = self.window.safe_area;
+        let mut root = column()
+            .name("start")
+            .background([0; 4])
+            .border(([0; 4], 0.0))
+            .align_items(Align::Center)
+            .justify_content(Justify::Center)
+            .child(panel);
+        root.style.padding = [safe.top, safe.right, safe.bottom, safe.left];
+        whole_window(self.window.size, root)
+    }
+}

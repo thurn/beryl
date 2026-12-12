@@ -51,6 +51,9 @@ impl Client {
         let counted = visible && !self.guided_start() && self.features.viewer().open().is_none();
         let manual = self.features.screen == Screen::Table;
         let card = self.data().card.size();
+        // Tideglass Observatory is the third image in the shipped table array.
+        // A session's own table always takes precedence over this menu background.
+        let floor = self.menu_page().map(|_| 2);
         let mut builder = FrameBuilder::new(&mut self.frame, self.tier, card);
         // The flat layer is placed for the table's camera, so the frame takes it even when no
         // game view writes the table, as on the start screen (the "layer drawn" check).
@@ -58,7 +61,7 @@ impl Client {
         builder.sounds(self.features.update_table(RefusalSound));
         let show_hands = self.features.sheet != Some(Sheet::Analytics);
         self.show
-            .frame_with_hands(table_now, show_hands, &mut builder);
+            .frame_with_floor(table_now, show_hands, floor, &mut builder);
         // The frame may have played its scripts out, which opens the layer (`PromptCover`).
         let covers = self.show.table().prompt_covers();
         // Elements anchored to a card, an ability or a player stand where the table drew it.
@@ -102,14 +105,7 @@ impl Client {
         };
         let plane = table.camera().screen_plane();
         let orbs = visible && !manual;
-        // Under the bug report the screen is written as open as it was when the report froze
-        // it (`table_open`), so a prompt that still waited for the table then stays out of the
-        // picture while the rest of the screen, such as the life orbs, stays in it.
-        let open = if reporting {
-            self.features.bug().screen_open
-        } else {
-            self.features.layer_open
-        };
+        let open = layer_open(&self.features, reporting);
         self.layer
             .write_with(&mut builder, &plane, open, Some(&layers), |builder| {
                 draw_orb_effects(&self.show, &self.features, (table_now, orbs), builder);
@@ -274,4 +270,13 @@ fn update_hud_features(
         tuning: table.data().hud,
         hangs_from: table.combat_banner_point(),
     });
+}
+
+/// The bug report freezes the screen. Keep hidden prompts hidden until play resumes.
+fn layer_open(features: &features::Features, reporting: bool) -> bool {
+    if reporting {
+        features.bug().screen_open
+    } else {
+        features.layer_open
+    }
 }

@@ -35,4 +35,4 @@ pub enum MenuAction {
 }
 
 /// Name of the scrollable region whose position follows the current page.
-pub const BODY: &str = "menu body";
+pub use kit_ui::widgets::amethyst::BODY;

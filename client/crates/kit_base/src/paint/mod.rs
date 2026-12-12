@@ -10,6 +10,16 @@ use glam::Vec2;
 
 pub use decoration::{Border, DropLayer, DropLayers, MOST_DROP_SHADOWS, Shadow};
 
+/// The material of a raised menu surface. Ordinary interface elements leave
+/// this unset and keep their normal paint and lighting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuSurface {
+    Panel,
+    Button,
+    Field,
+    Popup,
+}
+
 /// A gradient length: logical points, or a percentage of a length the gradient gives it (the
 /// gradient line's for a stop, the box's side for a radial gradient's size or centre).
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -378,3 +378,26 @@ fn a_child_overflowing_a_box_that_does_not_clip_takes_presses_where_it_is_drawn(
     let (pressed, ..) = layer.press_at(centre, true).expect("the press reaches it");
     assert_eq!(pressed, id);
 }
+
+#[test]
+fn scrolling_the_card_keeps_the_heading_and_footer_in_place() {
+    use kit_ui::widgets::amethyst::{BODY, Card};
+
+    let card = Card::fit(window(), false);
+    let mut layer = layer();
+    let rows = column().children((0..20).map(|n| card.action(&format!("Item {n}"))));
+    layer.show(Some(card.assemble(
+        region("title").height(60.0),
+        rows,
+        Some(card.action("Done")),
+    )));
+    let before = write(&mut layer);
+    let (body, [_, top, _, height]) = find(&before, Role::Region, BODY);
+    assert!(layer.scroll(body, Vec2::new(0.0, 10_000.0)));
+    let after = write(&mut layer);
+    for (role, name) in [(Role::Region, "title"), (Role::Button, "Done")] {
+        assert_eq!(find(&before, role, name), find(&after, role, name));
+    }
+    let [_, last, _, h] = find(&after, Role::Button, "Item 19").1;
+    assert!(last >= top && close(last + h, top + height));
+}

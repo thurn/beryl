@@ -539,3 +539,78 @@ fn closing_the_bug_report_sends_nothing() {
     assert!(saves(&mut page).is_empty());
     assert!(page.try_find("region \"bug report\"").is_err());
 }
+
+#[test]
+fn menu_card_preserves_its_shape_and_touch_targets_across_rotation_and_insets() {
+    use app_client::settings::FontScale;
+
+    let portrait = Size {
+        width: 393.0,
+        height: 780.0,
+    };
+    let landscape = Size {
+        width: 780.0,
+        height: 360.0,
+    };
+    let wide = Size {
+        width: 1600.0,
+        height: 900.0,
+    };
+    let notch = Insets {
+        left: 44.0,
+        bottom: 21.0,
+        ..Insets::default()
+    };
+    let mut page = page_in(
+        vec![
+            FixtureMessage::response(LIST_AGENTS, &agents()),
+            FixtureMessage::Event {
+                event: app_client::driver::OPEN.to_owned(),
+                payload: "amethyst".into(),
+            },
+        ],
+        portrait,
+        SAFE,
+    )
+    .with_font_scale(FontScale::Percent150);
+    for (size, safe, width, height) in [
+        (portrait, SAFE, 361.0, 505.0),
+        (landscape, Insets::default(), 246.0, 344.0),
+        (landscape, notch, 231.0, 323.0),
+        (wide, Insets::default(), 506.0, 709.0),
+    ] {
+        page.resize(game_table::table::Window {
+            size,
+            safe_area: safe,
+            scale: 1.0,
+            size_class: None,
+        });
+        page.still();
+        // Generic layout checks do not inspect the floor under a menu
+        // before the host has supplied a game view.
+        assert!(
+            page.frame().draws.iter().any(|draw| {
+                draw.texture_array() == kit_frame::frame::TextureArray::TableImages
+            })
+        );
+        let card = page.find("region \"menu\"").rect();
+        assert!(inside_of(card, size, safe));
+        assert!(
+            (card.width - width).abs() <= 1.0 && (card.height - height).abs() <= 1.0,
+            "{card:?} in {size:?}"
+        );
+        assert!((card.width * 1.4 - card.height).abs() <= 1.0);
+        assert!((card.x * 2.0 + card.width - size.width - safe.left + safe.right).abs() <= 1.0);
+        assert!((card.y * 2.0 + card.height - size.height - safe.top + safe.bottom).abs() <= 1.0);
+        let mut bottom = card.y;
+        for name in ["Single Player", "Multiplayer", "Settings", "About"] {
+            let target = page.find(&format!("button \"{name}\"")).rect();
+            assert!(target.width >= 40.0 && target.height >= 40.0, "{target:?}");
+            assert!(target.y >= bottom && target.x >= card.x);
+            assert!(target.x + target.width <= card.x + card.width);
+            bottom = target.y + target.height;
+            assert!(bottom <= card.y + card.height);
+        }
+        assert_eq!(layout_faults(&mut page), Vec::<String>::new(), "{size:?}");
+    }
+}

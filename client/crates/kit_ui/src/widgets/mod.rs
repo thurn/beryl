@@ -2,6 +2,7 @@
 //! file, each returning an element with the role and name the agent interface finds it by.
 //! Screens build themselves from these, so a widget looks and behaves the same everywhere.
 
+pub mod amethyst;
 mod button;
 pub mod card_chooser;
 mod check;
