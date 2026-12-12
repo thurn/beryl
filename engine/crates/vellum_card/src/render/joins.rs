@@ -141,6 +141,13 @@ pub(super) fn joined_by_and(before: &Effect, after: &Effect) -> bool {
             },
             Effect::Exile(_)
         ) | (
+            // "Create a tapped 4/4 Beast creature token and untap this creature."
+            Effect::CreateTappedTokens {
+                player: Players::You,
+                ..
+            },
+            Effect::Untap(Objects::This)
+        ) | (
             Effect::ReturnToHand(Objects::This),
             Effect::Venture {
                 player: Players::You

@@ -752,6 +752,13 @@
       ]
     }
   ],
+  "Baloth Prime": [
+    {
+      "published_at": "2025-07-25",
+      "hash": "ae4bd11cad9b",
+      "covered": "Trigger::sacrifices"
+    }
+  ],
   "Balustrade Spy": [
     {
       "published_at": "2017-11-17",
@@ -4385,6 +4392,131 @@
     }
   ],
   "Hedge Maze": [],
+  "Heliod, Sun-Crowned": [
+    {
+      "published_at": "2020-01-24",
+      "hash": "dad50ca08b91",
+      "scenario": [
+        "one lifelinker blocked by two creatures gives Heliod one trigger"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "5e465238c069",
+      "scenario": [
+        "Heliod keeps its counters while it is not a creature"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "0003221fb477",
+      "untestable": "The ruling is about a creature-enters trigger seeing the God before its own devotion counts. The devotion condition is evaluated on the battlefield by the layer system, so no card with an enters-the-battlefield observer in this card's scenarios could differ."
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "38efdedfcf53",
+      "scenario": [
+        "Heliod keeps its counters while it is not a creature"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "abd9465970d0",
+      "scenario": [
+        "a hybrid mana symbol counts toward Heliod's devotion once"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "b9a5711c49f3",
+      "untestable": "None of Heliod's abilities depends on devotion as it resolves; only the static ability reads devotion, and it does so continuously (see the devotion scenarios)."
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "d2a5545405ca",
+      "untestable": "Two-Headed Giant is not a supported format."
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "ee1e24df3cea",
+      "untestable": "Keywords are a set, so a second instance of lifelink cannot exist and cannot change anything."
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "30a8d4a7ad43",
+      "scenario": [
+        "Heliod with devotion 4 is not a creature and loses the God type"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "ce90a3398699",
+      "untestable": "Devotion counts mana symbols in mana costs only; no card text is ever read by the devotion count, so there is nothing to place in a scenario."
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "1c28efd8474c",
+      "scenario": [
+        "one lifelinker blocked by two creatures gives Heliod one trigger"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "674b04279a29",
+      "untestable": "The scenario action `creature` reads the battlefield only. The condition is a battlefield-only layer effect (CR 700.5 devotion applies on the battlefield), and Heliod is a creature card in a hand because card types come from the printed card there."
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "ec487d397273",
+      "untestable": "Needs an Aura that is put on an opponent's permanent and has a white mana symbol; no such card is implemented yet."
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "2f23634db9b6",
+      "scenario": [
+        "Heliod with devotion 5 is a 5/5 creature",
+        "Heliod with devotion 4 is not a creature and loses the God type"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "38170573245b",
+      "scenario": [
+        "a white permanent dying in combat takes Heliod out of the attack"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "e3423b0b2f2b",
+      "covered": "phrases::not_creature_below_devotion"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "9f3879e10ba1",
+      "untestable": "Replacement effects that affect creatures entering need a card with such an effect; the condition is not evaluated until the God is on the battlefield."
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "b422b22cd9fc",
+      "scenario": [
+        "one lifelinker blocked by two creatures gives Heliod one trigger",
+        "two lifelinkers dealing damage give Heliod two triggers"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "f129e103f9e8",
+      "untestable": "Heliod's trigger is the same life-gain trigger as Ajani's Pridemate's, and that card's scenario 'Ajani's Pridemate dealt lethal damage as you gain life dies without its counter' shows the creature dying before the counter. A scenario here would need a second card to deal the damage."
+    },
+    {
+      "published_at": "2023-07-28",
+      "hash": "b1cb4085adb6",
+      "scenario": [
+        "one lifelinker blocked by two creatures gives Heliod one trigger",
+        "two lifelinkers dealing damage give Heliod two triggers"
+      ]
+    }
+  ],
   "Helm of Awakening": [
     {
       "published_at": "2004-10-04",
