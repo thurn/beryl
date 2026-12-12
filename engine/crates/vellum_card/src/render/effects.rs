@@ -118,11 +118,12 @@ impl Ctx {
             Effect::Fight(first, second) => {
                 let first = self.objects(first);
                 // A target an earlier "choose" clause named: "fight that creature".
-                let second = match second {
-                    Objects::Target(n) if self.mentioned.get(n.index()) == Some(&true) => {
-                        "that creature".to_owned()
-                    }
-                    other => self.objects(other),
+                let named_before = matches!(second, Objects::Target(n)
+                    if self.mentioned.get(n.index()) == Some(&true));
+                let second = if named_before {
+                    "that creature".to_owned()
+                } else {
+                    self.objects(second)
                 };
                 // Inside a "may", "[player] may have" goes before the bare verb: "you may have
                 // this creature fight that creature".
