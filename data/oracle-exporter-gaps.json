@@ -1390,5 +1390,17 @@
     "card": "Sylvan Caryatid",
     "scenario": "generated 3: cast Wetland Sambar paying beside Plains",
     "gap": "Forge's AI taps Sylvan Caryatid for a color other than the {G} that Wetland Sambar needs beside a Plains, so it does not cast the creature."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Ransom Note",
+    "scenario": "Cloaking makes a 2/2 with ward {2} that counters an unpaid bolt",
+    "gap": "XMage asks the bolt's caster whether to pay the cloaked permanent's ward {2} even when they cannot pay. Vellum asks nothing (CR 118.3) and its ward trigger resolves between two recorded positions, so the exporter never sees that trigger on the stack and has no answer to XMage's extra choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Ransom Note",
+    "scenario": "A cloaked card has ward {2}, which counters an unpaid bolt",
+    "gap": "XMage asks the bolt's caster whether to pay the cloaked permanent's ward {2} even when they cannot pay. Vellum asks nothing (CR 118.3) and its ward trigger resolves between two recorded positions, so the exporter never sees that trigger on the stack and has no answer to XMage's extra choice."
   }
 ]
