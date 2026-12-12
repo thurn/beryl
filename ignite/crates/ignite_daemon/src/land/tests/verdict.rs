@@ -578,7 +578,7 @@ fn a_reported_regression_gets_its_culprit_after_the_search() {
     );
     let body = ticket.body;
     assert!(body.contains(&format!("first bad {first_bad}, last good {last_good}")));
-    assert!(body.contains(&CulpritSearch::Bisected { runs: 1 }.words()));
+    assert!(body.contains(&CulpritSearch::Bisected { runs: 2 }.words()));
 }
 
 #[test]

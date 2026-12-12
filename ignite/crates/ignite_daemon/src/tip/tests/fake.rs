@@ -28,6 +28,9 @@ pub(super) type Run = (MachineId, Commit, Vec<CheckName>, bool);
 pub(super) struct FakeWork {
     pub(super) checks: Mutex<HashMap<Commit, Vec<TipCheck>>>,
     pub(super) outcomes: Mutex<HashMap<(Commit, CheckName), Outcome>>,
+    /// Outcomes a run that may reuse the cache returns in place of `outcomes`, as when a result
+    /// stored for the same input hash at another commit answers it.
+    pub(super) cached_outcomes: Mutex<HashMap<(Commit, CheckName), Outcome>>,
     pub(super) landings: Mutex<Vec<TipLanding>>,
     pub(super) exact_landing_ranges: Mutex<bool>,
     /// Commits with no kept check listing, even though a fresh listing is available.
@@ -129,6 +132,15 @@ impl FakeWork {
 
     pub(super) fn set_outcome(&self, at: &Commit, check: &CheckName, outcome: Outcome) {
         self.outcomes
+            .lock()
+            .unwrap()
+            .insert((at.clone(), check.clone()), outcome);
+    }
+
+    /// Makes a run at `at` that may reuse the cache report `outcome` for `check`, while an
+    /// uncached run reports what [`FakeWork::set_outcome`] set.
+    pub(super) fn set_cached_outcome(&self, at: &Commit, check: &CheckName, outcome: Outcome) {
+        self.cached_outcomes
             .lock()
             .unwrap()
             .insert((at.clone(), check.clone()), outcome);
@@ -446,17 +458,13 @@ impl FakeWork {
             .unwrap()
             .push((ctx.machine.clone(), at.clone(), checks.to_vec(), rerun));
         let listed = self.listed(at);
-        let outcomes = self.outcomes.lock().unwrap();
         let mut runs = Vec::new();
         for check in checks {
             if let Some(unbuilt) = self.failed_product(ctx, at, check, &listed) {
                 runs.extend(unbuilt);
                 continue;
             }
-            let outcome = outcomes
-                .get(&(at.clone(), check.clone()))
-                .copied()
-                .unwrap_or(Outcome::Pass);
+            let outcome = self.outcome(at, check, rerun);
             let listed = listed.iter().find(|c| c.runnable && c.check == *check);
             if let Some(listed) = listed
                 && matches!(outcome, Outcome::Pass | Outcome::Fail)
@@ -511,6 +519,18 @@ impl FakeWork {
 }
 
 impl FakeWork {
+    /// The scripted outcome of `check` at `at`: a cached one unless `rerun`, then a run's, then
+    /// a pass.
+    fn outcome(&self, at: &Commit, check: &CheckName, rerun: bool) -> Outcome {
+        let key = (at.clone(), check.clone());
+        let cached = (!rerun)
+            .then(|| self.cached_outcomes.lock().unwrap().get(&key).copied())
+            .flatten();
+        cached
+            .or_else(|| self.outcomes.lock().unwrap().get(&key).copied())
+            .unwrap_or(Outcome::Pass)
+    }
+
     /// The runs of `check` when the build of its product (see [`FakeWork::products`]) fails at
     /// `at`, or `None` when it has none or it builds.
     fn failed_product(

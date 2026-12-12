@@ -100,7 +100,7 @@ use ignite_core::traits::Result;
 use crate::checks::Scoring;
 use crate::server::Context;
 
-pub(crate) use bisect::bisect;
+pub(crate) use bisect::{Fresh, bisect};
 #[cfg(test)]
 pub(crate) use candidate::CHECKING_GRACE_S;
 pub(crate) use culprit::with_culprit;

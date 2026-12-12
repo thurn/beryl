@@ -3850,6 +3850,13 @@ and what each commit changed:
   outside the repository, so the regression names no culprit and links no
   landing. If that run is incomplete, the oldest landing is still named, and the
   ticket says the last verified commit was not confirmed to pass.
+- A probe may reuse a result cached for an input hash that an older commit
+  shared, so a pass it reports can be wrong. So a search that ran the check and
+  narrowed to one landing runs it once more at the commit just before that
+  landing, ignoring cached results, and that run counts toward the 10. In the
+  case above that commit is the last verified commit, and the run there is this
+  run. If the uncached run fails at a later commit, the regression names no
+  culprit, and its range ends at that commit.
 - The unit of blame is one landing, which is one ticket's commits. A commit that
   no landing recorded, such as a push by hand, is a landing of its own.
 - The regression ticket says how the search ended: the only candidate with

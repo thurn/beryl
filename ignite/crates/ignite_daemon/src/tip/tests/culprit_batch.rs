@@ -84,7 +84,7 @@ fn co_failing_checks_share_one_probe_per_commit() {
         assert_eq!(report.first_bad, c2);
         assert_eq!(report.last_good, c1);
         assert_eq!(report.caused_by, Some(ticket("tk.1")));
-        assert_eq!(report.search, Some(CulpritSearch::Bisected { runs: 2 }));
+        assert_eq!(report.search, Some(CulpritSearch::Bisected { runs: 3 }));
     }
     // Count how many times each probe commit was checked out after the initial tip run.
     let probe_calls = |at: &Commit| {
@@ -106,7 +106,11 @@ fn co_failing_checks_share_one_probe_per_commit() {
         "master probed once for all 4 checks"
     );
     assert_eq!(probe_calls(&c2), 1, "c2 probed once for all 4 checks");
-    assert_eq!(probe_calls(&c1), 1, "c1 probed once for all 4 checks");
+    assert_eq!(
+        probe_calls(&c1),
+        2,
+        "c1 probed once from the cache and once uncached for all 4 checks"
+    );
 }
 
 /// Co-failing checks in the same family whose culprits differ still each find their own culprit
@@ -155,7 +159,9 @@ fn co_failing_checks_with_different_culprits_each_find_their_own() {
         .into_iter()
         .filter(|(_, at, _, _)| at == &c2)
         .count();
-    assert_eq!(c2_probes, 1, "c2 probed once and reused for second check");
+    // One cached probe for both checks, then one uncached run before the first check's culprit,
+    // which the second check's search reuses.
+    assert_eq!(c2_probes, 2, "c2 probed once and reused for second check");
 }
 
 /// A check already open as a regression on the hub is not re-bisected on another machine or a

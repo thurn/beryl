@@ -7,12 +7,28 @@
 //! checks already failed at `good`, and the search blamed a landing that changed two of
 //! Ignite's own test files. So before blaming the oldest landing of such a range, the search
 //! runs the check once at `good` ([`confirm_good`]).
+//!
+//! A bisection's blame rests the same way on the run that passed at the commit just before the
+//! culprit, and a probe may reuse a result cached for an input hash that an older commit shared.
+//! On 2026-12-11 such a pass bounded three searches, which named a landing that broke none of
+//! the checks: one of them failed on two machines at that very commit. So a search that narrows
+//! to one landing by running the check also runs it at the commit before that landing, ignoring
+//! cached results, and names no culprit when that run fails.
 
 use ignite_core::ids::Commit;
 use ignite_core::protocol::Outcome;
 use ignite_core::tipround::CulpritSearch;
 
 use super::{Culprit, MAX_RUNS, TipLanding, touches};
+
+/// Whether a probe must run the check again, ignoring any result cached for its input hash.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fresh {
+    /// A cached result for the same inputs answers the probe.
+    Cached,
+    /// The check runs on this machine whatever the cache holds.
+    Uncached,
+}
 
 /// The first bad commit a previous check in the same round narrowed to. Checks that fail
 /// together often share one culprit, so probing that boundary first avoids repeating a full
@@ -28,7 +44,7 @@ pub(crate) fn bisect(
     landings: &[TipLanding],
     inputs: &[String],
     good: &Commit,
-    probe: impl FnMut(&Commit) -> Option<Outcome>,
+    probe: impl FnMut(&Commit, Fresh) -> Option<Outcome>,
 ) -> Option<Culprit> {
     bisect_with_hint(landings, inputs, good, None, probe)
 }
@@ -61,13 +77,13 @@ impl<'a> SearchBounds<'a> {
     fn probe_at(
         &mut self,
         pos: usize,
-        probe: &mut impl FnMut(&Commit) -> Option<Outcome>,
+        probe: &mut impl FnMut(&Commit, Fresh) -> Option<Outcome>,
     ) -> Option<Outcome> {
         let Some(at) = self.after(pos) else {
             self.stopped = Some("a landing in the range has no commits".to_owned());
             return None;
         };
-        let outcome = probe(&at);
+        let outcome = probe(&at, Fresh::Cached);
         self.runs += 1;
         match outcome {
             Some(Outcome::Pass | Outcome::Flaky) => self.low = pos,
@@ -83,7 +99,7 @@ impl<'a> SearchBounds<'a> {
         outcome
     }
 
-    fn try_hint(&mut self, hint: &CulpritHint, probe: &mut impl FnMut(&Commit) -> Option<Outcome>) {
+    fn try_hint(&mut self, hint: &CulpritHint, probe: &mut impl FnMut(&Commit, Fresh) -> Option<Outcome>) {
         let Some(idx) = self
             .candidates
             .iter()
@@ -115,7 +131,7 @@ pub(super) fn bisect_with_hint(
     inputs: &[String],
     good: &Commit,
     hint: Option<&CulpritHint>,
-    mut probe: impl FnMut(&Commit) -> Option<Outcome>,
+    mut probe: impl FnMut(&Commit, Fresh) -> Option<Outcome>,
 ) -> Option<Culprit> {
     if landings.is_empty() {
         return None;
@@ -165,11 +181,21 @@ pub(super) fn bisect_with_hint(
             _ => break,
         }
     }
+    let first_suspect = candidates[bounds.low];
+    let last_good = match first_suspect.checked_sub(1) {
+        Some(previous) => landings[previous].last().cloned(),
+        None => Some(good.clone()),
+    };
     let mut unconfirmed = None;
-    if unexplained && bounds.stopped.is_none() && bounds.low == 0 && bounds.high == 1 {
-        match confirm_good(&mut bounds, good, &mut probe) {
+    let narrowed = bounds.stopped.is_none() && bounds.high - bounds.low == 1;
+    if narrowed
+        && (bounds.runs > 0 || unexplained)
+        && let Some(before) = &last_good
+    {
+        match confirm_good(&mut bounds, before, &mut probe) {
             GoodRun::Passed => {}
-            GoodRun::Failed => return older_than_range(&bounds, good),
+            GoodRun::Failed if before == good => return older_than_range(&bounds, good),
+            GoodRun::Failed => return Some(fails_before_culprit(&bounds, good, before)),
             GoodRun::Unknown(why) => unconfirmed = Some(why),
         }
     }
@@ -182,11 +208,6 @@ pub(super) fn bisect_with_hint(
         },
         None if candidates.len() == 1 && runs == 0 => CulpritSearch::OneCandidate,
         None => CulpritSearch::Bisected { runs },
-    };
-    let first_suspect = candidates[low];
-    let last_good = match first_suspect.checked_sub(1) {
-        Some(previous) => landings[previous].last().cloned(),
-        None => Some(good.clone()),
     };
     let (Some(first_bad), Some(last_good)) = (bounds.after(high), last_good) else {
         return None;
@@ -213,18 +234,19 @@ enum GoodRun {
     Unknown(String),
 }
 
-/// Runs the check once at `good`. The run counts against [`MAX_RUNS`], so a search that used
-/// every run leaves `good` unconfirmed.
+/// Runs the check once at `good`, the commit before the landing the search would blame,
+/// ignoring cached results. The run counts against [`MAX_RUNS`], so a search that used every
+/// run leaves `good` unconfirmed.
 fn confirm_good(
     bounds: &mut SearchBounds<'_>,
     good: &Commit,
-    probe: &mut impl FnMut(&Commit) -> Option<Outcome>,
+    probe: &mut impl FnMut(&Commit, Fresh) -> Option<Outcome>,
 ) -> GoodRun {
     if bounds.runs >= MAX_RUNS {
         return GoodRun::Unknown(format!("the search had used its limit of {MAX_RUNS} runs"));
     }
     bounds.runs += 1;
-    match probe(good) {
+    match probe(good, Fresh::Uncached) {
         Some(Outcome::Pass | Outcome::Flaky) => GoodRun::Passed,
         Some(Outcome::Fail) => GoodRun::Failed,
         Some(Outcome::Incomplete) => GoodRun::Unknown(format!("the run at {good} was incomplete")),
@@ -251,4 +273,30 @@ fn older_than_range(bounds: &SearchBounds<'_>, good: &Commit) -> Option<Culprit>
         },
         unconfirmed: None,
     })
+}
+
+/// The result of a search whose check also failed, in an uncached run, at `before`, the commit
+/// just before the landing it narrowed to. A cached pass there misled the search, so it names
+/// no landing. The range runs from `good` to `before`, and the landings in it, all of which the
+/// search had cleared on passes that may have been cached, stay candidates.
+fn fails_before_culprit(
+    bounds: &SearchBounds<'_>,
+    good: &Commit,
+    before: &Commit,
+) -> Culprit {
+    Culprit {
+        suspects: Vec::new(),
+        first_bad: before.clone(),
+        last_good: good.clone(),
+        runs: bounds.runs,
+        search: CulpritSearch::EndedEarly {
+            runs: bounds.runs,
+            candidates: u32::try_from(bounds.low).unwrap_or(u32::MAX),
+            why: format!(
+                "the check fails at {before}, the commit before the named culprit, in a run \
+                 that ignored cached results"
+            ),
+        },
+        unconfirmed: None,
+    }
 }

@@ -64,7 +64,7 @@ fn a_machine_the_hub_names_no_faster_searcher_for_searches_itself() {
 
     assert!(world.hub.handoffs().is_empty());
     let report = &world.hub.regressions()[0];
-    assert_eq!(report.search, Some(CulpritSearch::Bisected { runs: 1 }));
+    assert_eq!(report.search, Some(CulpritSearch::Bisected { runs: 2 }));
     assert_eq!(report.first_bad, tip);
 }
 
@@ -110,6 +110,6 @@ fn a_proven_failure_is_still_searched_here() {
     assert!(world.hub.handoffs().is_empty());
     assert_eq!(
         world.hub.regressions()[0].search,
-        Some(CulpritSearch::Bisected { runs: 1 })
+        Some(CulpritSearch::Bisected { runs: 2 })
     );
 }

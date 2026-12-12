@@ -44,10 +44,11 @@ fn commits_no_landing_recorded_are_searched_one_by_one() {
     assert_eq!(report.first_bad, commit("eeee000"));
     assert_eq!(report.last_good, commit("dddd000"));
     assert_eq!(report.caused_by, None);
-    assert_eq!(report.search, Some(CulpritSearch::Bisected { runs: 1 }));
-    // The tip's own run, then one run of the search at the first candidate.
+    assert_eq!(report.search, Some(CulpritSearch::Bisected { runs: 2 }));
+    // The tip's own run, one run of the search at the first candidate, then an uncached run at
+    // the commit before the culprit.
     let runs: Vec<Commit> = world.work.runs().into_iter().map(|run| run.1).collect();
-    assert_eq!(runs, vec![tip, commit("cccc000")]);
+    assert_eq!(runs, vec![tip, commit("cccc000"), commit("dddd000")]);
     // The search's run is on the tip reserve: the tip loop starts no newer round until the
     // search ends, so it must not queue behind landings and agents for cores or resources.
     let pre_move = world.work.pre_move.lock().unwrap().clone();
@@ -716,10 +717,10 @@ fn wide_search_gallops_from_newest_and_reuses_culprit_hint_for_second_check() {
     assert_eq!(reports.len(), 2);
     assert_eq!(reports[0].first_bad, tip);
     assert_eq!(reports[0].last_good, prev);
-    assert_eq!(reports[0].search, Some(CulpritSearch::Bisected { runs: 1 }));
+    assert_eq!(reports[0].search, Some(CulpritSearch::Bisected { runs: 2 }));
     assert_eq!(reports[1].first_bad, tip);
     assert_eq!(reports[1].last_good, prev);
-    assert_eq!(reports[1].search, Some(CulpritSearch::Bisected { runs: 1 }));
+    assert_eq!(reports[1].search, Some(CulpritSearch::Bisected { runs: 2 }));
 }
 
 /// When a platform gap puts `prior` far before `master` and a failing check has no cached pass at

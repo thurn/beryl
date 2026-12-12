@@ -368,7 +368,7 @@ fn the_one_landing_that_touched_a_failed_checks_inputs_is_blamed_without_a_run()
 }
 
 #[test]
-fn three_candidates_are_narrowed_in_two_runs() {
+fn three_candidates_are_narrowed_in_two_runs_and_one_uncached_run() {
     let world = World::new();
     let ctx = world.ctx("m-1");
     world.work.add_landing("tk.1", &["bbbb000"], &["src/a"]);
@@ -388,7 +388,7 @@ fn three_candidates_are_narrowed_in_two_runs() {
         .unwrap()
         .unwrap();
 
-    assert_eq!(culprit.runs, 2);
+    assert_eq!(culprit.runs, 3);
     assert_eq!(culprit.suspects.len(), 1);
     assert_eq!(culprit.suspects[0].ticket, Some(ticket("tk.2")));
     assert_eq!(culprit.first_bad, commit("cccc000"));

@@ -20,7 +20,7 @@ use ignite_core::protocol::hub::{FoundBy, IncompleteReason, LandingRegression, R
 use ignite_core::tipround::CulpritSearch;
 use ignite_core::traits::Result;
 
-use super::bisect::{CulpritHint, bisect_with_hint};
+use super::bisect::{CulpritHint, Fresh, bisect_with_hint};
 use super::revert::Handled;
 use super::{Culprit, TipCheck, TipLanding, TipRun, TipVerifier, tail, touches};
 use crate::server::Context;
@@ -160,8 +160,13 @@ impl TipVerifier {
             &check.inputs,
             good,
             None,
-            |at| {
-                self.probe(ctx, at, std::slice::from_ref(&check.check), false)
+            |at, fresh| {
+                self.probe(
+                    ctx,
+                    at,
+                    std::slice::from_ref(&check.check),
+                    fresh == Fresh::Uncached,
+                )
                     .into_iter()
                     .find(|run| run.check == check.check)
                     .map(|run| probe_outcome(&run))
@@ -323,7 +328,7 @@ impl TipVerifier {
         plans: &[BlamePlan<'_>],
         idx: usize,
         hint: Option<&CulpritHint>,
-        probe_cache: &mut HashMap<(Commit, CheckName), Option<Outcome>>,
+        probe_cache: &mut HashMap<(Commit, CheckName), (Option<Outcome>, Fresh)>,
         landings_cache: &mut HashMap<(Commit, Commit), Vec<TipLanding>>,
     ) -> Result<Option<Culprit>> {
         let plan = &plans[idx];
@@ -339,10 +344,15 @@ impl TipVerifier {
             &check.inputs,
             plan.good,
             hint,
-            |at| {
+            |at, fresh| {
+                // A result from an uncached run answers either kind of probe. A cached probe's
+                // result answers only a cached probe.
+                let answers = |entry: &(Option<Outcome>, Fresh)| {
+                    fresh == Fresh::Cached || entry.1 == Fresh::Uncached
+                };
                 let key = (at.clone(), check.check.clone());
-                if let Some(&cached) = probe_cache.get(&key) {
-                    return cached;
+                if let Some(entry) = probe_cache.get(&key).filter(|entry| answers(entry)) {
+                    return entry.0;
                 }
                 let batch: Vec<CheckName> = plans[idx..]
                     .iter()
@@ -351,11 +361,12 @@ impl TipVerifier {
                             && other.good == plan.good
                             && other.search_bad == plan.search_bad
                             && !probe_cache
-                                .contains_key(&(at.clone(), other.entry.check.check.clone()))
+                                .get(&(at.clone(), other.entry.check.check.clone()))
+                                .is_some_and(&answers)
                     })
                     .map(|other| other.entry.check.check.clone())
                     .collect();
-                let runs = self.probe(ctx, at, &batch, false);
+                let runs = self.probe(ctx, at, &batch, fresh == Fresh::Uncached);
                 let mut by_name: HashMap<CheckName, Outcome> = runs
                     .into_iter()
                     .map(|run| {
@@ -365,9 +376,9 @@ impl TipVerifier {
                     .collect();
                 for name in batch {
                     let outcome = by_name.remove(&name);
-                    probe_cache.insert((at.clone(), name), outcome);
+                    probe_cache.insert((at.clone(), name), (outcome, fresh));
                 }
-                probe_cache.get(&key).copied().flatten()
+                probe_cache.get(&key).and_then(|entry| entry.0)
             },
         ))
     }

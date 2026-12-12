@@ -18,7 +18,7 @@ use crate::checks::RunOptions;
 use crate::handles::Waited;
 use crate::server::{Context, Server, Verb, error_reply};
 use crate::steps;
-use crate::tip::{bisect, ticketed_landings, with_culprit};
+use crate::tip::{Fresh, bisect, ticketed_landings, with_culprit};
 
 pub(crate) const NAME: &str = "landing-attribution";
 
@@ -136,11 +136,11 @@ impl AttributionVerb {
                 &landings,
                 &pending.baseline.inputs,
                 &report.last_good,
-                |at| {
+                |at, fresh| {
                     if steps::stop_requested() {
                         return Some(Outcome::Incomplete);
                     }
-                    match self.probe(ctx, &report, at) {
+                    match self.probe(ctx, &report, at, fresh) {
                         Ok(Probe::Checked(outcome)) => outcome,
                         Ok(Probe::Busy) => {
                             busy = true;
@@ -174,7 +174,13 @@ impl AttributionVerb {
         Ok(true)
     }
 
-    fn probe(&self, ctx: &Context, report: &RegressionReport, at: &Commit) -> Result<Probe> {
+    fn probe(
+        &self,
+        ctx: &Context,
+        report: &RegressionReport,
+        at: &Commit,
+        fresh: Fresh,
+    ) -> Result<Probe> {
         let Some(tree) = self.landing.trees.lease_landing_keeping(NAME, at, 1)? else {
             return Ok(Probe::Busy);
         };
@@ -183,7 +189,7 @@ impl AttributionVerb {
             class: Class::Tip,
             // A search through history is neither part of a landing gate nor of a tip round.
             stage: RunStage::Other,
-            rerun: false,
+            rerun: fresh == Fresh::Uncached,
             ticket: None,
             session: None,
             reserve: None,
