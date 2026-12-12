@@ -365,9 +365,9 @@ pub fn end_step_before_actions<L: Layout>(
 /// Whether a player keeps the mana they don't lose until end of combat as `step` ends: a step
 /// of the combat phase but its last, the end of combat step.
 ///
-/// [CR 106.4]: "Each player's mana pool empties at the end of each step and phase, and the
-/// player is said to lose this mana." [CR 702.189a]: "Until end of combat, you don't lose this
-/// mana as steps and phases end."
+/// See [CR 106.4]: "Each player's mana pool empties at the end of each step and phase, and the
+/// player is said to lose this mana." See [CR 702.189a]: "Until end of combat, you don't lose
+/// this mana as steps and phases end."
 ///
 /// [CR 106.4]: https://yawgatog.com/resources/magic-rules/#R1064
 /// [CR 702.189a]: https://yawgatog.com/resources/magic-rules/#R702189a
