@@ -778,9 +778,6 @@ fn the_snapshot_can_end_at_a_prompt() {
     assert!(json[0].get("failure").is_none(), "{}", json[0]["failure"]);
 }
 
-
-
-
 /// A cast with the retrace an effect grants is written with `.with_retrace()`, so the
 /// scenario it is written into replays the same cast, not one with no casting options.
 #[test]

@@ -8,7 +8,6 @@
 
 use crate::run::oracle_outcome;
 use crate::{Position, trace};
-use vellum_scenario_facts as facts;
 use serde::{Serialize, Serializer};
 use vellum_card::PlayerDesignation;
 use vellum_engine::card::{
@@ -16,6 +15,7 @@ use vellum_engine::card::{
 };
 use vellum_engine::state::CounterKind;
 use vellum_engine::{CardTable, DecisionKind, Seat, TurnStep, Zone};
+use vellum_scenario_facts as facts;
 use vellum_scenario_types::{
     Action, Assertion, Counters, Ending, GameFormat, Permanent, PermanentState, Pick, PlayerSetup,
     Scenario, Setup, SharedSetup, SnapshotRef,

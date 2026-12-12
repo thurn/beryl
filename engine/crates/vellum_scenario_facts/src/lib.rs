@@ -332,8 +332,7 @@ fn action_card(action: &Action) -> Option<&'static str> {
         | Action::TurnFaceUp { card, .. }
         | Action::Assert {
             assertion:
-                Assertion::CastAvailable { card, .. }
-                | Assertion::ActivationAvailable { card, .. },
+                Assertion::CastAvailable { card, .. } | Assertion::ActivationAvailable { card, .. },
         }
         | Action::Answer {
             pick: Pick::Cast { card, .. } | Pick::Trigger { card, .. },
