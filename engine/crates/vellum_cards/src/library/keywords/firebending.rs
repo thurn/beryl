@@ -29,7 +29,6 @@ pub const SCENARIOS: &[Scenario] = &[Scenario::new(
     advance_to(1, TurnStep::BeginningOfCombat),
     ME.passes(),
     ME.attacks_with(SAGES),
-    ME.done_attacking(),
     advance_to(1, TurnStep::DeclareAttackers),
     stack(1),
     ME.mana(ManaColor::Red, 0),
