@@ -18,6 +18,7 @@ from typing import cast
 
 from .casting_facts import ESCAPE as ESCAPE
 from .casting_facts import FACE_DOWN as FACE_DOWN
+from .casting_facts import FACE_DOWN_WARD as FACE_DOWN_WARD
 from .casting_facts import FREE as FREE
 from .casting_facts import casting_bit, casting_options
 from .mana_symbols import (
@@ -783,7 +784,7 @@ class Unsupported(Exception):
 def setup_face(spec: Json) -> int:
     """The face of a permanent the oracle harness puts on the battlefield."""
     index = cast(int, spec["face"])
-    if index == FACE_DOWN:
+    if index in (FACE_DOWN, FACE_DOWN_WARD):
         raise Unsupported(f"setting up {spec['card']} face down")
     return index
 

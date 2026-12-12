@@ -356,7 +356,12 @@ fn check_modes(
         let foreign_rule = mode.effect.starts().is_some_and(|rule| {
             ability.kind() != AbilityKind::Activated
                 || !ability.rule().is_some_and(|own| std::ptr::eq(own, rule))
-                || modal.modes.iter().filter(|m| m.effect.starts().is_some()).count() > 1
+                || modal
+                    .modes
+                    .iter()
+                    .filter(|m| m.effect.starts().is_some())
+                    .count()
+                    > 1
         });
         if mode.targets.iter().any(|spec| spec.count == 0)
             || foreign_rule

@@ -169,6 +169,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         actions::tap::SCENARIOS,
     ),
     (
+        "actions::manifest",
+        names::RANSOM_NOTE,
+        actions::manifest::SCENARIOS,
+    ),
+    (
         "actions::manifest_dread",
         names::ABHORRENT_OCULUS,
         actions::manifest_dread::SCENARIOS,

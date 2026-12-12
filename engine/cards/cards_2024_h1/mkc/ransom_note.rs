@@ -36,5 +36,77 @@ pub static CARD: CardDef = Printed::RansomNote
 pub mod scenarios {
     use crate::prelude::*;
 
-    pub const SCENARIOS: &[Scenario] = &[];
+    const NOTE: &str = Card::RansomNote;
+    const BEARS: &str = Prop::GreenCreature;
+
+    const fn mode(n: u8) -> Action {
+        ME.answers(DecisionKind::Mode, Pick::Number { n: n as u64 })
+    }
+
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Cloaking makes a 2/2 with ward {2} that counters an unpaid bolt")
+            .interaction(&[Card::LightningBolt])
+            .battlefield(P0, &[NOTE, Card::Forest, Card::Forest])
+            .library(P0, &[BEARS, Card::Forest])
+            .hand(P1, &[Card::LightningBolt])
+            .battlefield(P1, &[Card::Mountain])
+            .actions(&[
+                ME.activates(NOTE, 1),
+                mode(0),
+                Resolve,
+                ME.face_down(BEARS, 1),
+                ME.pt(BEARS, 2, 2),
+                ME.has(Zone::Graveyard, NOTE, 1),
+                ME.passes(),
+                THEM.casts(Card::LightningBolt),
+                THEM.targets(BEARS),
+                THEM.has(Zone::Graveyard, Card::LightningBolt, 1),
+                ME.face_down(BEARS, 1),
+            ]),
+        Scenario::new("A cloaked creature card turns face up for its mana cost and loses ward")
+            .interaction(&[Card::LightningBolt])
+            .permanents(P0, &[Permanent::new(BEARS).cloaked()])
+            .battlefield(P0, &[NOTE, Card::Forest, Card::Forest])
+            .hand(P1, &[Card::LightningBolt])
+            .battlefield(P1, &[Card::Mountain])
+            .actions(&[
+                Action::TurnFaceUp {
+                    player: P0,
+                    card: BEARS,
+                },
+                ME.face_down(BEARS, 0),
+                THEM.casts(Card::LightningBolt),
+                THEM.targets(BEARS),
+                ME.has(Zone::Graveyard, BEARS, 1),
+            ]),
+        Scenario::new("A cloaked instant stays face down")
+            .battlefield(P0, &[NOTE, Card::Island, Card::Island])
+            .library(P0, &[Prop::Instant, Card::Island])
+            .actions(&[
+                ME.activates(NOTE, 1),
+                mode(0),
+                Resolve,
+                ME.face_down(Prop::Instant, 1),
+                ME.pt(Prop::Instant, 2, 2),
+            ]),
+        Scenario::new("Ransom Note goads a creature, which must attack")
+            .battlefield(P0, &[NOTE, Card::Forest, Card::Forest])
+            .battlefield(P1, &[BEARS])
+            .library(P1, &[Card::Forest; 4])
+            .actions(&[
+                ME.activates(NOTE, 1),
+                mode(1),
+                advance_to(2, TurnStep::DeclareBlockers),
+                THEM.attacking(BEARS, 1),
+            ]),
+        Scenario::new("Ransom Note draws a card")
+            .battlefield(P0, &[NOTE, Card::Forest, Card::Forest])
+            .library(P0, &[BEARS, Card::Forest])
+            .actions(&[
+                ME.activates(NOTE, 1),
+                mode(2),
+                Resolve,
+                ME.has(Zone::Hand, BEARS, 1),
+            ]),
+    ];
 }
