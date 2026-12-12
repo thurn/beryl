@@ -217,10 +217,10 @@ struct Position {
 fn position_of<L: Layout>(s: &State<L>) -> Position {
     Position {
         turn: s.turn().number(),
-        life: Seat::BOTH
+        life: [Seat::P0, Seat::P1]
             .map(|p| vellum_engine::SignedNumber::to_i16_saturating(s.player(p).life())),
-        library: Seat::BOTH.map(|p| s.library(p).len()),
-        graveyard: Seat::BOTH.map(|p| s.graveyard(p).len()),
+        library: [Seat::P0, Seat::P1].map(|p| s.library(p).len()),
+        graveyard: [Seat::P0, Seat::P1].map(|p| s.graveyard(p).len()),
         battlefield: s.battlefield().len(),
         stack: s.stack().len(),
     }

@@ -104,7 +104,7 @@ fn both_seats_see_both_players_energy_and_its_count_step() {
         kind: CounterKind::Energy,
         count: 2,
     };
-    for viewer in Seat::BOTH {
+    for viewer in [Seat::P0, Seat::P1] {
         let view = |state, events| {
             player_view(
                 &table,
@@ -225,7 +225,7 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
         "Choose three. You may choose the same mode more than once.\n• You gain 1 life.\n• Draw a card."
     );
     let table = GameTable::new(Format::CONSTRUCTED, &TABLE, [DECK, DECK]).unwrap();
-    for caster in Seat::BOTH {
+    for caster in [Seat::P0, Seat::P1] {
         let mut state: State = State::new(&table, 7, Profile::EXACT).unwrap();
         let mut scratch = Scratch::new();
         loop {
@@ -762,7 +762,7 @@ fn search_result_returns_to_the_library_as_a_card_back_for_both_seats() {
     let player = Seat::P0;
     let old_top = *before.library(player).last().unwrap();
     let picked = Bitboard::single(old_top);
-    for viewer in Seat::BOTH {
+    for viewer in [Seat::P0, Seat::P1] {
         before.look(&mut Sink::off(), viewer, picked);
     }
     let mut after = before;
@@ -777,7 +777,7 @@ fn search_result_returns_to_the_library_as_a_card_back_for_both_seats() {
         Event::LibraryCardPlacedOnTop { player, slot: top },
     ];
 
-    for viewer in Seat::BOTH {
+    for viewer in [Seat::P0, Seat::P1] {
         let view = |state, events| {
             player_view(
                 &table,

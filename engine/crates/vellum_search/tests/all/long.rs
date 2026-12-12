@@ -102,7 +102,7 @@ fn the_hands_sight_keeps_the_hands_and_deals_the_libraries() {
     let mut libraries_differ = false;
     for seed in 0..4 {
         let det = obs.determinize_libraries(&t, &mut SplitMix64::new(seed));
-        for p in Seat::BOTH {
+        for p in [Seat::P0, Seat::P1] {
             let hand = s.zone(ZoneKey::Of(p, Zone::Hand));
             assert!(hand.all(|slot| det.card_behind(slot) == s.card_behind(slot)));
             libraries_differ |= s
@@ -181,7 +181,7 @@ fn expert_anchored_search_replays_a_game_from_its_seed() {
     let mut own = AgentDecision(0);
     while let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) {
         let obs = observe(&s, &t, &mut x, d.decider);
-        let choice = if d.player == Seat::BOTH[0] {
+        let choice = if d.player == [Seat::P0, Seat::P1][0] {
             let at = own.take();
             let choice = first.choose(obs, &d, at);
             assert_eq!(choice, replay.choose(obs, &d, at));

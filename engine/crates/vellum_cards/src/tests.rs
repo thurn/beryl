@@ -445,7 +445,7 @@ fn a_question_after_a_look_keeps_the_look() {
     let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [p0, p1]).unwrap();
     let mut s = State::new(&t, 1, Profile::EXACT).unwrap();
     s.board().begin_at(1, Seat::P0, TurnStep::PrecombatMain);
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         for slot in s.library(player).to_vec() {
             let land = s.copiable(slot).face(&t).types.contains(Types::LAND);
             let zone = if player == Seat::P0 && land {

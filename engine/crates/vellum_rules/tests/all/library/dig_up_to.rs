@@ -1,12 +1,12 @@
 //! A look at the top cards of a library that puts up to a number of them back on top
 //! (`top_optional`) and puts the rest on the bottom or into exile (`LibraryRest::Exile`).
 
+use crate::Other as _;
 use vellum_card::effect::build::{dig_up_to_top, you};
 use vellum_card::{
     Ability, Amount, Cost, Effect, Filter, LibraryOrder, LibraryRest, Objects, Part, Place, Prompt,
     Purpose, Taken, Types, Zone as CardZone,
 };
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 use super::pick;
 use crate::effects::{game_with_source, resolve};
@@ -107,12 +107,12 @@ fn a_look_at_four_puts_up_to_one_back_and_exiles_the_rest() {
     for &slot in looked.iter().filter(|&&slot| slot != kept) {
         assert_eq!(s.object(slot).zone(), Zone::Exile);
         assert!(
-            s.knows(p.opponent(), slot),
+            s.knows(p.other(), slot),
             "the other seat sees an exiled card"
         );
     }
     assert!(
-        !s.knows(p.opponent(), kept),
+        !s.knows(p.other(), kept),
         "the other seat never sees the card put back"
     );
 
@@ -122,7 +122,7 @@ fn a_look_at_four_puts_up_to_one_back_and_exiles_the_rest() {
     assert_eq!(s.library(p).len(), library - 4);
     for &slot in &looked {
         assert_eq!(s.object(slot).zone(), Zone::Exile);
-        assert!(s.knows(p.opponent(), slot));
+        assert!(s.knows(p.other(), slot));
     }
 }
 

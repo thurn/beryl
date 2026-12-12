@@ -649,7 +649,7 @@ mod tests {
 
     #[test]
     fn a_player_is_among_the_players_named_for_you() {
-        let (you, other) = (Seat::BOTH[0], Seat::BOTH[1]);
+        let (you, other) = (Seat::P0, Seat::P1);
         assert!(is_for(&Players::You, you, you));
         assert!(!is_for(&Players::You, other, you));
         assert!(is_for(&Players::EachOpponent, other, you));

@@ -6,6 +6,7 @@
 use vellum_card::effect::build::{gain_life, you};
 
 use super::begin;
+use crate::Other as _;
 use crate::facade::card::ManaColor;
 use crate::facade::card::{Ability, CardDef, Castings, Face, ManaCost, Players, Trigger, Types};
 use crate::facade::decision::{Choice, DecisionKind, Opt, Step};
@@ -18,7 +19,6 @@ use crate::facade::zone::Place;
 use crate::facade::{CardTable, Decklist, GameTable, Profile, Replay, Scratch, State, apply, next};
 use vellum_kernel::PlayerSet;
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 /// An artifact with "Whenever you cast a creature spell, you gain 1 life."
 macro_rules! watcher {
@@ -107,7 +107,7 @@ fn triggered(watchers: &[&str], profile: Profile) -> (GameTable, State, Seat) {
     begin(&t, &mut s);
     let p = s.turn().starting_player();
     let mut x = Scratch::new();
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         let spark = find(&s, &t, player, "Test Spark");
         s.move_object(&mut event::Sink::off(), spark, Zone::Hand, Place::Top)
             .unwrap();
@@ -183,7 +183,9 @@ const FOUR: &[&str] = &["Test Watcher"; 4];
 fn smart(passes: [bool; 2]) -> Profile {
     Profile {
         passes_identical_triggers: PlayerSet::of(
-            Seat::BOTH.into_iter().filter(|p| passes[p.index()]),
+            [Seat::P0, Seat::P1]
+                .into_iter()
+                .filter(|p| passes[p.index()]),
         ),
         ..Profile::SMART
     }
@@ -208,11 +210,11 @@ fn without_the_flag_each_trigger_asks() {
 fn a_seat_without_the_flag_is_asked_each_time() {
     let (t, mut s, p) = triggered(FOUR, smart([true; 2]));
     let mut passes = [true; 2];
-    passes[p.opponent().index()] = false;
+    passes[p.other().index()] = false;
     s.set_profile(smart(passes));
     let (asked, _) = asked(&t, &mut s, pass);
     assert_eq!(asked[p.index()], 1);
-    assert_eq!(asked[p.opponent().index()], 4);
+    assert_eq!(asked[p.other().index()], 4);
 }
 
 /// A different trigger between identical ones asks again: each player is asked once for
@@ -245,7 +247,7 @@ fn a_different_trigger_asks_again() {
 #[test]
 fn a_spell_cast_in_response_asks_again() {
     let (t, mut s, p) = triggered(FOUR, smart([true; 2]));
-    let q = p.opponent();
+    let q = p.other();
     let mut cast = false;
     let (asked, _) = asked(&t, &mut s, |s, d| {
         if d.player == q && !cast {

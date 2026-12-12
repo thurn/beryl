@@ -404,13 +404,13 @@ impl Position {
             step: step.relayout(),
             stack: state.stack().iter().map(Relayout::relayout).collect(),
             subgame_depth: state.subgame_depth(),
-            knowledge: Seat::BOTH.map(|seat| {
+            knowledge: [Seat::P0, Seat::P1].map(|seat| {
                 knowledge.as_slice()[seat.index()].fold(Bitboard::EMPTY, |mut known, slot| {
                     known.insert(slot.to().expect("the slot fits in Large"));
                     known
                 })
             }),
-            mana: Seat::BOTH.map(|seat| state.player(seat).mana().amounts_u8()),
+            mana: [Seat::P0, Seat::P1].map(|seat| state.player(seat).mana().amounts_u8()),
             permanents,
         }
     }

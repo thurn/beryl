@@ -382,7 +382,7 @@ pub(super) fn play_legacy_lands_fixture(
     let table = GameTable::with_sideboards(Format::CONSTRUCTED, &CARDS, decks, sideboards)
         .expect("registered fixture cards");
     let mut state = State::<Large>::deal(&table, seed, Profile::SMART).unwrap();
-    let mut players = Seat::BOTH.map(|_| GreedyAgent::new(&table));
+    let mut players = [Seat::P0, Seat::P1].map(|_| GreedyAgent::new(&table));
     let outcome = crate::common::play(
         &table,
         &mut state,

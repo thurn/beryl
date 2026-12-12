@@ -7,6 +7,7 @@ use vellum_card::effect::build::{gain_life, you};
 use super::LAND;
 use super::begin;
 use super::events::{put, resolve_all};
+use crate::Other as _;
 use crate::facade::card::{
     Ability, Amount, CardDef, Effect, Face, Keywords, Objects, Recipients, Trigger, Types,
 };
@@ -15,7 +16,6 @@ use crate::facade::replacement::event::{EventKind, Sink};
 use crate::facade::state::{Memo, Zone};
 use crate::facade::{CardTable, Decklist, GameTable, Profile, Scratch, Seat, State};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 /// A creature card of the test pool, with its abilities.
 macro_rules! creature {
@@ -131,7 +131,7 @@ fn attack_into(
     attacker: &str,
     blockers: &[&str],
 ) -> crate::facade::ids::Slot {
-    let them = me.opponent();
+    let them = me.other();
     let slot = put(t, s, x, me, attacker);
     let attacker = s.permanent_at(slot).unwrap();
     s.declare_attacker(attacker, them);
@@ -211,7 +211,7 @@ fn a_blocker_removed_from_combat_is_still_that_creature() {
 fn blocks_or_becomes_blocked_on_a_blocker_of_two_attackers() {
     for (name, triggers) in [(FENCER.name, 1), (HOUND.name, 2)] {
         let (t, mut s, me, mut x) = game();
-        let them = me.opponent();
+        let them = me.other();
         let blocker = put(&t, &mut s, &mut x, them, name);
         let blocker = s.permanent_at(blocker).unwrap();
         s.declare_blocker(blocker);
@@ -244,7 +244,7 @@ fn blocks_or_becomes_blocked_on_an_attacker_of_two_blockers() {
 #[test]
 fn a_block_banding_spreads_triggers_after_the_final_assignment() {
     let (t, mut s, me, mut x) = game_of(BANDING_DECK);
-    let them = me.opponent();
+    let them = me.other();
     let bander = put(&t, &mut s, &mut x, me, BANDER.name);
     let warrior = put(&t, &mut s, &mut x, me, WARRIOR.name);
     for slot in [bander, warrior] {

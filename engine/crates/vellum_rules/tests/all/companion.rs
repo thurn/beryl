@@ -4,6 +4,7 @@
 //! the engine has no hybrid mana yet.
 
 use super::{LAND, decide, fixture_slots};
+use crate::Other as _;
 use crate::facade::card::{Ability, CardDef, Face, Keywords, ManaCost, Purpose, Types, mana};
 use crate::facade::ids::Seat;
 use crate::facade::state::{TurnStep, Zone, ZoneKey};
@@ -13,7 +14,6 @@ use crate::facade::{
 };
 use vellum_card::{DeckCondition, Filter};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 /// "A permanent spell with mana value 2 or less" and "each permanent card in your starting
 /// deck has mana value 2 or less".
@@ -236,7 +236,7 @@ fn a_revealed_companion_is_put_into_hand_for_three_at_sorcery_speed() {
 #[test]
 fn the_companion_action_waits_for_an_empty_stack_in_its_players_main_phase() {
     let t = table([SMALL_DECK, LANDS], [COMPANION_LIST, &[]]);
-    for active in Seat::BOTH {
+    for active in [Seat::P0, Seat::P1] {
         let mut s = main_phase(&t, active);
         s.reveal_companion(Seat::P0, 0);
         for _ in 0..4 {
@@ -296,7 +296,7 @@ fn a_declined_companion_stays_outside_the_game_and_offers_no_action() {
         .filter(|&&(purpose, _)| purpose == Purpose::Companion)
         .map(|&(_, player)| player)
         .collect();
-    assert_eq!(companions, [starting, starting.opponent()]);
+    assert_eq!(companions, [starting, starting.other()]);
     assert_eq!(s.companion(&t, Seat::P0), None);
     assert_eq!(s.sideboard(&t, Seat::P0).count(), 1);
 }
@@ -439,7 +439,7 @@ fn the_graveyard_permission_works_only_during_its_controllers_turn() {
         (1, "Test Companion"),
     ];
     let t = table([deck, LANDS], [&[], &[]]);
-    for active in Seat::BOTH {
+    for active in [Seat::P0, Seat::P1] {
         let mut s = main_phase(&t, active);
         put(&t, &mut s, Seat::P0, COMPANION.name, Zone::Battlefield);
         for _ in 0..4 {

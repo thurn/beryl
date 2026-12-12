@@ -11,12 +11,12 @@ use vellum_kernel::format::Format;
 use super::LAND;
 use super::cast::{Game, cast};
 use super::named::{EIGHTY, NONLAND, naming, offered};
+use crate::Other as _;
 use crate::facade::card::{Ability, CardDef, ChosenKind, Face, Purpose, Types};
 use crate::facade::decision::{OPTIONS, Opt};
 use crate::facade::layout::Small;
 use crate::facade::state::Zone;
 use crate::facade::{CardTable, GameTable, Profile, Scratch, State};
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 /// "Spells with the chosen name can't be cast."
 static CANT_CAST_NAMED: RuleChange = RuleChange {
@@ -94,7 +94,7 @@ fn game() -> (Game, Vec<String>) {
     assert_eq!(catalog.len(), 81, "the Mage and the eighty");
     let mut s: State<Small> = State::new(&t, 5, Profile::EXACT).unwrap();
     super::begin(&t, &mut s);
-    let me = crate::facade::Seat::BOTH
+    let me = [crate::facade::Seat::P0, crate::facade::Seat::P1]
         .into_iter()
         .find(|&seat| {
             let library = s.zone(crate::facade::state::ZoneKey::Of(seat, Zone::Library));
@@ -106,7 +106,7 @@ fn game() -> (Game, Vec<String>) {
         s,
         x: Scratch::new(),
         me,
-        them: me.opponent(),
+        them: me.other(),
     };
     game.main(me);
     (game, catalog)

@@ -9,6 +9,7 @@ use vellum_card::phrases::creature_you_control;
 use super::LAND;
 use super::begin;
 use super::events::{put, resolve_all};
+use crate::Other as _;
 use crate::facade::card::{Ability, CardDef, Face, Keywords, Objects, Types};
 use crate::facade::filter::Filter;
 use crate::facade::ids::Slot;
@@ -16,7 +17,6 @@ use crate::facade::replacement::event::Sink;
 use crate::facade::state::{TurnStep, Zone};
 use crate::facade::{CardTable, Decklist, GameTable, Profile, Scratch, Seat, State};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 /// A creature card of the test pool, with its keywords, abilities and grants.
 macro_rules! creature {
@@ -150,7 +150,7 @@ fn attack_into(
     attacker: &str,
     blockers: &[&str],
 ) -> (Slot, Vec<Slot>) {
-    let them = me.opponent();
+    let them = me.other();
     let slot = put(t, s, x, me, attacker);
     let attacker = s.permanent_at(slot).unwrap();
     s.declare_attacker(attacker, them);
@@ -215,7 +215,7 @@ fn a_blocker_that_lost_flanking_is_a_creature_without_flanking() {
 #[test]
 fn a_blocker_that_dies_to_flanking_leaves_the_attacker_blocked() {
     let (t, mut s, me, mut x) = game();
-    let them = me.opponent();
+    let them = me.other();
     let (cavalry, blockers) = attack_into(&t, &mut s, &mut x, me, CAVALRY.name, &[SQUIRE.name]);
     resolve_all(&t, &mut s, &mut x);
     assert_eq!(s.object(blockers[0]).zone(), Zone::Graveyard, "a 0/0");
@@ -250,7 +250,7 @@ fn granted_flanking_triggers_and_protects() {
 
     // A blocker with granted flanking is no creature without flanking.
     let (t, mut s, me, mut x) = game();
-    put(&t, &mut s, &mut x, me.opponent(), BANNER.name);
+    put(&t, &mut s, &mut x, me.other(), BANNER.name);
     attack_into(&t, &mut s, &mut x, me, CAVALRY.name, &[BEAR.name]);
     assert!(s.triggers().is_empty());
 }
@@ -274,7 +274,7 @@ fn bushido_triggers_once_however_many_block_it() {
 #[test]
 fn bushido_triggers_once_blocking_two_attackers() {
     let (t, mut s, me, mut x) = game();
-    let them = me.opponent();
+    let them = me.other();
     let samurai = put(&t, &mut s, &mut x, them, SAMURAI.name);
     let blocker = s.permanent_at(samurai).unwrap();
     s.declare_blocker(blocker);

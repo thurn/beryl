@@ -49,3 +49,22 @@ mod shared;
 mod shrink;
 mod turn;
 mod waste;
+
+/// The other seat of a table of two. A test at a table of two names it this way; rules code
+/// asks the state for `opponents_of` or `next_player`.
+trait Other {
+    fn other(self) -> vellum_engine::Seat;
+}
+
+impl Other for vellum_engine::Seat {
+    fn other(self) -> vellum_engine::Seat {
+        match self {
+            vellum_engine::Seat::P0 => vellum_engine::Seat::P1,
+            vellum_engine::Seat::P1 => vellum_engine::Seat::P0,
+            vellum_engine::Seat::P2
+            | vellum_engine::Seat::P3
+            | vellum_engine::Seat::P4
+            | vellum_engine::Seat::P5 => panic!("two-player only"),
+        }
+    }
+}

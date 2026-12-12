@@ -25,7 +25,7 @@ use vellum_search::{
 fn two_player_softmax_is_the_sigmoid_of_the_difference() {
     let mut rng = SplitMix64::new(7);
     let mut feature = || (rng.next_u64() >> 11) as f64 / (1u64 << 53) as f64 * 60.0 - 20.0;
-    let both = PlayerSet::of(Seat::BOTH);
+    let both = PlayerSet::of([Seat::P0, Seat::P1]);
     for _ in 0..1_000 {
         let a = Features(std::array::from_fn(|_| feature()));
         let b = Features(std::array::from_fn(|_| feature()));
@@ -51,7 +51,7 @@ fn four_seat_outcomes_score_per_player() {
     let draw = outcome_values(Outcome::Draw, three);
     let third = 1.0 / 3.0;
     assert_eq!(draw[..4], [third, third, third, 0.0]);
-    let both = outcome_values(Outcome::Draw, PlayerSet::of(Seat::BOTH));
+    let both = outcome_values(Outcome::Draw, PlayerSet::of([Seat::P0, Seat::P1]));
     assert_eq!(both[..2], [0.5, 0.5]);
 }
 

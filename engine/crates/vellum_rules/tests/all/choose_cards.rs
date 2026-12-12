@@ -5,6 +5,7 @@
 //! library in any order.") and Terminus ("Put all creatures on the bottom of their owners'
 //! libraries.").
 
+use crate::Other as _;
 use vellum_card::definition::Shape;
 use vellum_card::effect::build::{
     choose_cards, except_those, exile, permanents, put_into_library, sequence, those,
@@ -14,7 +15,6 @@ use vellum_card::{
     Purpose, Types,
 };
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 use super::cast::Game;
 use super::{LAND, begin};
@@ -113,7 +113,7 @@ fn shared_game() -> (Game, Slot) {
     let mut s = State::new(&t, 5, Profile::EXACT).unwrap();
     begin(&t, &mut s);
     let me = s.turn().starting_player();
-    for p in crate::facade::ids::Seat::BOTH {
+    for p in [crate::facade::ids::Seat::P0, crate::facade::ids::Seat::P1] {
         for slot in super::fixture_slots(s.zone(ZoneKey::Of(p, Zone::Hand))) {
             (s.move_object(&mut Sink::off(), slot, Zone::Library, Place::Bottom)).unwrap();
         }
@@ -126,7 +126,7 @@ fn shared_game() -> (Game, Slot) {
         s,
         x: Scratch::new(),
         me,
-        them: me.opponent(),
+        them: me.other(),
     };
     game.main(me);
     (game, device)

@@ -2313,7 +2313,8 @@ mod tests {
     /// evaluation on the same scale.
     #[test]
     fn sooner_wins_and_later_losses_score_higher() {
-        let value = |outcome, turns| value(outcome, PlayerSet::of(Seat::BOTH), turns, false)[0];
+        let value =
+            |outcome, turns| value(outcome, PlayerSet::of([Seat::P0, Seat::P1]), turns, false)[0];
         let (win, loss) = (Outcome::Win(Seat::P0), Outcome::Win(Seat::P1));
         assert!((value(win, 0) - 1.0).abs() < 1e-12 && value(loss, 0).abs() < 1e-12);
         assert!(value(win, 3) > value(win, 8));
@@ -2335,8 +2336,9 @@ mod tests {
     /// put off longer, which it does not under the full discount.
     #[test]
     fn the_speed_bonus_is_worth_at_most_a_hundredth_of_a_win() {
-        let value =
-            |outcome, turns, bonus| value(outcome, PlayerSet::of(Seat::BOTH), turns, bonus)[0];
+        let value = |outcome, turns, bonus| {
+            value(outcome, PlayerSet::of([Seat::P0, Seat::P1]), turns, bonus)[0]
+        };
         let (win, loss) = (Outcome::Win(Seat::P0), Outcome::Win(Seat::P1));
         for turns in [0, 1, 5, 40, 400, u16::MAX] {
             assert!(value(win, turns, true) >= 0.99, "a win on turn {turns}");

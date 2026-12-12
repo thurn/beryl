@@ -1,6 +1,7 @@
 //! The cards a reveal puts into hand and where the remaining cards go.
 
 use super::{find, pick, resolving};
+use crate::Other as _;
 use crate::facade::bitboard::Bitboard;
 use crate::facade::card::{Purpose, Types};
 use crate::facade::decision::Candidates;
@@ -10,7 +11,6 @@ use crate::facade::zone::Place;
 use crate::facade::zones::library;
 use crate::facade::{CardTable, Decision, GameTable, Opt, Profile, Scratch, Seat, State};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 const REVEAL_DECK: &crate::facade::Decklist = &[
     (3, "Test Creature"),
@@ -115,8 +115,8 @@ fn a_reveal_can_take_one_card_for_each_distinct_type() {
     assert_eq!(first.prompt.purpose, Purpose::TakeByType);
     assert_eq!(first.prompt.count, 10);
     assert_eq!(first.prompt.most, 4);
-    assert!(library::top(&state, player, 10).all(|slot| state.knows(player.opponent(), slot)));
-    assert!(!state.knows(player.opponent(), below));
+    assert!(library::top(&state, player, 10).all(|slot| state.knows(player.other(), slot)));
+    assert!(!state.knows(player.other(), below));
 
     let creature = find(&state, &table, player, "Test Other Creature");
     let other = find(&state, &table, player, "Test Creature");
@@ -251,7 +251,7 @@ fn a_revealed_permanent_is_optional_and_the_rest_go_to_the_graveyard() {
     let mut shown = original;
     let (_, whether) = run(&mut shown, &[]);
     let whether = whether.unwrap();
-    assert!(looked.all(|slot| shown.knows(player.opponent(), slot)));
+    assert!(looked.all(|slot| shown.knows(player.other(), slot)));
     assert!(!whether.about.contains(instant));
     let yes = pick(&whether, Opt::Yes);
     let no = pick(&whether, Opt::No);

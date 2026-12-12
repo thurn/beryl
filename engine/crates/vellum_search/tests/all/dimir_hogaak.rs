@@ -53,7 +53,7 @@ fn dimir_hogaak_greedy_games_finish() {
         game(
             &table,
             seed,
-            &mut Seat::BOTH.map(|_| GreedyAgent::new(&table)),
+            &mut [Seat::P0, Seat::P1].map(|_| GreedyAgent::new(&table)),
         );
     }
 }
@@ -110,7 +110,7 @@ fn dimir_hogaak_sideboarded_mcts_matches_finish() {
             )
             .unwrap();
             let seed = 20 + 3 * u64::from(mirror) + round;
-            let mut agents = Seat::BOTH.map(|seat| {
+            let mut agents = [Seat::P0, Seat::P1].map(|seat| {
                 Mcts::new(
                     &table,
                     Sight::Hidden,

@@ -6,6 +6,7 @@
 //! A witness gains its controller 10 life for each crime they commit, so a life total counts
 //! the crimes; a hustler gains 1 life, and triggers only once each turn.
 
+use crate::Other as _;
 use vellum_card::effect::build::{
     counter, exile, gain_life, lose_life, sequence, target, target_player, you,
 };
@@ -13,7 +14,6 @@ use vellum_card::{
     Ability, AbilityIx, Amount, CardDef, Cost, Effect, Face, Filter, ObjectAbility, Objects,
     Recipients, SpecIx, TargetKind, TargetSpec, Trigger, TurnStep, Types,
 };
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 use super::LAND;
 use super::cast::{Game, cast};
@@ -233,7 +233,7 @@ fn next_turn(g: &mut Game, active: Seat) {
     turn::end_step(&mut g.s, &g.t, &mut g.x.events).unwrap();
     turn::begin_turn(&mut g.s, &g.t, &mut g.x.events).unwrap();
     g.s.set_cleanup_check(false);
-    g.main(active.opponent());
+    g.main(active.other());
 }
 
 /// A game with a witness on `me`'s battlefield.

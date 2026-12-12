@@ -3,6 +3,7 @@
 use vellum_card::effect::build::{gain_life, you};
 
 use super::{BEAR, LAND, begin, put, resolve_all};
+use crate::Other as _;
 use crate::facade::bitboard::Bitboard;
 use crate::facade::card::{
     Ability, CardDef, Face, Subject, Subtype, Subtypes, Trigger, TriggerEvent, Types,
@@ -12,7 +13,6 @@ use crate::facade::replacement::event::{self, Entry, EventKind, Reason, Recipien
 use crate::facade::state::{CounterKind, Zone};
 use crate::facade::{CardTable, Decklist, GameTable, Profile, Scratch, Seat, State};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 static EQUIPMENT: CardDef = vellum_card::definition::card(
     "Test Equipment",
@@ -85,7 +85,7 @@ fn game() -> (GameTable, State, Seat, Scratch) {
 #[test]
 fn only_the_equipment_attached_when_the_creature_died_triggers() {
     let (t, mut s, me, mut x) = game();
-    let them = me.opponent();
+    let them = me.other();
     let original = put(&t, &mut s, &mut x, me, BEAR.name);
     let equipped = put(&t, &mut s, &mut x, me, BEAR.name);
     let unrelated = put(&t, &mut s, &mut x, me, BEAR.name);
@@ -135,7 +135,7 @@ fn only_the_equipment_attached_when_the_creature_died_triggers() {
 #[test]
 fn one_blocker_triggers_once_when_it_blocks_two_attackers() {
     let (t, mut s, me, mut x) = game();
-    let them = me.opponent();
+    let them = me.other();
     let blocker = put(&t, &mut s, &mut x, them, BLOCKER.name);
     let held_back = put(&t, &mut s, &mut x, me, BLOCKER.name);
     let mut sink = Sink::off();
@@ -160,7 +160,7 @@ fn one_blocker_triggers_once_when_it_blocks_two_attackers() {
 #[test]
 fn combat_damage_to_a_planeswalker_only_fires_the_widened_trigger() {
     let (t, mut s, me, mut x) = game();
-    let them = me.opponent();
+    let them = me.other();
     let striker = put(&t, &mut s, &mut x, me, STRIKER.name);
     let walker = put(&t, &mut s, &mut x, them, WALKER.name);
     let bear = put(&t, &mut s, &mut x, them, BEAR.name);

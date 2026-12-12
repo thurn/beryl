@@ -2,6 +2,7 @@
 //! Therapy's "Choose a nonland card name": the name of a card it has seen in the other player's
 //! hand, else the first name offered.
 
+use crate::Other as _;
 use std::sync::LazyLock;
 use vellum_engine::card::{
     Ability, CardDef, CardShape, ChosenKind, Effect, Face, Objects, Players, Purpose, SpecIx,
@@ -10,7 +11,6 @@ use vellum_engine::card::{
 use vellum_engine::chosen::{ANOTHER, ChosenValue};
 use vellum_engine::event::Sink;
 use vellum_engine::filter::Filter;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::zone::Place;
 use vellum_engine::{
     CardTable, Choice, Decision, DecisionKind, Decklist, Format, GameTable, Observation, Opt,
@@ -197,7 +197,7 @@ fn policy_names(
                 apply(&mut s, &t, &mut x, &mut Replay, keep);
             };
             // Hands go back to the libraries, so that the libraries hold every card.
-            for seat in [me, me.opponent()] {
+            for seat in [me, me.other()] {
                 let hand = s.zone(ZoneKey::Of(seat, Zone::Hand));
                 for slot in Slot::all().filter(|&slot| hand.contains(slot)) {
                     s.move_object(&mut Sink::off(), slot, Zone::Library, Place::Bottom)
@@ -206,11 +206,11 @@ fn policy_names(
             }
             let held = hand
                 .iter()
-                .all(|name| in_library(&s, me.opponent(), name).is_some());
+                .all(|name| in_library(&s, me.other(), name).is_some());
             held.then_some((s, me))
         })
         .expect("a seed whose opponent's library holds the hand");
-    let them = me.opponent();
+    let them = me.other();
     // Hands of exactly what the test needs.
     let mut take = |seat: Seat, name: &str| -> Slot {
         let slot = in_library(&s, seat, name).unwrap();
@@ -249,7 +249,7 @@ const SPELL_HAND: [&str; 3] = [SPELLS[0].name, SPELLS[1].name, SPELLS[2].name];
 #[test]
 fn a_rollout_names_a_card_it_has_seen_in_the_hand() {
     let (named, d, hand, s) = policy_names([SMALL_DECK; 2], &SPELL_HAND, &[1]);
-    let them = d.player.opponent();
+    let them = d.player.other();
     assert_eq!(named, number(&s, them, hand[1]), "the card it saw");
     assert_ne!(
         d.candidates.option(Choice(0)),

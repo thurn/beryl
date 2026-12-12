@@ -632,10 +632,8 @@
 //! why the order does not affect the result.
 //! Each of these answers for the two-player game, and its rustdoc cites the rule that
 //! changes the answer with more players: no multiplayer logic is written.
-//! `Seat` has no `opponent`. The shortcut is the trait [`two_player::TwoPlayerSeat`], in
-//! scope only where a module imports it: the kernel's turn order and test door, and callers
-//! outside the rules that mean the other seat at this table (a view's "opponent", an
-//! evaluation's other side, tests). Rules modules and card bodies never import it.
+//! `Seat` has no `opponent`: a rule asks the state for `opponents_of`, `defending_players` or
+//! `next_player`. A test at a table of two names the other seat with a helper of its own.
 //!
 //! ## Layouts
 //!
@@ -756,7 +754,6 @@ pub mod table;
 mod timestamps;
 pub mod trackers;
 mod turn;
-pub mod two_player;
 pub mod zone;
 pub use bitboard::Bitboard;
 pub use fit::Misfit;

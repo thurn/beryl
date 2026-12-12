@@ -23,3 +23,19 @@ mod rollout;
 mod values;
 
 pub use expert::ExpertAgent as FrozenExpertAgent;
+
+/// The other seat of the two this yardstick plays at. The frozen search is the two-player
+/// baseline that newer search is measured against, so it keeps the one-opponent assumption
+/// here instead of asking the state.
+///
+/// # Panics
+///
+/// For a seat past the second.
+pub(crate) fn other(seat: vellum_engine::Seat) -> vellum_engine::Seat {
+    use vellum_engine::Seat;
+    match seat {
+        Seat::P0 => Seat::P1,
+        Seat::P1 => Seat::P0,
+        Seat::P2 | Seat::P3 | Seat::P4 | Seat::P5 => panic!("two-player only"),
+    }
+}

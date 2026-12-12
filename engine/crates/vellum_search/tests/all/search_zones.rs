@@ -3,6 +3,7 @@
 
 use std::sync::LazyLock;
 
+use crate::Other as _;
 use vellum_cards::{CARDS, names};
 use vellum_engine::card::{
     Ability, Amount, CardDef, CardShape, Effect, Face, Found, Objects, Players, SpecIx, TargetSpec,
@@ -10,7 +11,6 @@ use vellum_engine::card::{
 };
 use vellum_engine::event::Sink;
 use vellum_engine::filter::Filter;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::zone::Place;
 use vellum_engine::{
     CardTable, Choice, DecisionKind, Format, GameTable, Opt, Profile, Replay, Scratch, Slot, State,
@@ -66,7 +66,7 @@ fn a_rollout_takes_every_card_a_search_for_a_name_offers() {
             .unwrap_or(Choice(0));
         apply(&mut s, &t, &mut x, &mut Replay, keep);
     };
-    let them = me.opponent();
+    let them = me.other();
     let named = |s: &State, player, zone, name: &str| -> Vec<Slot> {
         let set = s.zone(ZoneKey::Of(player, zone));
         Slot::all()

@@ -1,6 +1,5 @@
 use super::generate::{Job, file};
 use super::*;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 
 /// The corpus as committed, each file recorded as read so Ignite reruns these tests when one
 /// changes.
@@ -63,7 +62,7 @@ fn every_position_reaches_its_kind() {
             assert!(reached.candidates() >= 2);
             let expected = match position.kind {
                 Kind::Turn => active,
-                Kind::Reply => active.opponent(),
+                Kind::Reply => other(active),
             };
             assert_eq!(
                 reached.seat(),
@@ -154,4 +153,13 @@ fn eldrazi_games_agree_with_the_references() {
 #[test]
 fn the_pairings_decks_are_the_test_decks() {
     assert_eq!(DECKS.as_slice(), vellum_cards::decks::TEST_DECKS);
+}
+
+/// The other seat of a pairing's two.
+fn other(seat: Seat) -> Seat {
+    match seat {
+        Seat::P0 => Seat::P1,
+        Seat::P1 => Seat::P0,
+        Seat::P2 | Seat::P3 | Seat::P4 | Seat::P5 => panic!("two-player only"),
+    }
 }

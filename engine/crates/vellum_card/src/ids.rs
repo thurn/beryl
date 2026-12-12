@@ -27,10 +27,6 @@ impl Seat {
     /// Every seat, in order.
     pub const ALL: [Seat; Seat::MAX] = [Seat::P0, Seat::P1, Seat::P2, Seat::P3, Seat::P4, Seat::P5];
 
-    /// The two seats of a two-player table. Only a caller that is two-player by definition
-    /// may use it.
-    pub const BOTH: [Seat; 2] = [Seat::P0, Seat::P1];
-
     /// The seat at `index`.
     ///
     /// # Panics

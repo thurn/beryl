@@ -1726,8 +1726,8 @@ below say how the engine carries it.
   needs sits behind the mask or in a `#[cold]` function.
 
 `Seat`, `PerSeat` and `SlotId::PLAYERS` hold two players, and the kernel uses
-`Seat::BOTH` where it walks the players. Rules code and card code never assume
-one opponent (**K7**, the `two-player` check), so they ask for a player's
+`State::players` where it walks the players. Rules code and card code never
+assume one opponent (**K7**, the `two-player` check), so they ask for a player's
 opponents, the defending players or the next player in turn order. What each
 other mode would still need, checked against the code on 2026-11-25 ("value"
 means a value an existing getter of `Format` would return):
@@ -2549,7 +2549,7 @@ that proposes a loop on its own (§12.3) remains future work.
 
 - **Ante.** A zone per player that `Format::zones` would list; `Zone` has no
   variant for it, and cards that mention ante are not written.
-- **A third seat.** `two_player.rs` says what breaks (§12.4).
+- **A third seat.** §12.4 says what breaks.
 - **A card from outside the game in a subgame.** The subgame's table holds no
   sideboard.
 - **Omen and Station cards**, day and night, and votes. Omens follow the

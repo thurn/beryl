@@ -104,7 +104,7 @@ fn check_thousand_determinizations<L: Layout>() {
     assert_eq!(s.check_invariants(&t), Ok(()));
 
     let mut rng = SplitMix64::new(42);
-    for viewer in Seat::BOTH {
+    for viewer in [Seat::P0, Seat::P1] {
         let obs = Observation::new(&s, viewer);
         let mut hand_changed = false;
         let mut lib_changed = false;
@@ -148,7 +148,7 @@ fn check_thousand_determinizations<L: Layout>() {
             let det = obs.determinize_libraries(&t, &mut rng);
             assert_eq!(det.check_invariants(&t), Ok(()));
             assert_eq!(multiset(&det, &t), COUNTS);
-            for p in Seat::BOTH {
+            for p in [Seat::P0, Seat::P1] {
                 for slot in s.zone(ZoneKey::Of(p, Zone::Hand)).iter() {
                     assert_eq!(det.object(slot).card, s.object(slot).card);
                 }
@@ -186,7 +186,7 @@ fn a_shared_subgame_determinizes_from_the_shared_deck() {
     let inner = outer;
 
     let mut rng = SplitMix64::new(99);
-    for viewer in Seat::BOTH {
+    for viewer in [Seat::P0, Seat::P1] {
         let det = Observation::new(&inner, viewer).determinize(&t, &mut rng);
         let outer_det = det.suspended_game().expect("suspended shared game");
         assert_eq!(outer_det.check_invariants(&t), Ok(()));

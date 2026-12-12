@@ -9,6 +9,7 @@ use vellum_card::{
     CastTerms, Condition, CopyException, Effect, Governed, Objects, RuleChange, Says, Takes, When,
 };
 
+use crate::Other as _;
 use crate::facade::actions::destroy::destroy;
 use crate::facade::bitboard::Bitboard;
 use crate::facade::card::{
@@ -31,7 +32,6 @@ use crate::facade::{
 use crate::facade::{CustomBody, Layout, custom_body};
 use crate::facade::{interpret::choices, zones, zones::drawing};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 use super::{DUAL, LAND, begin};
 
@@ -701,7 +701,7 @@ impl Game {
         let mut s = State::new(&t, 5, profile).unwrap();
         begin(&t, &mut s);
         let me = s.turn().starting_player();
-        for p in Seat::BOTH {
+        for p in [Seat::P0, Seat::P1] {
             // Any order: the test puts what it needs back on top.
             for slot in crate::fixture_slots(s.zone(ZoneKey::Of(p, Zone::Hand))) {
                 s.move_object(
@@ -718,7 +718,7 @@ impl Game {
             s,
             x: Scratch::new(),
             me,
-            them: me.opponent(),
+            them: me.other(),
         };
         g.main(me);
         g

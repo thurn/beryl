@@ -92,7 +92,7 @@ pub fn file(job: Job) -> Result<File, String> {
     for g in 0..job.games() {
         let (base, seat) = match job {
             Job::Pairing(p) => (seed(p as u64), first_deck_seat(p)),
-            Job::Dandan => (seed(g), Seat::BOTH[(g % 2) as usize]),
+            Job::Dandan => (seed(g), if g % 2 == 0 { Seat::P0 } else { Seat::P1 }),
         };
         let mut found: [Option<Position>; 2] = [None, None];
         for k in 0..TRIES {

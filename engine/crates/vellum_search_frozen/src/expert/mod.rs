@@ -45,6 +45,7 @@ mod combat;
 
 use std::cell::OnceCell;
 
+use crate::other;
 use vellum_card_names::names;
 use vellum_engine::card::{
     Ability, CastingKind, CastingOption, Castings, Face, FaceIx, Keywords, ManaColor,
@@ -52,7 +53,6 @@ use vellum_engine::card::{
 };
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::state::{StackEntry, Tracker};
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
     Bitboard, Choice, Decision, DecisionKind, GameTable, Observation, Opt, Scratch, Seat, Slot,
     Step, TurnStep, Zone, ZoneKey, apply, next,
@@ -296,7 +296,7 @@ pub(crate) fn appraise(p: &Policy<'_>, slot: Slot, base: i32) -> Option<i32> {
 /// a few turns: their own, which its +1 draws from one a turn, its −8 seven and their draw
 /// step one; or their opponent's, which its +1 mills two a turn.
 fn wins_by_decking(p: &Policy<'_>, who: Seat) -> bool {
-    p.obs.library(who).len() <= JACE_LIBRARY || p.obs.library(who.opponent()).len() <= JACE_MILLS
+    p.obs.library(who).len() <= JACE_LIBRARY || p.obs.library(other(who)).len() <= JACE_MILLS
 }
 
 /// Whether a permanent dying comes back as a token copy of itself: a Sphinx of False
@@ -350,7 +350,7 @@ impl Expert<'_> {
     }
 
     fn opp(&self) -> Seat {
-        self.p.me.opponent()
+        other(self.p.me)
     }
 
     /// Whose zone the card in `slot` is in: ours when it is in one of our zones, as a card in a
@@ -571,10 +571,7 @@ impl Expert<'_> {
             return 0;
         }
         self.obs()
-            .zone(ZoneKey::Of(
-                self.obs().controller(slot).opponent(),
-                Zone::Exile,
-            ))
+            .zone(ZoneKey::Of(other(self.obs().controller(slot)), Zone::Exile))
             .filter(|s| self.obs().memos(s).exiled_until() == Some(slot))
             .sum(|s| self.value(s))
     }
@@ -1398,7 +1395,7 @@ impl Expert<'_> {
     fn seen(&self, name: &str) -> bool {
         let obs = self.obs();
         let mut zones = obs.zone(ZoneKey::Of(self.me(), Zone::Hand));
-        for p in Seat::BOTH {
+        for p in [Seat::P0, Seat::P1] {
             zones = zones
                 | obs.zone(ZoneKey::Of(p, Zone::Graveyard))
                 | obs.zone(ZoneKey::Of(p, Zone::Exile));

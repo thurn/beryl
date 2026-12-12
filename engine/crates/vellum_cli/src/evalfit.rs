@@ -38,7 +38,8 @@ fn positions(catalog: &Catalog, seed: u64, names: [&str; 2]) -> Result<Vec<Sampl
             Step::Decide(d) => {
                 if s.turn().number() != turn {
                     turn = s.turn().number();
-                    let [a, b] = Seat::BOTH.map(|p| features(&s, t.format(), &values, p).0);
+                    let [a, b] =
+                        [Seat::P0, Seat::P1].map(|p| features(&s, t.format(), &values, p).0);
                     let mut diff = [0.0; FEATURES];
                     for (i, d) in diff.iter_mut().enumerate() {
                         *d = a[i] - b[i];

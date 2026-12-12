@@ -383,3 +383,22 @@ pub(crate) fn begin(t: &GameTable, s: &mut State) -> Decision {
         }
     }
 }
+
+/// The other seat of a table of two. A test at a table of two names it this way; rules code
+/// asks the state for `opponents_of` or `next_player`.
+trait Other {
+    fn other(self) -> crate::facade::ids::Seat;
+}
+
+impl Other for crate::facade::ids::Seat {
+    fn other(self) -> crate::facade::ids::Seat {
+        match self {
+            crate::facade::ids::Seat::P0 => crate::facade::ids::Seat::P1,
+            crate::facade::ids::Seat::P1 => crate::facade::ids::Seat::P0,
+            crate::facade::ids::Seat::P2
+            | crate::facade::ids::Seat::P3
+            | crate::facade::ids::Seat::P4
+            | crate::facade::ids::Seat::P5 => panic!("two-player only"),
+        }
+    }
+}

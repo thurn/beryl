@@ -22,7 +22,7 @@ use crate::play::{Play, SESSION};
 /// an exact replay of its answers.
 fn from_checkpoint(scenario: &Scenario, stops: StopsSetting) -> Play {
     let (table, state) = vellum_scenario::position(&CARDS, scenario).unwrap();
-    let decks = Seat::BOTH.map(|seat| {
+    let decks = [Seat::P0, Seat::P1].map(|seat| {
         let mut counts = std::collections::BTreeMap::new();
         for card in table.deck::<CardIx>(seat) {
             *counts.entry(table.def(card).name.to_owned()).or_insert(0u8) += 1;

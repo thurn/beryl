@@ -12,6 +12,7 @@ use vellum_card::{
     Amount, Comparison, Condition, Duration, Effect, LibraryPosition, Objects, Recipients,
 };
 
+use crate::Other as _;
 use crate::facade::card::{
     Ability, FaceAbility, FaceIx, Modification, Part, Place, Players, Prompt, Purpose, SpecIx,
     Takes, TargetKind, TargetSpec, Types,
@@ -26,7 +27,6 @@ use crate::facade::state::{
     AbilityRef, CounterKind, ObjectRef, StackEntry, StackItem, Target, TurnStep, Zone, ZoneKey,
 };
 use crate::facade::{Decision, DecisionKind, GameTable, Scratch, State};
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 use super::events::{INSECT, advance_to, game, put, with_game};
 use crate::facade::continuous;
@@ -178,7 +178,7 @@ fn that_many_is_what_the_instruction_before_did_to_every_object_at_once() {
         },
     ]));
     let (t, mut s, mut x, p, source) = game_with_source();
-    let bears = [p, p.opponent()].map(|owner| put(&t, &mut s, &mut x, owner, "Test Bear"));
+    let bears = [p, p.other()].map(|owner| put(&t, &mut s, &mut x, owner, "Test Bear"));
     x.events.drain();
     assert!(resolve(&t, &mut s, &mut x, source, &SWEEP, &[], &[]).is_none());
     assert!(
@@ -217,7 +217,7 @@ fn each_other_permanent_is_every_one_but_the_source() {
     static RAZE: Ability = does(&destroy(OTHERS));
     let (t, mut s, mut x, p, source) = game_with_source();
     let land = put(&t, &mut s, &mut x, p, "Test Land");
-    let bear = put(&t, &mut s, &mut x, p.opponent(), "Test Bear");
+    let bear = put(&t, &mut s, &mut x, p.other(), "Test Bear");
     assert!(resolve(&t, &mut s, &mut x, source, &RAZE, &[], &[]).is_none());
     assert_eq!(zone_of(&s, source.slot), Zone::Battlefield);
     assert_eq!(zone_of(&s, land), Zone::Graveyard);
@@ -258,7 +258,7 @@ fn attached_to_is_the_permanent_the_source_is_attached_to() {
     // nothing while it is attached to nothing (CR 303.4b).
     static DESTROY_ENCHANTED: Ability = does(&destroy(Objects::AttachedTo));
     let (t, mut s, mut x, p, source) = game_with_source();
-    let bear = put(&t, &mut s, &mut x, p.opponent(), "Test Bear");
+    let bear = put(&t, &mut s, &mut x, p.other(), "Test Bear");
     assert!(resolve(&t, &mut s, &mut x, source, &DESTROY_ENCHANTED, &[], &[]).is_none());
     assert_eq!(zone_of(&s, bear), Zone::Battlefield);
     s.board().attach(source.slot, bear);
@@ -308,20 +308,20 @@ fn each_player_takes_their_turn_at_an_effect_from_the_active_player() {
         },
     ]));
     let (t, mut s, mut x, p, source) = game_with_source();
-    let hands = Seat::BOTH.map(|player| hand(&s, player));
+    let hands = [Seat::P0, Seat::P1].map(|player| hand(&s, player));
     assert!(resolve(&t, &mut s, &mut x, source, &EACH, &[], &[]).is_none());
     assert_eq!(
-        Seat::BOTH.map(|player| hand(&s, player)),
+        [Seat::P0, Seat::P1].map(|player| hand(&s, player)),
         hands.map(|n| n + 1)
     );
-    assert_eq!((life(&s, p), life(&s, p.opponent())), (21, 19));
+    assert_eq!((life(&s, p), life(&s, p.other())), (21, 19));
     let lost: Vec<Seat> = (x.events.drain())
         .filter_map(|e| match e {
             Event::LifeLoss { player, .. } => Some(player),
             _ => None,
         })
         .collect();
-    assert_eq!(lost, [s.turn().active(), s.turn().active().opponent()]);
+    assert_eq!(lost, [s.turn().active(), s.turn().active().other()]);
 }
 
 #[test]
@@ -343,7 +343,7 @@ fn a_choice_in_the_data_pauses_until_it_is_answered() {
     assert!(resolve(&t, &mut no, &mut x, source, &MAY, &[], &[1]).is_none());
     assert_eq!((hand(&no, p), life(&no, p)), (hand(&s, p), 18));
 
-    let them = p.opponent();
+    let them = p.other();
     let question = resolve(&t, &mut { s }, &mut x, source, &DISCARD, &[], &[]).unwrap();
     assert_eq!(
         (question.player, question.kind, question.prompt.purpose),
@@ -391,7 +391,7 @@ fn a_target_the_effect_moved_is_known_as_it_last_was() {
         ]),
     );
     let (t, mut s, mut x, p, source) = game_with_source();
-    let bear = put(&t, &mut s, &mut x, p.opponent(), "Test Bear");
+    let bear = put(&t, &mut s, &mut x, p.other(), "Test Bear");
     // Its owner's opponent controls it: the controller, not the owner, loses the life.
     let stolen = s.object_ref(bear);
     with_game(&t, &mut s, &mut x, source.slot, |game, resolution| {
@@ -407,7 +407,7 @@ fn a_target_the_effect_moved_is_known_as_it_last_was() {
     let targets = [Target::object(SpecIx::new(0), s.object_ref(bear))];
     assert!(resolve(&t, &mut s, &mut x, source, &SWORDS, &targets, &[]).is_none());
     assert_eq!(zone_of(&s, bear), Zone::Exile);
-    assert_eq!((life(&s, p), life(&s, p.opponent())), (17, 20));
+    assert_eq!((life(&s, p), life(&s, p.other())), (17, 20));
     assert!(SWORDS.takes_target(SpecIx::new(0), Takes::Removal));
 }
 
@@ -423,7 +423,7 @@ fn the_controllers_of_what_an_instruction_moved_are_who_controlled_each() {
         lose_life(controller_of(those()), 1),
     ]));
     let (t, mut s, mut x, p, source) = game_with_source();
-    let bear = put(&t, &mut s, &mut x, p.opponent(), "Test Bear");
+    let bear = put(&t, &mut s, &mut x, p.other(), "Test Bear");
     // Its owner's opponent controls it. In the graveyard it is its owner's card (CR 108.4a),
     // and its controller is still who controlled it as it was destroyed (CR 608.2h).
     let stolen = s.object_ref(bear);
@@ -439,7 +439,7 @@ fn the_controllers_of_what_an_instruction_moved_are_who_controlled_each() {
     });
     assert!(resolve(&t, &mut s, &mut x, source, &WRATH, &[], &[]).is_none());
     assert_eq!(zone_of(&s, bear), Zone::Graveyard);
-    assert_eq!((life(&s, p), life(&s, p.opponent())), (19, 20));
+    assert_eq!((life(&s, p), life(&s, p.other())), (19, 20));
 }
 
 #[test]
@@ -457,7 +457,7 @@ fn a_target_an_instruction_could_not_move_is_read_where_it_is() {
         ]),
     );
     let (t, mut s, mut x, p, source) = game_with_source();
-    let bear = put(&t, &mut s, &mut x, p.opponent(), "Test Bear");
+    let bear = put(&t, &mut s, &mut x, p.other(), "Test Bear");
     let targets = [Target::object(SpecIx::new(0), s.object_ref(bear))];
     let to = Zone::Graveyard;
     event::move_one(&mut s, &t, &mut x.events, source.slot, to, Reason::Effect).unwrap();
@@ -478,7 +478,7 @@ fn an_illegal_target_is_not_acted_on_and_names_nobody() {
         ]),
     );
     let (t, mut s, mut x, p, source) = game_with_source();
-    let them = p.opponent();
+    let them = p.other();
     let bears = [p, them].map(|owner| put(&t, &mut s, &mut x, owner, "Test Bear"));
     let chosen = bears.map(|bear| s.object_ref(bear));
     // The first left and came back: a new object (CR 400.7), so an illegal target (CR 608.2b).
@@ -532,14 +532,14 @@ fn counters_amounts_and_conditions_are_read_as_each_instruction_is_reached() {
         ),
     ]));
     let (t, mut s, mut x, p, source) = game_with_source();
-    put(&t, &mut s, &mut x, p.opponent(), "Test Bear");
+    put(&t, &mut s, &mut x, p.other(), "Test Bear");
     assert!(resolve(&t, &mut s, &mut x, source, &COUNT_UP, &[], &[]).is_none());
     let insects = (s.battlefield().iter())
         .filter(|&&slot| s.name(&t, slot) == "Test Insect" && s.controller(slot) == p)
         .count();
     assert_eq!(insects, 2);
     assert_eq!(s.counters_of(source.slot, CounterKind::Story), 0);
-    assert_eq!((life(&s, p), life(&s, p.opponent())), (21, 16));
+    assert_eq!((life(&s, p), life(&s, p.other())), (21, 16));
     assert!(!COUNT_UP.asks());
 }
 
@@ -579,10 +579,10 @@ fn the_most_any_player_has_is_read_with_each_in_your_place() {
         if_then(an_opponent_has_more(&YOUR_CREATURES), &draw(you(), 1)),
     ]));
     let (t, mut s, mut x, p, source) = game_with_source();
-    put(&t, &mut s, &mut x, p.opponent(), "Test Bear");
+    put(&t, &mut s, &mut x, p.other(), "Test Bear");
     let cards = hand(&s, p);
     assert!(resolve(&t, &mut s, &mut x, source, &CATCH_UP, &[], &[]).is_none());
-    assert_eq!((life(&s, p), life(&s, p.opponent())), (18, 20));
+    assert_eq!((life(&s, p), life(&s, p.other())), (18, 20));
     assert_eq!(hand(&s, p), cards);
     let insects = (s.battlefield().iter())
         .filter(|&&slot| s.name(&t, slot) == "Test Insect")
@@ -616,7 +616,7 @@ fn damage_to_permanents_is_marked_on_each_and_a_token_is_told_from_a_card() {
         if_then(Condition::Token(those()), &gain_life(you(), 1)),
     ]));
     let (t, mut s, mut x, p, source) = game_with_source();
-    let bear = put(&t, &mut s, &mut x, p.opponent(), "Test Bear");
+    let bear = put(&t, &mut s, &mut x, p.other(), "Test Bear");
     let targets = [Target::object(SpecIx::new(0), s.object_ref(bear))];
     assert!(resolve(&t, &mut s, &mut x, source, &COPY, &targets, &[]).is_none());
     assert!(resolve(&t, &mut s, &mut x, source, &SINGE, &[], &[]).is_none());
@@ -640,7 +640,7 @@ fn gaining_control_as_data_changes_the_controller_and_says_so() {
         &modify(target(), &[Modification::Control], Duration::Indefinite),
     );
     let (t, mut s, mut x, p, source) = game_with_source();
-    let bear = put(&t, &mut s, &mut x, p.opponent(), "Test Bear");
+    let bear = put(&t, &mut s, &mut x, p.other(), "Test Bear");
     s.set_summoning_sick(s.permanent_at(bear).unwrap(), false);
     let targets = [Target::object(SpecIx::new(0), s.object_ref(bear))];
     assert!(resolve(&t, &mut s, &mut x, source, &STEAL, &targets, &[]).is_none());
@@ -674,7 +674,7 @@ fn an_instruction_out_of_room_stops_the_resolution_at_once() {
 fn a_copy_of_a_target_is_a_token_with_its_copiable_values() {
     static COPY: Ability = does_to(&[A_CREATURE], &create_copy(you(), target()));
     let (t, mut s, mut x, p, source) = game_with_source();
-    let bear = put(&t, &mut s, &mut x, p.opponent(), "Test Bear");
+    let bear = put(&t, &mut s, &mut x, p.other(), "Test Bear");
     let targets = [Target::object(SpecIx::new(0), s.object_ref(bear))];
     assert!(resolve(&t, &mut s, &mut x, source, &COPY, &targets, &[]).is_none());
     let copies: Vec<Slot> = (s.battlefield().iter().copied())
@@ -724,7 +724,7 @@ const fn creatures_get_bigger(duration: Duration) -> Ability {
 fn an_effect_on_several_permanents_is_one_effect_on_those_that_were_there() {
     static PUMP: Ability = creatures_get_bigger(Duration::EndOfTurn);
     let (t, mut s, mut x, p, source) = game_with_source();
-    let q = p.opponent();
+    let q = p.other();
     let [stays, leaves] = [p, q].map(|owner| put(&t, &mut s, &mut x, owner, "Test Bear"));
     let before = s.effects().len();
     assert!(resolve(&t, &mut s, &mut x, source, &PUMP, &[], &[]).is_none());
@@ -758,7 +758,7 @@ fn an_effect_on_several_permanents_is_one_effect_on_those_that_were_there() {
 fn an_effect_on_several_permanents_ends_when_the_last_of_them_has_left() {
     static PUMP: Ability = creatures_get_bigger(Duration::Indefinite);
     let (t, mut s, mut x, p, source) = game_with_source();
-    let q = p.opponent();
+    let q = p.other();
     let bears = [p, q, q].map(|owner| put(&t, &mut s, &mut x, owner, "Test Bear"));
     assert!(resolve(&t, &mut s, &mut x, source, &PUMP, &[], &[]).is_none());
     // It outlasts the turn, and each member but the last.

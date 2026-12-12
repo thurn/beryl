@@ -10,6 +10,7 @@ use vellum_kernel::table::TableError;
 
 use super::events::{find, put, resolve_all, with_game};
 use super::{LAND, begin};
+use crate::Other as _;
 use crate::facade::actions::destroy::destroy;
 use crate::facade::card::{
     Ability, CardDef, Face, LayerSpec, Modification, Objects, Players, Subtype, Subtypes, Trigger,
@@ -24,7 +25,6 @@ use crate::facade::table::Capability;
 use crate::facade::zone::Place;
 use crate::facade::{CardTable, Decklist, GameTable, Profile, Scratch, State};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 /// "Ninjas you control".
 static NINJAS_YOU_CONTROL: Objects = Objects::All {
@@ -254,7 +254,7 @@ fn game() -> (GameTable, State, Seat) {
     let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [DECK, DECK]).unwrap();
     let mut s = State::new(&t, 7, Profile::EXACT).unwrap();
     begin(&t, &mut s);
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         let land = crate::fixture_slots(s.zone(ZoneKey::Of(player, Zone::Library)))
             .find(|&slot| s.definition_name(&t, slot) == "Test Land")
             .unwrap();
@@ -290,7 +290,7 @@ fn an_emblem_raises_the_creatures_of_its_holder_that_arrive_later() {
     arrives(&t, &mut s, &mut x, p, "Test Ninja Land");
     assert_eq!(s.player(p).emblems().len(), 1);
     let mine = arrives(&t, &mut s, &mut x, p, "Test Ninja");
-    let theirs = arrives(&t, &mut s, &mut x, p.opponent(), "Test Ninja");
+    let theirs = arrives(&t, &mut s, &mut x, p.other(), "Test Ninja");
     assert_eq!(pt(&s, mine), (2, 2));
     assert_eq!(pt(&s, theirs), (1, 1));
 }
@@ -336,7 +336,7 @@ fn an_emblem_with_no_maximum_hand_size_spares_only_its_holder_at_cleanup() {
     let (t, mut s, p) = game();
     let mut x = Scratch::new();
     arrives(&t, &mut s, &mut x, p, "Test Hand Land");
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         while s.hand_size(player) < 9 {
             let card = find(&s, &t, player, "Test Land");
             let card = if s.object(card).zone() == Zone::Library {
@@ -354,8 +354,8 @@ fn an_emblem_with_no_maximum_hand_size_spares_only_its_holder_at_cleanup() {
     assert_eq!(s.turn().active(), p);
     assert_eq!(rule_change::maximum_hand(&s, &t, p), u32::MAX);
     assert_eq!(crate::facade::turn::cleanup_discards(&s, &t), 0);
-    assert_eq!(rule_change::maximum_hand(&s, &t, p.opponent()), 7);
-    assert_eq!(s.hand_size(p.opponent()), 9);
+    assert_eq!(rule_change::maximum_hand(&s, &t, p.other()), 7);
+    assert_eq!(s.hand_size(p.other()), 9);
 }
 
 /// The card table refuses an emblem whose static ability names the emblem itself, which is

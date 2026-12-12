@@ -84,7 +84,7 @@ fn the_target_step_offers_every_player_and_every_creature() {
         .filter_map(|i| d.candidates.option(crate::facade::Choice(i as u16)))
         .collect();
     // The players first, by seat, then the creatures; no land, which is no creature.
-    let players = crate::facade::ids::Seat::BOTH.map(Opt::Player);
+    let players = [crate::facade::ids::Seat::P0, crate::facade::ids::Seat::P1].map(Opt::Player);
     assert_eq!(&offered[..2], &players);
     let mut objects = offered[2..].to_vec();
     objects.sort_by_key(|o| format!("{o:?}"));

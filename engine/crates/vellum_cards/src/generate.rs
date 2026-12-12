@@ -258,10 +258,12 @@ fn taps_a_mana_source(
 /// final snapshot somewhere else, as in another turn.
 fn chance_in_library(live: &Live) -> bool {
     let s = live.state();
-    vellum_engine::Seat::BOTH.into_iter().any(|player| {
-        !s.zone(ZoneKey::Of(player, Zone::Library))
-            .all(|slot| live.name(slot) == names::ISLAND || s.knows(player, slot))
-    })
+    [vellum_engine::Seat::P0, vellum_engine::Seat::P1]
+        .into_iter()
+        .any(|player| {
+            !s.zone(ZoneKey::Of(player, Zone::Library))
+                .all(|slot| live.name(slot) == names::ISLAND || s.knows(player, slot))
+        })
 }
 
 fn leak<T>(v: Vec<T>) -> &'static [T] {

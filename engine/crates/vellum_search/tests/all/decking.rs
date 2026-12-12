@@ -1,8 +1,8 @@
 //! Who decks first in a shared library: the draws alternate from one pile, so the player who
 //! must draw after its last card loses, whichever player that is.
 
+use crate::Other as _;
 use vellum_cards::{CARDS, names};
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{Outcome, Profile, Scratch, Seat, TurnStep};
 use vellum_scenario::{P0, P1, Scenario, position};
 use vellum_search::decking::{first_to_deck, next_drawer};
@@ -57,6 +57,6 @@ fn the_player_to_draw_after_the_last_card_decks() {
         assert_eq!(next_drawer(&s), next, "{name}");
         assert_eq!(first_to_deck(&s), decks, "{name}");
         let outcome = play(&t, &mut s, &mut Scratch::new(), &mut agents(1), |_, _| {});
-        assert_eq!(outcome, Outcome::Win(decks.opponent()), "{name}");
+        assert_eq!(outcome, Outcome::Win(decks.other()), "{name}");
     }
 }

@@ -118,7 +118,7 @@ pub fn arrange(t: &GameTable, b: &Board) -> Result<State, String> {
             .find(|&slot| s.name(t, slot) == name)
             .ok_or_else(|| format!("player {}'s deck has no {name} left", p.get()))
     };
-    for (p, side) in Seat::BOTH.into_iter().zip(&b.players) {
+    for (p, side) in [Seat::P0, Seat::P1].into_iter().zip(&b.players) {
         s.board().set_life(p, side.life);
         give_emblems(&mut s, t, p, &side.emblems)?;
         for h in &side.hand {
@@ -169,7 +169,7 @@ pub fn arrange(t: &GameTable, b: &Board) -> Result<State, String> {
             s.board().attach(slot, permanent(i)?);
         }
     }
-    for (p, side) in Seat::BOTH.into_iter().zip(&b.players) {
+    for (p, side) in [Seat::P0, Seat::P1].into_iter().zip(&b.players) {
         // Top first: the last placed is on top.
         for name in side.graveyard.iter().rev() {
             let slot = from_library(&s, p, name)?;

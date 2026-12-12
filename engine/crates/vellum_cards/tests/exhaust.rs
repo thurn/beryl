@@ -387,7 +387,7 @@ fn a_counterexample_replays_inside_a_subgame() {
 
     fn mulliganed_in_subgame(state: &State<Large>) -> bool {
         state.subgame_depth() == 1
-            && Seat::BOTH
+            && [Seat::P0, Seat::P1]
                 .into_iter()
                 .any(|seat| state.player(seat).mulligans() > 0)
     }

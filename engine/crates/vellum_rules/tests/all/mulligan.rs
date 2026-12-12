@@ -1,6 +1,7 @@
 //! The London mulligan, and what each player can see of the other's cards.
 
 use super::{CARDS, LANDS, MIXED, decide, fixture_slots, land_go, play, table};
+use crate::Other as _;
 use crate::facade::card::{Purpose, Types};
 use crate::facade::ids::Seat;
 use crate::facade::replacement::event::Event;
@@ -10,7 +11,6 @@ use crate::facade::{
     Scratch, State, apply,
 };
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 /// Answers mulligan decisions with `mulligan(player, mulligans so far)` and plays first.
 fn mulligans_until(
@@ -40,7 +40,7 @@ fn a_mulligan_puts_one_card_on_the_bottom_that_only_its_owner_knows() {
     let mut s = State::new(&t, 11, Profile::EXACT).unwrap();
     let (first, log) = mulligans_until(&t, &mut s, |_, n| n == 0);
     let p = s.turn().starting_player();
-    let q = p.opponent();
+    let q = p.other();
     assert_eq!(first.kind, DecisionKind::Priority);
     // Both declare and mulligan at once; then each keeps their new seven and only then puts a
     // card on the bottom.
@@ -60,7 +60,7 @@ fn a_mulligan_puts_one_card_on_the_bottom_that_only_its_owner_knows() {
         assert_eq!(s.library(player).len(), 34);
         let bottom = s.library(player)[0];
         assert!(s.knows(player, bottom));
-        assert!(!s.knows(player.opponent(), bottom));
+        assert!(!s.knows(player.other(), bottom));
         // Everything else in the library was shuffled away from both players.
         for &slot in &s.library(player)[1..] {
             assert!(!s.knows(Seat::P0, slot) && !s.knows(Seat::P1, slot));
@@ -127,9 +127,9 @@ fn no_player_ever_sees_the_identity_of_a_card_in_the_other_players_hand_or_libra
         _ => land_go(obs, d),
     };
     play(&t, &mut s, agent, |s, _| {
-        for viewer in Seat::BOTH {
+        for viewer in [Seat::P0, Seat::P1] {
             let obs = Observation::new(s, viewer);
-            let other = viewer.opponent();
+            let other = viewer.other();
             let hidden = obs.zone(ZoneKey::Of(other, Zone::Hand));
             assert!(hidden.all(|slot| obs.card(slot).is_none()));
             for &slot in obs.library(other) {
@@ -175,7 +175,7 @@ fn shared_deal_alternates_from_the_starting_player() {
         apply(&mut s, &t, &mut Scratch::new(), &mut Replay, c);
 
         let starting = s.turn().starting_player();
-        let other = starting.opponent();
+        let other = starting.other();
         let starting_hand = s.zone(ZoneKey::Of(starting, Zone::Hand));
         let other_hand = s.zone(ZoneKey::Of(other, Zone::Hand));
         assert_eq!(starting_hand.count(), 7);
@@ -259,7 +259,7 @@ fn no_free_mulligan_after_a_regular_mulligan_and_bottomed_card_goes_to_shared_li
     apply(&mut s, &t, &mut Scratch::new(), &mut Replay, Choice(0));
 
     let starting = s.turn().starting_player();
-    let other = starting.opponent();
+    let other = starting.other();
 
     // Round 1: starting takes a regular mulligan even though a free mulligan is offered;
     // opponent keeps.
@@ -308,7 +308,7 @@ fn two_free_mulligans_in_a_row_cost_no_cards_and_reveal_the_hand() {
     apply(&mut s, &t, &mut Scratch::new(), &mut Replay, Choice(0));
 
     let starting = s.turn().starting_player();
-    let other = starting.opponent();
+    let other = starting.other();
     let first_hand = s.zone(ZoneKey::Of(starting, Zone::Hand));
     assert_eq!(first_hand.count(), 7);
     assert!(first_hand.all(|slot| !s.knows(other, slot)));
@@ -369,7 +369,7 @@ fn both_players_mulligan_in_one_round_with_one_shuffle_and_alternating_deal() {
     apply(&mut s, &t, &mut Scratch::new(), &mut Replay, Choice(0));
 
     let starting = s.turn().starting_player();
-    let other = starting.opponent();
+    let other = starting.other();
 
     // Snapshot the 66 cards currently in the shared library and their incarnations.
     let stayed: Vec<_> = s

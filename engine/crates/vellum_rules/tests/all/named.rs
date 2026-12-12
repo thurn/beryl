@@ -12,6 +12,7 @@ use vellum_kernel::format::Format;
 
 use super::cast::{Game, cast};
 use super::{LAND, SPELL_A, SPELL_B};
+use crate::Other as _;
 use crate::facade::card::{Ability, CardDef, Face, Purpose, TargetSpec, Types};
 use crate::facade::decision::OPTIONS;
 use crate::facade::layout::Small;
@@ -21,7 +22,6 @@ use crate::facade::zone::Place;
 use crate::facade::{
     CardTable, Choice, Decision, Decklist, GameTable, Opt, Profile, Scratch, State,
 };
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 pub(super) const NONLAND: Filter = Filter::Not(&Filter::Types(Types::LAND));
 
@@ -280,7 +280,7 @@ fn a_long_list_of_names_is_asked_in_pages_in_the_small_layout() {
         super::fixture_slots(library)
             .find(|&slot| late.contains(&s.definition_name(&t, slot).to_owned()))
     };
-    let them = crate::facade::Seat::BOTH
+    let them = [crate::facade::Seat::P0, crate::facade::Seat::P1]
         .into_iter()
         .find(|&seat| holds_late(&s, seat).is_some())
         .unwrap();
@@ -292,7 +292,7 @@ fn a_long_list_of_names_is_asked_in_pages_in_the_small_layout() {
         t,
         s,
         x: Scratch::new(),
-        me: them.opponent(),
+        me: them.other(),
         them,
     };
     game.main(game.me);

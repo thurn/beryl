@@ -408,7 +408,7 @@ static RULE_CARDS: CardTable = CardTable::new(&[&LAND, &CURFEW, &AMBUSH, &HUSH, 
 #[test]
 fn a_static_rule_change_governs_the_players_and_the_spells_it_names() {
     let (t, s, _) = with_permanent_of(&RULE_CARDS, "Test Curfew");
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         assert!(rule_change::cast_only_as_sorcery(&s, &t, player, &INSTANT));
         assert!(!rule_change::cast_as_instant(&s, &t, player, &SORCERY));
     }

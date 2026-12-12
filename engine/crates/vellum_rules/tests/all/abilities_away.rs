@@ -5,6 +5,7 @@ use vellum_card::effect::build::{gain_life, you};
 
 use super::begin;
 use super::events::{find, put, resolve_all};
+use crate::Other as _;
 use crate::facade::bitboard::Bitboard;
 use crate::facade::card::{
     Ability, Amount, CardDef, Condition, Face, Objects, Players, Replacement, Subject, Trigger,
@@ -21,7 +22,6 @@ use crate::facade::{CardTable, Decklist, GameTable, Profile, Scratch, State};
 use vellum_card::Comparison;
 use vellum_kernel::format::Format;
 use vellum_kernel::listener::Unmatched;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 static LAND: CardDef = CardDef {
     name: "Test Land",
@@ -137,7 +137,7 @@ fn an_ability_that_works_in_a_graveyard_triggers_only_there() {
     draw(&t, &mut s, &mut x, p);
     assert!(s.triggers().is_empty(), "not on the battlefield");
     place(&mut s, ghost, Zone::Graveyard);
-    draw(&t, &mut s, &mut x, p.opponent());
+    draw(&t, &mut s, &mut x, p.other());
     assert!(s.triggers().is_empty(), "not its owner's draw");
     draw(&t, &mut s, &mut x, p);
     assert_eq!(s.triggers().len(), 1);

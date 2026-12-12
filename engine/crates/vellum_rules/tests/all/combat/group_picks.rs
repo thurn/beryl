@@ -26,7 +26,7 @@ fn board(seed: u64, bears: usize, flags: impl Fn(Seat) -> bool) -> (Game, Vec<Sl
 
 fn set_flags(g: &mut Game, flags: impl Fn(Seat) -> bool) {
     g.s.set_profile(Profile {
-        group_picks: PlayerSet::of(Seat::BOTH.into_iter().filter(|&p| flags(p))),
+        group_picks: PlayerSet::of([Seat::P0, Seat::P1].into_iter().filter(|&p| flags(p))),
         ..g.s.profile()
     });
 }

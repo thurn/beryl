@@ -40,7 +40,7 @@ fn acererak(enabler: &'static str, library: usize) -> Scenario {
 /// opponent is the random agent, whose only candidate in these positions is to pass.
 fn recorded(scenario: &Scenario) -> (Game, PlayerView) {
     let (table, state) = vellum_scenario::position(&CARDS, scenario).unwrap();
-    let decks = Seat::BOTH.map(|p| {
+    let decks = [Seat::P0, Seat::P1].map(|p| {
         let mut cards = BTreeMap::new();
         for c in table.deck::<vellum_engine::CardIx>(p) {
             *cards.entry(table.def(c).name.to_owned()).or_insert(0u8) += 1;

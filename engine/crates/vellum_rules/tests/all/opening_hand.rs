@@ -15,6 +15,7 @@ use vellum_card::{
 };
 
 use super::{LAND, fixture_slots};
+use crate::Other as _;
 use crate::facade::card::{Castings, Purpose};
 use crate::facade::ids::{Seat, Slot};
 use crate::facade::state::{TurnStep, Zone, ZoneKey};
@@ -23,7 +24,6 @@ use crate::facade::{
     State, Step, apply, next,
 };
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 /// "Begin the game with it on the battlefield", under its owner's control, with these
 /// counters.
@@ -206,7 +206,7 @@ impl Opening {
     /// The starting player, and the other.
     fn seats(&self) -> (Seat, Seat) {
         let me = self.s.turn().starting_player();
-        (me, me.opponent())
+        (me, me.other())
     }
 
     /// Plays first and answers the mulligans with a keep, after making each player's hand the

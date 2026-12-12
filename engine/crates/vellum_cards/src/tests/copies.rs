@@ -73,7 +73,7 @@ fn a_card_copying_a_transformed_back_face_has_mana_value_zero() {
         .hand(P0, &[GEMRAZER])
         .hand(P1, &[GEMRAZER]);
     let (table, mut state) = vellum_scenario::position(&CARDS, &SCENARIO).unwrap();
-    let [original, copy] = Seat::BOTH.map(|seat| {
+    let [original, copy] = [Seat::P0, Seat::P1].map(|seat| {
         state
             .battlefield()
             .iter()

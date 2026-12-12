@@ -1,9 +1,9 @@
 //! Whole-game determinism, the starting player, and the engine's turn and search budgets.
 
 use super::{LANDS, MIXED, fingerprint, land_go, play, table};
+use crate::Other as _;
 use crate::facade::profile::Limits;
 use crate::facade::{Choice, DecisionKind, Decklist, Opt, Outcome, Profile, StallReason, State};
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 /// Plays a land-and-pass game, returning the outcome, the final state and the state hash at
 /// every decision.
@@ -46,7 +46,7 @@ fn choosing_to_draw_makes_the_other_player_start() {
         },
         |_, _| {},
     );
-    let starting = chooser.unwrap().opponent();
+    let starting = chooser.unwrap().other();
     assert_eq!(s.turn().starting_player(), starting);
     assert_eq!(outcome, Outcome::Win(starting));
 }

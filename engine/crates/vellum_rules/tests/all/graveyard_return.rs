@@ -7,6 +7,7 @@ use vellum_card::effect::build::return_to_battlefield;
 
 use super::begin;
 use super::events::{find, put, resolve_all};
+use crate::Other as _;
 use crate::facade::card::{
     Ability, CardDef, Face, Objects, Players, Subject, Trigger, TriggerEvent, Types,
 };
@@ -17,7 +18,6 @@ use crate::facade::state::Zone;
 use crate::facade::zone::Place;
 use crate::facade::{CardTable, Decklist, GameTable, Profile, Scratch, State};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 static LAND: CardDef = CardDef {
     name: "Test Land",
@@ -86,7 +86,7 @@ fn a_card_returns_itself_from_its_owners_graveyard_untapped_under_its_owners_con
     assert!(s.triggers().is_empty(), "it works only in a graveyard");
     place(&mut s, revenant, Zone::Graveyard);
     let dead = s.object_ref(revenant);
-    land_enters(&t, &mut s, &mut x, p.opponent());
+    land_enters(&t, &mut s, &mut x, p.other());
     assert!(s.triggers().is_empty(), "not a land its owner controls");
     land_enters(&t, &mut s, &mut x, p);
     assert_eq!(s.triggers().len(), 1);

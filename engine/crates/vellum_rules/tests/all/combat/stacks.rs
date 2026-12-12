@@ -2,6 +2,7 @@
 //! attacker or blocker, blocking 1 of 1,000,000 attackers, lifelink and batched combat triggers,
 //! attack tax scaling, and trampling over stacked blockers (normal and deathtouch).
 
+use crate::Other as _;
 use vellum_card::definition::Shape;
 use vellum_card::effect::build::{draw, gain_life, you};
 use vellum_card::{
@@ -14,7 +15,6 @@ use vellum_kernel::ids::{LargeCardIx, LargeSlot, SlotId};
 use vellum_kernel::query::Copiable;
 use vellum_kernel::stacks::TriggerBatch as _;
 use vellum_kernel::state::{Count, StackItem, Zone};
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 use crate::facade::zone::Place;
 use crate::facade::{
@@ -294,7 +294,7 @@ impl LargeGame {
     }
 
     fn defender(&self) -> crate::facade::ids::Seat {
-        self.attacker.opponent()
+        self.attacker.other()
     }
 
     fn put_token_stack(

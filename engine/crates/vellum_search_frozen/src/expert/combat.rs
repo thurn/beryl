@@ -12,10 +12,10 @@
 //! weighs again. The engine offers interchangeable creatures as one option (§7.2), so a
 //! plan's creature stands for any of its kind.
 
+use crate::other;
 use vellum_card_names::names;
 use vellum_engine::card::{Keywords, Types};
 use vellum_engine::state::CombatRole;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
     Candidates, Choice, Decision, DecisionKind, GameTable, Observation, Opt, Outcome, Scratch,
     Seat, Slot, State, Step, TurnStep, apply, next,
@@ -481,7 +481,7 @@ impl Sim<'_> {
             .map(|&c| i32::from(s.derived(c).power.max(0)))
             .sum();
         e -= clock * if mine <= 10 { 3 } else { 1 };
-        e += life(mine) - life(s.player(me.opponent()).life() - 2 * crypts(me.opponent()));
+        e += life(mine) - life(s.player(other(me)).life() - 2 * crypts(other(me)));
         // After our attack, our attackers stay tapped through their turn; after our blocks,
         // all of ours untap before they attack again.
         let back = swing_back(s, me, !ours, mine <= 5);

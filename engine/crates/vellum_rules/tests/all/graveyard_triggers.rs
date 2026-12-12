@@ -10,6 +10,7 @@ use vellum_card::effect::build::{gain_life, return_to_battlefield, you};
 
 use super::begin;
 use super::events::{find, put, resolve_all};
+use crate::Other as _;
 use crate::facade::bitboard::Bitboard;
 use crate::facade::card::{
     Ability, AbilityIx, CardDef, Effect, Face, Objects, Players, Replacement, Subject, Trigger,
@@ -24,7 +25,6 @@ use crate::facade::state::Zone;
 use crate::facade::zone::Place;
 use crate::facade::{CardTable, Decklist, GameTable, Profile, Scratch, State};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 static LAND: CardDef = CardDef {
     name: "Test Land",
@@ -308,7 +308,7 @@ fn a_card_put_into_a_graveyard_from_any_zone_triggers_from_anywhere() {
     );
     assert_eq!(s.triggers().len(), 4, "from the battlefield");
     // A card put into exile is put into no graveyard.
-    let exiled = card_in(&t, &mut s, p.opponent(), "Test Titan", Zone::Hand);
+    let exiled = card_in(&t, &mut s, p.other(), "Test Titan", Zone::Hand);
     move_to(&t, &mut s, &mut x, exiled, Zone::Exile, Reason::Exile);
     assert_eq!(s.triggers().len(), 4);
 }
@@ -340,7 +340,7 @@ fn a_card_leaving_your_graveyard_by_exile_cast_or_return_to_hand_triggers() {
     move_to(&t, &mut s, &mut x, returned, Zone::Hand, Reason::Effect);
     assert_eq!(s.triggers().len(), 3, "returned to its owner's hand");
     // A card leaving an opponent's graveyard leaves none of its controller's.
-    let theirs = card_in(&t, &mut s, p.opponent(), "Test Land", Zone::Graveyard);
+    let theirs = card_in(&t, &mut s, p.other(), "Test Land", Zone::Graveyard);
     move_to(&t, &mut s, &mut x, theirs, Zone::Exile, Reason::Exile);
     assert_eq!(s.triggers().len(), 3);
     assert!(s.triggers().iter().all(|tr| tr.of.controller.seat() == p));

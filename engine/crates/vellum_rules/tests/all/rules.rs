@@ -1,6 +1,7 @@
 //! State-based actions, shuffles, filters and mana abilities on hand-built positions.
 
 use super::{DUAL, LANDS, MIXED, begin, decide, table};
+use crate::Other as _;
 use crate::facade::card::{ManaColor, Players, Purpose, Types};
 use crate::facade::filter::{Evaluate, Filter};
 use crate::facade::game::Game;
@@ -12,7 +13,6 @@ use crate::facade::zone::Place;
 use crate::facade::{
     Choice, DecisionKind, Decklist, Outcome, Profile, Replay, Scratch, State, apply,
 };
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 const LEGENDS: &Decklist = &[(40, "Test Legend")];
 
@@ -81,7 +81,7 @@ fn the_legend_rule_tells_apart_legends_with_different_owners() {
     begin(&t, &mut s);
     let p = s.turn().starting_player();
     let mine = s.library(p)[0];
-    let stolen = s.library(p.opponent())[0];
+    let stolen = s.library(p.other())[0];
     s.move_object(
         &mut crate::facade::replacement::event::Sink::off(),
         mine,
@@ -111,7 +111,7 @@ fn a_card_put_into_a_hand_is_known_to_its_owner_alone() {
     let mut s = State::new(&t, 3, Profile::EXACT).unwrap();
     begin(&t, &mut s);
     let p = s.turn().starting_player();
-    let q = p.opponent();
+    let q = p.other();
     let from_library = s.library(p)[0];
     assert!(!s.knows(p, from_library));
     s.move_object(
@@ -152,7 +152,7 @@ fn a_player_at_zero_life_loses_and_two_at_once_draw() {
     ] {
         let mut s = State::new(&t, 1, Profile::EXACT).unwrap();
         begin(&t, &mut s);
-        for (seat, life) in Seat::BOTH.into_iter().zip(lives) {
+        for (seat, life) in [Seat::P0, Seat::P1].into_iter().zip(lives) {
             s.board().set_life(seat, life);
         }
         assert!(crate::facade::sba::check(&mut s, &t, &mut Sink::off()).unwrap());
@@ -240,13 +240,13 @@ fn filters_select_by_type_and_owner() {
             &s,
             &t,
             hand,
-            p.opponent(),
+            p.other(),
             &crate::facade::card::Words::NONE
         ),
         hand
     );
     // "A player's": whoever reads it.
-    for you in [p, p.opponent()] {
+    for you in [p, p.other()] {
         assert_eq!(
             Filter::Whose(&Players::EachPlayer).select(
                 &s,
@@ -478,7 +478,7 @@ mod combat_rules {
         let arbiter = find(&s, &t, Seat::P0, "Test Arbiter");
         s.board().place(arbiter, Zone::Battlefield).unwrap();
         layers::refresh(&mut s, &t, &mut Sink::off()).unwrap();
-        for player in Seat::BOTH {
+        for player in [Seat::P0, Seat::P1] {
             assert_eq!(combat_rules_for(&s, &t, player), only(&t, &ONE_ATTACKER));
         }
     }

@@ -337,6 +337,7 @@ CITED_CODE: list[str] = [
 ]
 CITED_DOCS: list[str] = [f"{r}/**/*.md" for r in CITING]
 RULES_TREE: list[str] = tree(two_player.RULES)
+SCANNED_TREE: list[str] = [*tree(two_player.ALSO_SCANNED), *RULES_TREE]
 
 
 def allowlist(name: str) -> str:
@@ -433,7 +434,7 @@ CHECKS: tuple[Check, ...] = (
         "two-player",
         "source",
         lambda root: two_player.check(root),
-        (*RULES_TREE, module("two_player")),
+        (*SCANNED_TREE, module("two_player")),
     ),
     Check(
         "board-door",

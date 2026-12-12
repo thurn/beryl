@@ -1,10 +1,10 @@
 //! Connive, learn and clash: the keyword actions that draw, discard, bring in a card from
 //! outside the game, or reveal the top of a library.
 
+use crate::Other as _;
 use vellum_card::prelude::*;
 use vellum_card::{KeywordEffect, SubtypeWords};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 use super::cast::Game;
 use super::{LAND, begin};
@@ -146,7 +146,7 @@ fn game(sideboard: &Decklist) -> Game {
     let mut s = State::new(&t, 5, Profile::EXACT).unwrap();
     begin(&t, &mut s);
     let me = s.turn().starting_player();
-    for p in Seat::BOTH {
+    for p in [Seat::P0, Seat::P1] {
         for slot in crate::fixture_slots(s.zone(ZoneKey::Of(p, Zone::Hand))) {
             s.move_object(
                 &mut crate::facade::replacement::event::Sink::off(),
@@ -162,7 +162,7 @@ fn game(sideboard: &Decklist) -> Game {
         s,
         x: Scratch::new(),
         me,
-        them: me.opponent(),
+        them: me.other(),
     };
     g.main(me);
     g

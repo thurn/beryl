@@ -25,13 +25,13 @@
 //! - Say yes to every "may" and every "unless pays"; keep the cards worth most, and scry to
 //!   the bottom only the cards not worth drawing.
 
+use crate::other;
 use vellum_engine::card::{
     Ability, AbilityKind, CardDef, CastingOption, Castings, Face, FaceAbility, FaceIx, Keywords,
     ObjectAbility, Players, Purpose, TargetKind, TargetSpec, Types,
 };
 use vellum_engine::filter::Filter;
 use vellum_engine::state::{AttackTarget, StackEntry};
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
     Answers, Candidates, Choice, Decision, DecisionKind, GameTable, Observation, Opt, Seat, Slot,
     Zone, ZoneKey,
@@ -172,7 +172,7 @@ impl RolloutPolicy {
                 _ => Some(0),
             }),
             DecisionKind::AttackTarget => best(d, |c| match c.option() {
-                Some(Opt::Defender(None)) => Some(if obs.player(p.me.opponent()).life() <= 6 {
+                Some(Opt::Defender(None)) => Some(if obs.player(other(p.me)).life() <= 6 {
                     1000
                 } else {
                     0
@@ -529,11 +529,7 @@ impl Policy<'_> {
     /// The most valuable object a spec could target on the side it should: the opponent's
     /// for a harmful effect, ours for a helpful one. Players count as 0.
     pub(crate) fn best_target(&self, spec: &TargetSpec, friendly: bool) -> Option<i32> {
-        let side = if friendly {
-            self.me
-        } else {
-            self.me.opponent()
-        };
+        let side = if friendly { self.me } else { other(self.me) };
         let ok = |slot: Slot, controller: Seat| {
             controller == side
                 && self.obs.matches(
@@ -631,11 +627,7 @@ impl Policy<'_> {
     /// A target's score: a candidate on the right side by its value, far above the wrong
     /// side; choosing none in between.
     pub(crate) fn target(&self, c: Candidate, friendly: bool) -> i32 {
-        let side = if friendly {
-            self.me
-        } else {
-            self.me.opponent()
-        };
+        let side = if friendly { self.me } else { other(self.me) };
         let (controller, v) = match c {
             Candidate::Option(Opt::Player(p)) => (p, 0),
             Candidate::Option(Opt::Done) => return 500,

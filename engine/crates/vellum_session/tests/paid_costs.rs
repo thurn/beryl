@@ -14,7 +14,7 @@ use vellum_session::protocol::{Moment, PaidCost, StackItem, player_view};
 fn paid(scenario: &vellum_scenario::Scenario) -> Vec<Vec<PaidCost>> {
     let mut seen = Vec::new();
     vellum_scenario::visit(&CARDS, scenario, |t, s, _| {
-        for viewer in Seat::BOTH {
+        for viewer in [Seat::P0, Seat::P1] {
             let view = player_view(
                 t,
                 Observation::new(s, viewer),

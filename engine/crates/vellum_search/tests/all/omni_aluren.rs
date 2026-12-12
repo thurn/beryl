@@ -407,7 +407,7 @@ fn seeded_mirror_and_control_games_finish() {
         play_seeded_game(
             &table,
             seed,
-            &mut Seat::BOTH.map(|_| GreedyAgent::new(&table)),
+            &mut [Seat::P0, Seat::P1].map(|_| GreedyAgent::new(&table)),
         );
     }
 }
@@ -444,7 +444,7 @@ fn seeded_sideboarded_match_finishes() {
             [side, &[]],
         )
         .unwrap();
-        let mut agents = Seat::BOTH.map(|seat| {
+        let mut agents = [Seat::P0, Seat::P1].map(|seat| {
             Mcts::new(
                 &table,
                 Sight::Hidden,

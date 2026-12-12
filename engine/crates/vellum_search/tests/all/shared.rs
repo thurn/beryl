@@ -299,7 +299,7 @@ fn a_recorded_shared_game_replays_without_mismatch() {
         let mut replay_chance = rx.events.take_chance().unwrap();
         assert_eq!(replay_chance.take_mismatch(), None, "seed {seed}");
         replay_state.check_invariants(&t).unwrap();
-        for seat in Seat::BOTH {
+        for seat in [Seat::P0, Seat::P1] {
             assert_eq!(
                 replay_state.zone(ZoneKey::Of(seat, Zone::Hand)).count(),
                 s.zone(ZoneKey::Of(seat, Zone::Hand)).count(),

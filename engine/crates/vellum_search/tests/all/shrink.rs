@@ -207,7 +207,7 @@ fn position(t: &GameTable, s: &State, seed: u64) -> Scenario {
     };
     assert!(
         s.battlefield().is_empty()
-            && Seat::BOTH.iter().all(|&p| {
+            && [Seat::P0, Seat::P1].iter().all(|&p| {
                 s.zone(ZoneKey::Of(p, Zone::Graveyard)).is_empty()
                     && s.zone(ZoneKey::Of(p, Zone::Exile)).is_empty()
             }),
@@ -226,7 +226,7 @@ fn position(t: &GameTable, s: &State, seed: u64) -> Scenario {
             .collect::<Vec<_>>()
             .leak()
     };
-    for p in Seat::BOTH {
+    for p in [Seat::P0, Seat::P1] {
         scenario = scenario
             .life(p, s.player(p).life())
             .hand(p, names(p, Zone::Hand));
@@ -373,7 +373,7 @@ fn pool_game(spec: &str) -> Game {
 fn a_broken_invariant_shrinks_to_a_scenario() {
     #[allow(clippy::unnecessary_wraps)] // A `Check`, failing by panicking.
     fn graveyards_stay_empty(_: &GameTable, s: &State) -> Result<(), String> {
-        for p in Seat::BOTH {
+        for p in [Seat::P0, Seat::P1] {
             assert!(
                 s.zone(ZoneKey::Of(p, Zone::Graveyard)).is_empty(),
                 "a card is in P{}'s graveyard",
@@ -424,7 +424,7 @@ fn seen(t: &GameTable, s: &State, d: &Decision) -> String {
             .map(|c| script(t, s, d, Choice(c)).map_or_else(|| "?".to_owned(), |a| source(&a)))
             .collect(),
     );
-    let hands = Seat::BOTH.map(|p| {
+    let hands = [Seat::P0, Seat::P1].map(|p| {
         names(
             vellum_engine::Slot::all()
                 .filter(|&slot| (s.zone(ZoneKey::Of(p, Zone::Hand))).contains(slot))

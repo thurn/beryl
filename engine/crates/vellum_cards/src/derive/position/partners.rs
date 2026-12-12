@@ -147,9 +147,9 @@ fn pair(
 /// An unqualified filter can see both players. A filter for one side gets its pair there,
 /// and a controller-only filter also needs a matching object on the other side.
 fn sides(filter: Filter) -> impl Iterator<Item = Seat> {
-    let ownership = Seat::BOTH.map(|seat| matches(filter, seat, &|_| None));
+    let ownership = [Seat::P0, Seat::P1].map(|seat| matches(filter, seat, &|_| None));
     let control_only = ownership.iter().all(Option::is_some);
-    Seat::BOTH
+    [Seat::P0, Seat::P1]
         .into_iter()
         .filter(move |seat| control_only || ownership[seat.index()] != Some(false))
 }

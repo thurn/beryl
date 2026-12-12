@@ -194,7 +194,11 @@ fn hundred_twenty_card_decks_are_refused_by_small_and_play_in_large() {
         let t = table_of(120, seed, fixed);
         assert_eq!(State::new(&t, seed, Profile::SMART).err(), Some(too_large));
         let mut s: State<Large> = State::deal(&t, seed, Profile::SMART).unwrap();
-        assert!(Seat::BOTH.iter().all(|&p| s.library(p).len() == 120));
+        assert!(
+            [Seat::P0, Seat::P1]
+                .iter()
+                .all(|&p| s.library(p).len() == 120)
+        );
         assert_eq!(s.fits::<Small>(&t), Err(too_large));
         let check = |s: &State<Large>| {
             s.check_invariants(&t)
@@ -215,7 +219,7 @@ fn hundred_twenty_card_decks_are_refused_by_small_and_play_in_large() {
         // The cards a player owns are still their 120, wherever they went. A game that ends
         // while a spell is resolving leaves its card on the stack, which no owned zone holds
         // (see CR 405.1).
-        for p in Seat::BOTH {
+        for p in [Seat::P0, Seat::P1] {
             let owned = [
                 Zone::Library,
                 Zone::Hand,
@@ -440,7 +444,7 @@ fn a_game_past_small_does_not_narrow() {
     // Every card of both decks onto the battlefield, then tokens up to one permanent more
     // than Small's battlefield lists, which the pool still has slots for.
     let mut s = small.widen();
-    let cards: Vec<LargeSlot> = Seat::BOTH
+    let cards: Vec<LargeSlot> = [Seat::P0, Seat::P1]
         .iter()
         .flat_map(|&p| [Zone::Library, Zone::Hand].map(|zone| ZoneKey::Of(p, zone)))
         .flat_map(|key| s.zone(key).sorted(|slot| slot))
@@ -562,7 +566,7 @@ impl Agent for Observer {
         for slot in Slot::all() {
             (obs.knows(slot), obs.card(slot), obs.object(slot)).hash(&mut h);
         }
-        for p in Seat::BOTH {
+        for p in [Seat::P0, Seat::P1] {
             obs.player(p).hash(&mut h);
             obs.library(p).hash(&mut h);
             obs.graveyard(p).hash(&mut h);
@@ -700,7 +704,7 @@ fn colors_seen(t: &GameTable, obs: Observation<'_>) -> u64 {
                 .hash(&mut h);
         }
     }
-    for p in Seat::BOTH {
+    for p in [Seat::P0, Seat::P1] {
         for zone in [Zone::Library, Zone::Hand, Zone::Graveyard, Zone::Exile] {
             obs.zone(ZoneKey::Of(p, zone)).hash(&mut h);
         }
@@ -761,7 +765,7 @@ fn determinization_keeps_the_size_of_every_hidden_group() {
     let (t, mut s) = game(3);
     play(&t, &mut s, &mut Scratch::new(), &mut agents(3), |s, d| {
         let det = Observation::new(s, d.decider).determinize(&t, &mut SplitMix64::new(1));
-        for p in Seat::BOTH {
+        for p in [Seat::P0, Seat::P1] {
             let cards = |s: &State| {
                 let mut v: Vec<CardIx> = Slot::all()
                     .filter(|&slot| {

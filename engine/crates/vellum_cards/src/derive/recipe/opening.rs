@@ -48,7 +48,7 @@ impl Opening {
                 .is_some_and(|card| matches(filter, card, player, Zone::Graveyard))
         };
         let players = &mut self.start.setup.players;
-        if Seat::BOTH.into_iter().any(|player| {
+        if [Seat::P0, Seat::P1].into_iter().any(|player| {
             players[player.index()]
                 .graveyard
                 .iter()
@@ -761,7 +761,7 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
         Recipe::ObserveState | Recipe::WithoutPermanent(_) => {
             let mut out = new("wait for the state condition");
             if let Recipe::WithoutPermanent(filter) = recipe {
-                for player in Seat::BOTH {
+                for player in [Seat::P0, Seat::P1] {
                     let setup = &mut out.start.setup.players[player.index()];
                     setup.permanents = Vec::leak(
                         setup

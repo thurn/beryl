@@ -7,6 +7,7 @@ use vellum_card::effect::build::{
 };
 
 use super::begin;
+use crate::Other as _;
 use crate::facade::card::{
     Ability, CardDef, Face, Keywords, ObjectAbility, Objects, Part, Players, Prompt, Purpose,
     RuleChange, Subtype, Subtypes, Trigger, Types,
@@ -22,7 +23,6 @@ use crate::facade::{
 };
 use vellum_card::{Governed, When};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 /// A vanilla creature card with keywords.
 macro_rules! creature {
@@ -237,7 +237,7 @@ impl Game {
     }
 
     fn defender(&self) -> Seat {
-        self.attacker.opponent()
+        self.attacker.other()
     }
 
     /// Puts a card of `player`'s from their library or hand onto the battlefield, as if it
@@ -711,7 +711,7 @@ fn smart_stops_come_after_attackers_and_after_blockers_are_declared() {
     let smart = Profile::SMART;
     for step in [TurnStep::DeclareAttackers, TurnStep::DeclareBlockers] {
         g.s.board().set_step(step);
-        for player in [a, a.opponent()] {
+        for player in [a, a.other()] {
             assert!(stops_for(smart, &g.s, player), "{step:?}");
         }
     }
@@ -818,7 +818,7 @@ fn random_combat_games_keep_the_invariants() {
     for seed in 0..12u64 {
         let mut g = Game::seeded(seed);
         g.s.set_profile(Profile::EXACT);
-        for player in Seat::BOTH {
+        for player in [Seat::P0, Seat::P1] {
             for _ in 0..8 {
                 let slot = *g.s.library(player).last().unwrap();
                 let name = g.s.definition_name(&g.t, slot);

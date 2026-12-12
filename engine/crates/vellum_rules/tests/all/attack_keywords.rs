@@ -8,6 +8,7 @@ use vellum_kernel::query::Copiable;
 
 use super::LAND;
 use super::begin;
+use crate::Other as _;
 use crate::facade::bitboard::Bitboard;
 use crate::facade::card::{Ability, CardDef, Face, Players, Trigger, Types};
 use crate::facade::ids::{Seat, Slot};
@@ -20,7 +21,6 @@ use crate::facade::{
     Scratch, State, Step, TurnStep, apply, next,
 };
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 /// A creature card of the test pool with its abilities.
 macro_rules! creature {
@@ -260,7 +260,7 @@ fn two_attackers_trigger_no_exalted() {
 #[test]
 fn the_opponents_exalted_does_not_trigger_on_my_attack() {
     let mut g = Game::new();
-    let (me, them) = (g.me, g.me.opponent());
+    let (me, them) = (g.me, g.me.other());
     g.put(them, HIERARCH.name);
     let bear = g.put(me, BEAR.name);
     assert_eq!(g.attack(&[bear]), 0);
@@ -290,7 +290,7 @@ fn battle_cry_pumps_each_other_attacker_and_not_its_source() {
     let me = g.me;
     let crier = g.put(me, CRIER.name);
     let bears = [g.put(me, BEAR.name), g.put(me, BEAR.name)];
-    let blocker = g.put(me.opponent(), BEAR.name);
+    let blocker = g.put(me.other(), BEAR.name);
     assert_eq!(g.attack(&[crier, bears[0], bears[1]]), 1);
     g.resolve(None);
     assert_eq!(g.pt(crier), (2, 2));

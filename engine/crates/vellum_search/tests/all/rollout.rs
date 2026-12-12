@@ -562,7 +562,7 @@ fn a_free_venture_loop_drains_or_completes_tomb_before_decking() {
                 panic!(
                     "the game ended before the dungeon policy finished: {step:?},                      starting lands {lands}, turn {}, life {:?}, library {}, dungeon {:?}",
                     s.turn().number(),
-                    Seat::BOTH.map(|p| s.player(p).life()),
+                    [Seat::P0, Seat::P1].map(|p| s.player(p).life()),
                     s.library(Seat::P0).len(),
                     s.dungeon_place(Seat::P0),
                 );

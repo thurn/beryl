@@ -8,6 +8,7 @@ use vellum_card::{CastingKind, CastingOption, Condition, FaceIx, ManaColor, Mana
 
 use super::begin;
 use super::events::{put, resolve_all};
+use crate::Other as _;
 use crate::facade::bitboard::Bitboard;
 use crate::facade::card::{
     Ability, CardDef, Castings, Face, LayerSpec, Modification, Objects, Players, Subject, Subtype,
@@ -23,7 +24,6 @@ use crate::facade::state::{TurnStep, Zone, ZoneKey};
 use crate::facade::zone::Place;
 use crate::facade::{CardTable, Decklist, GameTable, Opt, Profile, Scratch, State};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 /// A permanent with one triggered ability: "[trigger], you gain 1 life."
 macro_rules! listener {
@@ -207,7 +207,7 @@ fn game() -> (GameTable, State, Seat) {
     let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [DECK, DECK]).unwrap();
     let mut s = State::new(&t, 7, Profile::EXACT).unwrap();
     begin(&t, &mut s);
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         let land = crate::fixture_slots(s.zone(ZoneKey::Of(player, Zone::Library)))
             .find(|&slot| s.definition_name(&t, slot) == "Test Land")
             .unwrap();
@@ -235,7 +235,7 @@ fn cast(t: &GameTable, s: &State, player: Seat, name: &str) -> Event {
 #[test]
 fn a_cast_trigger_is_for_the_players_it_names() {
     let (t, mut s, p) = game();
-    let q = p.opponent();
+    let q = p.other();
     let mut x = Scratch::new();
     put(&t, &mut s, &mut x, p, "Test Heckler");
     let mine = cast(&t, &s, p, "Test Bear");
@@ -260,7 +260,7 @@ fn a_cast_trigger_reads_its_subject_of_the_spell() {
     let artifact = cast(&t, &s, p, "Test Artifact");
     event::settle(&mut s, &t, &mut x.events, artifact).unwrap();
     assert_eq!(s.triggers().len(), 1);
-    let theirs = cast(&t, &s, p.opponent(), "Test Artifact");
+    let theirs = cast(&t, &s, p.other(), "Test Artifact");
     event::settle(&mut s, &t, &mut x.events, theirs).unwrap();
     assert_eq!(s.triggers().len(), 1, "not an opponent's");
 }
@@ -395,7 +395,7 @@ fn a_main_phase_trigger_matches_its_controllers_main_phase_events() {
     let mut x = Scratch::new();
     put(&t, &mut s, &mut x, p, "Test Metronome");
     for step in [TurnStep::PrecombatMain, TurnStep::PostcombatMain] {
-        for active in [p.opponent(), p] {
+        for active in [p.other(), p] {
             let event = Event::StepBegins {
                 turn: s.turn().number(),
                 step,
@@ -414,11 +414,11 @@ fn a_draw_trigger_fires_once_for_each_card_whoever_draws() {
     let (t, mut s, p) = game();
     let mut x = Scratch::new();
     put(&t, &mut s, &mut x, p, "Test Archive");
-    for (player, cards) in [(p, 1), (p.opponent(), 2)] {
+    for (player, cards) in [(p, 1), (p.other(), 2)] {
         event::settle(&mut s, &t, &mut x.events, Event::Draw { player, cards }).unwrap();
     }
     let drew: Vec<Seat> = s.triggers().iter().map(|tr| tr.info.player()).collect();
-    assert_eq!(drew, [p, p.opponent(), p.opponent()]);
+    assert_eq!(drew, [p, p.other(), p.other()]);
 }
 
 #[test]

@@ -73,7 +73,7 @@ fn name_as_before_v10(file: &mut serde_json::Value, now: &str, before: &str) {
 }
 fn setup(scenario: &Scenario) -> (Game, PlayerView) {
     let (table, state) = vellum_scenario::position(&CARDS, scenario).unwrap();
-    let decks = Seat::BOTH.map(|p| {
+    let decks = [Seat::P0, Seat::P1].map(|p| {
         let mut cards = std::collections::BTreeMap::new();
         for c in table.deck::<vellum_engine::CardIx>(p) {
             *cards.entry(table.def(c).name.to_owned()).or_insert(0u8) += 1;

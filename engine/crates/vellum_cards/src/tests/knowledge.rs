@@ -234,7 +234,7 @@ fn a_permanent_put_into_a_library_stays_known_there() {
     let library = slots(&s, Seat::P1, Zone::Library);
     let spellbinder = library[1];
     assert_eq!(s.definition_name(&t, spellbinder), names::ELITE_SPELLBINDER);
-    for viewer in Seat::BOTH {
+    for viewer in [Seat::P0, Seat::P1] {
         kept(&t, &s, viewer, spellbinder);
         let rest: Vec<Slot> = library
             .iter()

@@ -13,7 +13,6 @@
 use vellum_cards::{CARDS, names};
 use vellum_engine::event::{Event, Sink};
 use vellum_engine::state::StackEntry;
-use vellum_engine::two_player::TwoPlayerSeat;
 use vellum_engine::{
     Choice, Decision, DecisionKind, Format, GameTable, Opt, Profile, Replay, Scratch, Seat, Slot,
     State, Step, TurnStep, Zone, ZoneKey, apply, next,
@@ -114,14 +113,14 @@ fn either_player_casts_a_card_given_flashback_from_the_shared_graveyard() {
         (8, ISLAND),
         (8, MOUNTAIN),
     ];
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         let mut g = Game::new(&deck, player);
         let snapcaster = g.put(SNAPCASTER_MAGE, player, Zone::Hand);
         let bolt = g.put(LIGHTNING_BOLT, player, Zone::Graveyard);
         for land in [ISLAND, ISLAND, MOUNTAIN] {
             g.put(land, player, Zone::Battlefield);
         }
-        assert!(g.s.holds(player.opponent(), bolt));
+        assert!(g.s.holds(other(player), bolt));
         g.play(
             |_, d| Game::cast(d, snapcaster).or_else(|| Game::cast(d, bolt)),
             |s| Game::spell_controller(s, bolt).is_some(),
@@ -143,7 +142,7 @@ fn either_player_casts_a_card_with_escape_from_the_shared_graveyard() {
         (8, ISLAND),
         (8, MOUNTAIN),
     ];
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         let mut g = Game::new(&deck, player);
         g.put(UNDERWORLD_BREACH, player, Zone::Battlefield);
         g.put(MOUNTAIN, player, Zone::Battlefield);
@@ -179,7 +178,7 @@ fn either_player_casts_a_card_with_escape_from_the_shared_graveyard() {
 fn a_card_in_the_shared_graveyard_triggers_for_the_player_the_event_names() {
     use names::{BLOODGHAST, MOUNTAIN};
     let deck = [(1, BLOODGHAST), (8, MOUNTAIN)];
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         let mut g = Game::new(&deck, player);
         let ghast = g.put(BLOODGHAST, player, Zone::Graveyard);
         let land = g.put(MOUNTAIN, player, Zone::Hand);
@@ -214,11 +213,11 @@ fn each_player_shuffles_the_shared_library_once_and_draws_alternately() {
         (20, ISLAND),
         (20, MOUNTAIN),
     ];
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         let mut g = Game::new(&deck, player);
         let undoing = g.put(DAYS_UNDOING, player, Zone::Hand);
         g.put(BLOODGHAST, player, Zone::Graveyard);
-        g.put(MOUNTAIN, player.opponent(), Zone::Hand);
+        g.put(MOUNTAIN, other(player), Zone::Hand);
         for _ in 0..3 {
             g.put(ISLAND, player, Zone::Battlefield);
         }
@@ -245,16 +244,7 @@ fn each_player_shuffles_the_shared_library_once_and_draws_alternately() {
             .take(14)
             .collect();
         let alternating: Vec<(Seat, u8)> = (0..14)
-            .map(|i| {
-                (
-                    if i % 2 == 0 {
-                        player
-                    } else {
-                        player.opponent()
-                    },
-                    1,
-                )
-            })
+            .map(|i| (if i % 2 == 0 { player } else { other(player) }, 1))
             .collect();
         assert_eq!(draws, alternating);
     }
@@ -267,7 +257,7 @@ fn each_player_shuffles_the_shared_library_once_and_draws_alternately() {
 fn a_count_of_cards_in_all_graveyards_counts_the_shared_graveyard_once() {
     use names::{ACCUMULATED_KNOWLEDGE, ISLAND};
     let deck = [(3, ACCUMULATED_KNOWLEDGE), (20, ISLAND)];
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         let mut g = Game::new(&deck, player);
         let knowledge = g.put(ACCUMULATED_KNOWLEDGE, player, Zone::Hand);
         for _ in 0..2 {
@@ -726,4 +716,13 @@ fn defined_pt_in_a_shared_zone_does_not_read_seat_zero() {
     g.put(ISLAND, Seat::P0, Zone::Graveyard);
     assert_eq!(g.s.power(&g.t, goyf), 2);
     assert_eq!(g.s.toughness(&g.t, goyf), 3);
+}
+
+/// The other seat of a table of two.
+fn other(seat: Seat) -> Seat {
+    match seat {
+        Seat::P0 => Seat::P1,
+        Seat::P1 => Seat::P0,
+        Seat::P2 | Seat::P3 | Seat::P4 | Seat::P5 => panic!("two-player only"),
+    }
 }

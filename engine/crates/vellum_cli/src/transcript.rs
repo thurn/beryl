@@ -119,7 +119,7 @@ impl Transcript {
             self.who(turn.active()),
             turn.step()
         );
-        for p in Seat::BOTH {
+        for p in [Seat::P0, Seat::P1] {
             let player = s.player(p);
             // A hand has no order; a transcript lists it in the candidate order.
             let hand: Vec<String> = L::Slot::all()

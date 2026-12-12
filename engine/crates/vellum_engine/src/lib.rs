@@ -18,7 +18,7 @@ pub use vellum_kernel::format::{Format, ZoneRule};
 pub use vellum_kernel::repeats::{SAME_STATE_LIMIT, SameState};
 pub use vellum_kernel::{
     bitboard, chance, chosen, decision, definition, filter, fixed, ids, observation, query,
-    relayout, repeats, rng, stacks, state, static_ability, table, two_player, zone,
+    relayout, repeats, rng, stacks, state, static_ability, table, zone,
 };
 // The rules' modules, among them `layout` and `profile`: the kernel's layouts and restriction
 // profiles, with the rules' stops beside the profiles. A card file with a Rust body takes the

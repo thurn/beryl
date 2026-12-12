@@ -10,6 +10,7 @@ use vellum_card::effect::build::{
 use vellum_card::{Amount, Comparison, CopyException, Effect, ExceptIx};
 use vellum_kernel::memos::LinkKind;
 
+use crate::Other as _;
 #[cfg(debug_assertions)]
 use crate::facade::Outcome;
 use crate::facade::actions::destroy::destroy;
@@ -45,7 +46,6 @@ use crate::facade::{
     continuous, objects::linked, objects::one_shot, zones::counters, zones::tokens,
 };
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 use super::{LAND, begin};
 
@@ -535,7 +535,7 @@ fn game_with_seed(seed: u64) -> (GameTable, State, Seat) {
     let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [DECK, DECK]).unwrap();
     let mut s = State::new(&t, seed, Profile::EXACT).unwrap();
     begin(&t, &mut s);
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         // Any of the copies does.
         let land = crate::fixture_slots(s.zone(ZoneKey::Of(player, Zone::Library)))
             .find(|&slot| s.definition_name(&t, slot) == "Test Land")
@@ -689,7 +689,7 @@ fn a_copy_in_hand_the_opponent_knows_is_offered_apart_from_one_they_do_not() {
             .count()
     };
     assert_eq!(plays(&mut s, &mut x), 1, "copies alike are one candidate");
-    s.board().set_known(p.opponent(), lands[1], true);
+    s.board().set_known(p.other(), lands[1], true);
     assert_eq!(plays(&mut s, &mut x), 2);
 }
 
@@ -1011,7 +1011,7 @@ fn attack_triggers_fire_per_attacker_and_whenever_you_attack_once() {
     let attackers: Bitboard = [a, b, adeline].into_iter().collect();
     // Each pick of the declaration is marked on its own, with no event.
     for slot in crate::fixture_slots(attackers) {
-        s.declare_attacker(s.permanent_at(slot).unwrap(), p.opponent());
+        s.declare_attacker(s.permanent_at(slot).unwrap(), p.other());
     }
     event::settle(
         &mut s,
@@ -1046,7 +1046,7 @@ fn combat_damage_to_a_player_triggers_and_noncombat_damage_does_not() {
     let mut x = Scratch::new();
     let raider = put(&t, &mut s, &mut x, p, "Test Raider");
     let source = s.object_ref(raider);
-    let q = p.opponent();
+    let q = p.other();
     let mut game = Game::new(&mut s, &t, &mut x.events);
     damage::deal(&mut game, source, Recipient::Player(q), 2, false).unwrap();
     assert!(s.triggers().is_empty());
@@ -1065,7 +1065,7 @@ fn upkeep_triggers_are_ordered_apnap_and_flip_coins() {
     let mut flips = [0, 0];
     for seed in 0..16 {
         let (t, mut s, p) = game_with_seed(seed);
-        let q = p.opponent();
+        let q = p.other();
         let mut x = Scratch::recording();
         put(&t, &mut s, &mut x, q, "Test Crypt Land");
         put(&t, &mut s, &mut x, p, "Test Watcher");
@@ -1116,8 +1116,8 @@ fn order_decisions(
     let mut x = Scratch::new();
     let a = put(&t, &mut s, &mut x, p, "Test Crypt Land");
     put(&t, &mut s, &mut x, p, "Test Crypt Land");
-    put(&t, &mut s, &mut x, p.opponent(), "Test Watcher");
-    put(&t, &mut s, &mut x, p.opponent(), "Test Watcher");
+    put(&t, &mut s, &mut x, p.other(), "Test Watcher");
+    put(&t, &mut s, &mut x, p.other(), "Test Watcher");
     // Done as an ability of the first of the two lands.
     with_game(&t, &mut s, &mut x, a, tell_apart);
     let mut asked = Vec::new();
@@ -1162,7 +1162,7 @@ fn a_player_orders_their_own_triggers_only_when_they_differ() {
     // Alike in themselves, but one exiled a card until it leaves: which leaves first
     // decides when the card returns (CR 610.3).
     let (p, named) = order_decisions(|game, resolution| {
-        let land = resolution.controller().opponent();
+        let land = resolution.controller().other();
         let s = game.state();
         let theirs = s
             .battlefield()
@@ -1286,7 +1286,7 @@ fn an_emblem_triggers_from_the_command_zone() {
     .unwrap();
     let them = Event::Cast {
         spell,
-        controller: p.opponent(),
+        controller: p.other(),
         targets: Fixed::default(),
         x: 0,
         costs: Castings::default(),
@@ -1297,7 +1297,7 @@ fn an_emblem_triggers_from_the_command_zone() {
     event::settle(&mut s, &t, &mut x.events, them).unwrap();
     assert_eq!(s.triggers().len(), 1, "only its owner's spells");
     resolve_all(&t, &mut s, &mut x);
-    assert_eq!(s.player(p.opponent()).life(), 19);
+    assert_eq!(s.player(p.other()).life(), 19);
 }
 
 #[test]
@@ -1459,7 +1459,7 @@ fn an_aura_makes_a_vehicle_artifact_with_crew_and_crewing_makes_it_a_creature() 
         .unwrap();
     });
     assert_eq!(types(&s, bear), Types::ARTIFACT.union(Types::CREATURE));
-    advance_to(&t, &mut s, &mut x, p.opponent(), TurnStep::PrecombatMain);
+    advance_to(&t, &mut s, &mut x, p.other(), TurnStep::PrecombatMain);
     assert_eq!(types(&s, bear), Types::ARTIFACT);
 }
 
@@ -1540,7 +1540,7 @@ fn a_stolen_creatures_dies_trigger_belongs_to_its_last_controller() {
     // information of a permanent that left is how it last existed on the battlefield.
     let (t, mut s, p) = game();
     let mut x = Scratch::new();
-    let q = p.opponent();
+    let q = p.other();
     let sphinx = put(&t, &mut s, &mut x, q, "Test Sphinx");
     let thief = put(&t, &mut s, &mut x, p, "Test Bear");
     let r = s.object_ref(sphinx);
@@ -1698,7 +1698,7 @@ fn a_permanent_that_exiled_a_card_until_it_leaves_is_not_interchangeable_with_it
     let (t, mut s, p) = game();
     let mut x = Scratch::new();
     let ([first, second], _) = twins(&t, &mut s, &mut x, p);
-    let q = p.opponent();
+    let q = p.other();
     let [theirs, another] = ["Test Bear", "Test Trainer"].map(|name| {
         let slot = put(&t, &mut s, &mut x, q, name);
         s.permanent_at(slot).expect("a permanent just put")
@@ -1858,7 +1858,7 @@ fn a_permanent_a_triggered_ability_names_is_not_interchangeable_with_its_twin() 
 fn gaining_control_changes_the_controller_until_the_effect_ends() {
     let (t, mut s, p) = game();
     let mut x = Scratch::new();
-    let q = p.opponent();
+    let q = p.other();
     let theirs = put(&t, &mut s, &mut x, q, "Test Bear");
     let mine = put(&t, &mut s, &mut x, p, "Test Adeline");
     assert_eq!(s.derived(mine).power, 1);
@@ -1890,7 +1890,7 @@ fn gaining_control_changes_the_controller_until_the_effect_ends() {
 fn an_effect_keeps_its_source_card_once_the_source_is_hidden_again() {
     let (t, mut s, p) = game();
     let mut x = Scratch::new();
-    let q = p.opponent();
+    let q = p.other();
     let theirs = put(&t, &mut s, &mut x, q, "Test Bear");
     let mine = put(&t, &mut s, &mut x, p, "Test Adeline");
     let r = s.object_ref(theirs);
@@ -1957,7 +1957,7 @@ fn granted_keywords_end_at_cleanup_and_until_your_next_turn_lasts_through_theirs
     assert!(d.keywords.contains(Keywords::FIRST_STRIKE));
     // Layer 7c: -2/-0 and a +1/+1 counter.
     assert_eq!((d.power, d.toughness), (1, 3));
-    advance_to(&t, &mut s, &mut x, p.opponent(), TurnStep::PrecombatMain);
+    advance_to(&t, &mut s, &mut x, p.other(), TurnStep::PrecombatMain);
     let d = s.derived(bear);
     assert!(!d.keywords.contains(Keywords::FIRST_STRIKE));
     assert_eq!((d.power, d.toughness), (1, 3), "until your next turn");
@@ -1999,7 +1999,7 @@ fn a_one_one_token_copy_has_the_cards_abilities() {
 fn an_object_exiled_until_its_exiler_leaves_returns_under_its_owners_control() {
     let (t, mut s, p) = game();
     let mut x = Scratch::new();
-    let q = p.opponent();
+    let q = p.other();
     let bear = put(&t, &mut s, &mut x, q, "Test Bear");
     let iceberg = put(&t, &mut s, &mut x, p, "Test Iceberg");
     resolve_all(&t, &mut s, &mut x);
@@ -2015,7 +2015,7 @@ fn an_object_exiled_until_its_exiler_leaves_returns_under_its_owners_control() {
     // CR 610.3b: if the exiler leaves before its trigger resolves, nothing is exiled.
     let (t, mut s, p) = game();
     let mut x = Scratch::new();
-    let q = p.opponent();
+    let q = p.other();
     let bear = put(&t, &mut s, &mut x, q, "Test Bear");
     let iceberg = put(&t, &mut s, &mut x, p, "Test Iceberg");
     let r = s.object_ref(iceberg);

@@ -109,7 +109,7 @@ fn players(whose: Players) -> &'static [Seat] {
         Players::You => &[P0],
         Players::EachOpponent => &[P1],
         // Contextual player references are checked by the engine when the event occurs.
-        _ => &Seat::BOTH,
+        _ => &[Seat::P0, Seat::P1],
     }
 }
 
@@ -594,7 +594,7 @@ fn attacker_target_recipes(
         })
         .into_iter()
         .flat_map(move |action| {
-            Seat::BOTH.map(|attacker| Recipe::TargetAttacker {
+            [Seat::P0, Seat::P1].map(|attacker| Recipe::TargetAttacker {
                 attacker,
                 action,
                 through_damage,

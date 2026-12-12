@@ -40,7 +40,7 @@ fn eldrazi_aggro_random_and_greedy_games_finish() {
         game(
             &table,
             seed,
-            &mut Seat::BOTH.map(|_| GreedyAgent::new(&table)),
+            &mut [Seat::P0, Seat::P1].map(|_| GreedyAgent::new(&table)),
         );
     }
 }
@@ -91,7 +91,7 @@ fn eldrazi_aggro_sideboarded_mcts_matches_finish() {
             )
             .unwrap();
             let seed = 40 + 3 * u64::from(mirror) + round;
-            let mut players = Seat::BOTH.map(|seat| {
+            let mut players = [Seat::P0, Seat::P1].map(|seat| {
                 Mcts::new(
                     &table,
                     Sight::Hidden,

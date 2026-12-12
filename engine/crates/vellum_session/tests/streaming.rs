@@ -408,7 +408,7 @@ fn a_human_who_can_play_stops_at_their_main_phase() {
 #[test]
 fn a_player_game_lifts_the_decision_and_turn_budgets() {
     for stops in [StopsSetting::SMART, StopsSetting::EXACT] {
-        for human in Seat::BOTH {
+        for human in [Seat::P0, Seat::P1] {
             let limits = with_stops(Profile::SMART, stops, human).limits;
             assert_eq!(limits, Limits::PLAYER);
             assert_eq!(limits.decisions_per_turn, u16::MAX);

@@ -1,10 +1,9 @@
-"""The two-player check: rules code and card bodies never name the other player of two.
+"""The two-player check: rules, search and session code never name the other player of two.
 
-`Seat` has no `opponent`. The shortcut is a trait in `vellum_kernel::two_player`, in scope
-only where a module imports it, so the modules that assume a table of two are the ones that
-name that module. The compiler
-suggests the import to anyone who writes `.opponent()`: this check refuses it where the rules
-live, and says what to ask the state instead.
+`Seat` has no `opponent` and no `BOTH`. Rules code asks the state who the opponents are, and
+the search and session crates do the same. This check refuses the old shortcut names
+(`TwoPlayerSeat`, `Seat::BOTH`) and the deleted `two_player` module in the rules, search and
+session crates, and says what to ask the state instead.
 """
 
 from __future__ import annotations
@@ -24,11 +23,17 @@ RULES = (
     "engine/crates/vellum_card_shared/src",
     "engine/cards",
 )
+# The search and session crates are not rules, but they ask the state too: they are scanned
+# for the same shortcut names.
+ALSO_SCANNED = (
+    "engine/crates/vellum_search/src",
+    "engine/crates/vellum_session/src",
+)
 # The facade other crates import the kernel through re-exports the module, and the rules'
 # tests set up tables of two.
 EXEMPT = ("engine/crates/vellum_engine/src/lib.rs",)
 SKIPPED_DIRECTORIES = {"tests"}
-NAMED: re.Pattern[str] = re.compile(r"\btwo_player\b")
+NAMED: re.Pattern[str] = re.compile(r"\btwo_player\b|\bTwoPlayerSeat\b|\bSeat::BOTH\b")
 ADVICE = (
     "ask the state the question the rule asks: opponents_of, defending_players, "
     'next_player, players_in_turn_order (vellum_kernel\'s contract, "Players")'
@@ -45,9 +50,9 @@ def exempt(rel: str) -> bool:
 
 
 def check(root: Path) -> list[str]:
-    """Each line of rules code under `root` that names the two-player module."""
+    """Each line of rules, search or session code under `root` that names a two-seat shortcut."""
     found = []
-    for directory in RULES:
+    for directory in (*RULES, *ALSO_SCANNED):
         base = root / directory
         for path in sorted(base.rglob("*.rs")) if base.is_dir() else []:
             rel = path.relative_to(root).as_posix()
@@ -55,9 +60,7 @@ def check(root: Path) -> list[str]:
                 continue
             for number, line in enumerate(path.read_text().splitlines(), 1):
                 if NAMED.search(line):
-                    found.append(
-                        f"{rel}:{number}: names the two-player module: {ADVICE}"
-                    )
+                    found.append(f"{rel}:{number}: names a two-seat shortcut: {ADVICE}")
     return found
 
 

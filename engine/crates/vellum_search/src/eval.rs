@@ -125,7 +125,7 @@ pub fn logit<L: Layout>(
     values: &CardValues,
     weights: &[f64; FEATURES],
 ) -> f64 {
-    let [a, b] = Seat::BOTH.map(|p| features(s, format, values, p).0);
+    let [a, b] = [Seat::P0, Seat::P1].map(|p| features(s, format, values, p).0);
     a.iter()
         .zip(&b)
         .zip(weights)

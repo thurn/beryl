@@ -86,7 +86,7 @@ fn a_copy_of_a_face_down_permanent_is_a_face_up_nameless_two_two() {
     );
     assert_ne!(s.copiable(copy).record(&t).0, snapcaster);
     assert_eq!(s.card_behind(copy), None);
-    for viewer in Seat::BOTH {
+    for viewer in [Seat::P0, Seat::P1] {
         let obs = Observation::new(&s, viewer);
         assert_eq!(
             obs.card(copy),

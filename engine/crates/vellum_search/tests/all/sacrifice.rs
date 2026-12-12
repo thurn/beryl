@@ -2,6 +2,7 @@
 //! permanents of their choice (`Effect::SacrificeChosen`), as annihilator does: it keeps its
 //! lands longest.
 
+use crate::Other as _;
 use vellum_engine::card::{
     Ability, Amount, CardDef, CardShape, CastTerms, Cost, CostPart, Duration, Effect, Face,
     ObjectAbility, Objects, Players, Prompt, Purpose, Types,
@@ -9,7 +10,6 @@ use vellum_engine::card::{
 use vellum_engine::event::Sink;
 use vellum_engine::filter::Filter;
 use vellum_engine::state::CounterKind;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::zone::Place;
 use vellum_engine::{
     CardTable, Choice, DecisionKind, Decklist, Format, GameTable, Opt, Profile, Replay, Scratch,
@@ -77,7 +77,7 @@ fn a_rollout_sacrifices_its_lands_last() {
             .unwrap_or(Choice(0));
         apply(&mut s, &t, &mut x, &mut Replay, keep);
     };
-    let them = me.opponent();
+    let them = me.other();
     let named = |s: &State, player: Seat, zone, name: &str| -> Vec<Slot> {
         let set = s.zone(ZoneKey::Of(player, zone));
         Slot::all()

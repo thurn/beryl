@@ -2,6 +2,7 @@
 //! parameters (a filter, a count, a player, an object, a position), and none assumes the
 //! card it was first written for or the source of what is resolving.
 
+use crate::Other as _;
 use crate::facade::actions::{manifest, tap, transform};
 use crate::facade::bitboard::Bitboard;
 use crate::facade::card::{Ability, Castings, FaceIx, ManaCost, Prompt, Purpose, Stop, Types};
@@ -23,7 +24,6 @@ use crate::facade::{
 };
 use vellum_card::effect::build::{scry, you};
 use vellum_kernel::format::Format;
-use vellum_kernel::two_player::TwoPlayerSeat as _;
 
 use super::events::{CARDS, DECK, INSECT, PRODIGY_CARDS, find, game, put};
 
@@ -183,7 +183,7 @@ fn casting_during_a_search_preserves_the_library_and_ends_at_the_first_find() {
     let mut s = State::new(&t, 1, Profile::EXACT).unwrap();
     let mut x = Scratch::recording();
     let player = Seat::P0;
-    let opponent = player.opponent();
+    let opponent = player.other();
     let creature = find(&s, &t, player, CREATURE.name);
     let source = s.object_ref(creature);
     let filter = Filter::Types(Types::CREATURE);
@@ -290,7 +290,7 @@ fn search_for_any_card_cannot_end_early_while_cards_remain() {
     let mut s = State::new(&t, 1, Profile::EXACT).unwrap();
     let mut x = Scratch::recording();
     let player = Seat::P0;
-    let opponent = player.opponent();
+    let opponent = player.other();
     let bear = find(&s, &t, player, BEAR.name);
     let caster = find(&s, &t, player, CASTER.name);
     let source = s.object_ref(bear);
@@ -371,7 +371,7 @@ fn any_player_untaps_up_to_n_of_the_tapped_permanents_named() {
     let mut x = Scratch::new();
     let land = put(&t, &mut s, &mut x, p, "Test Land");
     let source = s.object_ref(land);
-    let [mine, theirs] = [p, p.opponent()].map(|owner| put(&t, &mut s, &mut x, owner, "Test Bear"));
+    let [mine, theirs] = [p, p.other()].map(|owner| put(&t, &mut s, &mut x, owner, "Test Bear"));
     let upright = put(&t, &mut s, &mut x, p, "Test Bear");
     for slot in [land, mine, theirs] {
         let permanent = s.permanent_at(slot).expect("a permanent");
@@ -380,13 +380,13 @@ fn any_player_untaps_up_to_n_of_the_tapped_permanents_named() {
     let creatures: Bitboard<Slot> = [mine, theirs, upright].into_iter().collect();
     let untap = |game: &mut Game, resolution: &mut Resolution| {
         let creatures = game.state().permanents_in(creatures);
-        tap::untap_up_to(game, resolution, p.opponent(), creatures, 2).map(|_| ())
+        tap::untap_up_to(game, resolution, p.other(), creatures, 2).map(|_| ())
     };
 
     let (paused, question) = resolving(&t, &mut s.clone(), &mut x, source, &[], untap);
     let d = question.expect("a question");
     assert_eq!(paused, Err(Stop::Pause));
-    assert_eq!((d.player, d.kind), (p.opponent(), DecisionKind::ChooseUpTo));
+    assert_eq!((d.player, d.kind), (p.other(), DecisionKind::ChooseUpTo));
     // The tapped creatures, whoever controls them: not the tapped land, not the untapped
     // creature.
     let offered: Vec<Opt> = (0..d.len() as u16)
@@ -417,11 +417,11 @@ fn any_card_is_manifested_for_any_player() {
         .next()
         .expect("a card in hand");
     let mut game = Game::new(&mut s, &t, &mut x.events);
-    manifest::manifest(&mut game, card, p.opponent()).unwrap();
+    manifest::manifest(&mut game, card, p.other()).unwrap();
     crate::facade::continuous::layers::refresh(&mut s, &t, &mut x.events).unwrap();
     let o = s.object(card);
     assert_eq!((o.zone(), o.face()), (Zone::Battlefield, FaceIx::DOWN));
-    assert_eq!((o.owner(), s.controller(card)), (Some(p), p.opponent()));
+    assert_eq!((o.owner(), s.controller(card)), (Some(p), p.other()));
     assert_eq!(s.derived(card).types, Types::CREATURE);
     // Its owner knew it in their hand, and still does.
     assert!(s.who_knows(card).contains(p));
@@ -713,7 +713,7 @@ fn any_player_pays_or_declines_any_mana_cost_an_effect_offers() {
     let mut x = Scratch::recording();
     let bear = put(&t, &mut s, &mut x, p, "Test Bear");
     let source = s.object_ref(bear);
-    let payer = p.opponent();
+    let payer = p.other();
     let lands = [(); 2].map(|()| put(&t, &mut s, &mut x, payer, "Test Land"));
     let two = ManaCost::generic(2);
     let may = Prompt::new(Purpose::May);
@@ -760,7 +760,7 @@ fn any_player_flips_a_coin_for_any_source() {
     let mut x = Scratch::recording();
     let bear = put(&t, &mut s, &mut x, p, "Test Bear");
     let source = s.object_ref(bear);
-    let flipper = p.opponent();
+    let flipper = p.other();
     x.events.drain();
     let mut results = [0, 0];
     for _ in 0..32 {

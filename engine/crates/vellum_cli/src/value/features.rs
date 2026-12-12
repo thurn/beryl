@@ -26,7 +26,7 @@ impl Columns {
     pub fn new<'a>(tables: impl IntoIterator<Item = &'a GameTable>) -> Columns {
         let mut names = BTreeSet::new();
         for t in tables {
-            for seat in Seat::BOTH {
+            for seat in [Seat::P0, Seat::P1] {
                 for c in t.deck::<LargeCardIx>(seat) {
                     names.insert(t.def(c).name);
                 }
@@ -54,7 +54,10 @@ impl Columns {
     pub fn read<L: Layout>(&self, t: &GameTable, obs: Observation<'_, L>) -> Vec<f64> {
         let me = obs.viewer();
         // Games here are two-player: the opponent is the seat that is not the decider.
-        let them = Seat::BOTH.into_iter().find(|&p| p != me).unwrap_or(me);
+        let them = [Seat::P0, Seat::P1]
+            .into_iter()
+            .find(|&p| p != me)
+            .unwrap_or(me);
         let mut f = vec![0.0; self.len()];
         f[0] = f64::from(obs.turn().number());
         f[1] = f64::from(u8::from(obs.turn().active() == me));

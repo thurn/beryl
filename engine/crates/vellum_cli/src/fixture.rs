@@ -82,7 +82,7 @@ pub struct Definition {
 
 /// The other seat of a fixture's game, which has two decks (`Definition::decks`).
 fn other_of_two(seat: Seat) -> Seat {
-    Seat::BOTH
+    [Seat::P0, Seat::P1]
         .into_iter()
         .find(|&other| other != seat)
         .expect("two seats")

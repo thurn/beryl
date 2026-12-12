@@ -182,7 +182,7 @@ const DECK: &Decklist = &[
 fn game_with(name: &str) -> (Game, Slot) {
     let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [DECK, DECK]).unwrap();
     let mut g = Game::with_table(t, 1);
-    for player in Seat::BOTH {
+    for player in [Seat::P0, Seat::P1] {
         let hand = g.s.zone(ZoneKey::Of(player, Zone::Hand));
         for slot in crate::fixture_slots(hand) {
             g.s.move_object(

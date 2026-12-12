@@ -83,7 +83,7 @@ fn play_seeded_game(table: &GameTable, seed: u64) -> Outcome {
         table,
         &mut state,
         &mut Scratch::new(),
-        &mut Seat::BOTH.map(|_| GreedyAgent::new(table)),
+        &mut [Seat::P0, Seat::P1].map(|_| GreedyAgent::new(table)),
         |state, decision| {
             assert!(!decision.is_empty(), "seed {seed}");
             state.check_invariants(table).unwrap();

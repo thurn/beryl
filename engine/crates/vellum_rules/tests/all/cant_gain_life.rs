@@ -13,7 +13,7 @@ use vellum_card::{
     Types, When,
 };
 
-use vellum_kernel::two_player::TwoPlayerSeat as _;
+use crate::Other as _;
 
 use super::LAND;
 use super::cast::{Game, cast};
@@ -223,7 +223,7 @@ fn next_turn(g: &mut Game, active: Seat) {
     turn::begin_turn(&mut g.s, &g.t, &mut g.x.events).unwrap();
     // The cleanup step's check for a second cleanup is done.
     g.s.set_cleanup_check(false);
-    g.main(active.opponent());
+    g.main(active.other());
 }
 
 #[test]

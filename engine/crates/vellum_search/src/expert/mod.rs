@@ -1540,7 +1540,7 @@ impl<L: Layout> Expert<'_, L> {
     fn seen(&self, name: &str) -> bool {
         let obs = self.obs();
         let mut zones = obs.zone(ZoneKey::Of(self.me(), Zone::Hand));
-        for p in Seat::BOTH {
+        for p in obs.players().in_seat_order() {
             zones = zones
                 | obs.zone(ZoneKey::Of(p, Zone::Graveyard))
                 | obs.zone(ZoneKey::Of(p, Zone::Exile));

@@ -120,7 +120,7 @@ impl Prepared<Small> {
         human: Seat,
         agent: Box<dyn GameAgent + Send>,
     ) -> Vec<(Seat, Box<dyn GameAgent + Send>)> {
-        let seat = (Seat::BOTH.into_iter())
+        let seat = ([Seat::P0, Seat::P1].into_iter())
             .find(|&seat| seat != human)
             .expect("a game of two has a seat besides the human's");
         vec![(seat, agent)]

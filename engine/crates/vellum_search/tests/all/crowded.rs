@@ -94,7 +94,7 @@ fn crowded(seed: u64, fixed: bool) -> (GameTable, State<Large>) {
         Profile::SMART
     };
     let mut s: State<Large> = State::deal(&t, seed, profile).unwrap();
-    for p in Seat::BOTH {
+    for p in [Seat::P0, Seat::P1] {
         let filler = |slot: LargeSlot| t.def(s.card_really_is(slot)).name == FILLER;
         let mut sources = 0;
         let mut permanents: Vec<LargeSlot> = s
