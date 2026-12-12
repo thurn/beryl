@@ -58,14 +58,20 @@ impl Ctx {
         text
     }
 
+    /// A modal ability's paragraph: "Choose one —" and its modes, after the cost of an
+    /// activated one ("{2}, Sacrifice this artifact: Choose one —").
+    fn modal_paragraph(&mut self, ability: &Ability, modal: &crate::Modal) -> String {
+        if ability.kind() == AbilityKind::Activated {
+            let cost = self.cost_text(ability.cost());
+            format!("{cost}: {}", self.modal(modal, modal.modes.iter()))
+        } else {
+            self.modal(modal, modal.modes.iter())
+        }
+    }
+
     pub(super) fn paragraph_here(&mut self, ability: &Ability) -> String {
         if let Some(modal) = ability.modes() {
-            if ability.kind() == AbilityKind::Activated {
-                // "{2}, Sacrifice this artifact: Choose one —": the cost, then the modes.
-                let cost = self.cost_text(ability.cost());
-                return format!("{cost}: {}", self.modal(modal, modal.modes.iter()));
-            }
-            return self.modal(modal, modal.modes.iter());
+            return self.modal_paragraph(ability, modal);
         }
         self.begin(ability.targets(), ability.trigger());
         self.ability = Some(*ability);
