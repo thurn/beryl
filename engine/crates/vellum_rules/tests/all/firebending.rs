@@ -7,6 +7,7 @@
 //! [CR 702.189a]: https://yawgatog.com/resources/magic-rules/#R702189a
 
 use vellum_card::effect::build::{add_counters, this};
+use vellum_card::CounterKind;
 use vellum_card::mana::mana;
 use vellum_card::prelude::firebending;
 use vellum_kernel::fixed::Full;
@@ -15,7 +16,7 @@ use super::LAND;
 use super::begin;
 use crate::Other as _;
 use crate::facade::card::{
-    Ability, CardDef, Cost, CounterKind, Face, ManaColor, ObjectAbility, Types,
+    Ability, CardDef, Cost, Face, ManaColor, ObjectAbility, Types,
 };
 use crate::facade::ids::{Seat, Slot};
 use crate::facade::profile::Breakpoint;
