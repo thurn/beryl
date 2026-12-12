@@ -21,6 +21,8 @@ pub struct CardTable {
     /// Each name's first card, built on first use by [`CardTable::get`]. Never iterated: the order
     /// the engine sees is [`CardTable::cards`]'s.
     by_name: std::sync::OnceLock<std::collections::HashMap<&'static str, &'static CardDef>>,
+    /// The combo shortcuts written for these cards ([`vellum_card::ComboDef`]).
+    combos: &'static [&'static vellum_card::ComboDef],
 }
 
 /// One of a [`CardTable`]'s two lists of cards: one slice, or the slices of several crates
@@ -86,6 +88,30 @@ impl CardTable {
             from_store,
             base: None,
             by_name: std::sync::OnceLock::new(),
+            combos: &[],
+        }
+    }
+
+    /// [`CardTable::of_parts`] with the combo shortcuts written for its cards, `combos`.
+    pub const fn of_parts_with_combos(
+        cards: &'static [&'static [&'static CardDef]],
+        from_store: &'static [&'static [&'static CardDef]],
+        combos: &'static [&'static vellum_card::ComboDef],
+    ) -> Self {
+        Self {
+            cards: Listing::Parts(cards, std::sync::OnceLock::new()),
+            from_store: Listing::Parts(from_store, std::sync::OnceLock::new()),
+            base: None,
+            by_name: std::sync::OnceLock::new(),
+            combos,
+        }
+    }
+
+    /// The combo shortcuts written for these cards, the base table's for an overriding one.
+    pub fn combos(&self) -> &'static [&'static vellum_card::ComboDef] {
+        match self.base {
+            Some(base) => base.combos(),
+            None => self.combos,
         }
     }
 

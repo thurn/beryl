@@ -65,7 +65,7 @@ pub fn rollout_to<L: Layout>(
     turn: u16,
 ) -> Option<Outcome> {
     let mut inline = Inline { policy, t };
-    play_out(s, t, x, &mut inline, turn, u64::MAX, |_, obs, d| {
+    play_out(s, t, x, &mut inline, turn, u64::MAX, policy.combos(), |_, obs, d| {
         policy.choose(t, obs, d)
     })
 }
@@ -103,7 +103,8 @@ pub(crate) fn soft_rollout_capped<L: Layout>(
         record: |_: Observation<'_, L>, _: &Decision<L>, _: Choice| {},
     };
     let limit = x.counts.decision_work().saturating_add(steps);
-    play_out(s, t, x, &mut inline, turn, limit, SoftInline::choose)
+    let combos = policy.combos();
+    play_out(s, t, x, &mut inline, turn, limit, combos, SoftInline::choose)
 }
 
 /// [`soft_rollout_to`] to the end of the game.
@@ -157,6 +158,12 @@ fn play_within<L: Layout>(
             Step::Over(outcome) => return Some(RolloutEnd::Outcome(outcome)),
             Step::Decide(_) if turn != u16::MAX && s.elapsed_turns() >= turn && !s.in_subgame() => {
                 return Some(RolloutEnd::Cutoff);
+            }
+            Step::Decide(d)
+                if !inline.policy.combos().is_empty() && std::env::var_os("COMBO_TERMINAL_OFF").is_none()
+                    && crate::combo::wins(t, s, &d, inline.policy.combos()) =>
+            {
+                return Some(RolloutEnd::Outcome(Outcome::Win(d.decider)));
             }
             Step::Decide(d) => {
                 let c = inline.choose(Observation::new(s, d.decider), &d);
@@ -223,6 +230,7 @@ fn play_out<A: Answers<L>, L: Layout>(
     answers: &mut A,
     turn: u16,
     limit: u64,
+    combos: &[&'static vellum_engine::card::ComboDef],
     mut choose: impl FnMut(&mut A, Observation<'_, L>, &Decision<L>) -> Choice,
 ) -> Option<Outcome> {
     loop {
@@ -234,6 +242,9 @@ fn play_out<A: Answers<L>, L: Layout>(
                     && !s.in_subgame() =>
             {
                 return None;
+            }
+            Step::Decide(d) if !combos.is_empty() && std::env::var_os("COMBO_TERMINAL_OFF").is_none() && crate::combo::wins(t, s, &d, combos) => {
+                return Some(Outcome::Win(d.decider));
             }
             Step::Decide(d) => {
                 let c = choose(answers, Observation::new(s, d.decider), &d);

@@ -38,6 +38,7 @@ mod mcts;
 mod miniature;
 mod multiplayer;
 mod omni_aluren;
+mod omni_aluren_positions;
 mod outgrow;
 mod overlay;
 mod random_discard;

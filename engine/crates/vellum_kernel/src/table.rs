@@ -606,6 +606,14 @@ impl GameTable {
         }
     }
 
+    /// The combo shortcuts of the card table whose every piece is a card of this game: the
+    /// loops its players could run.
+    pub fn combos(&self) -> impl Iterator<Item = &'static vellum_card::ComboDef> + '_ {
+        (self.cards.combos().iter().copied()).filter(|combo| {
+            (combo.pieces.iter()).all(|&(card, _)| self.defs.iter().any(|d| d.name == card))
+        })
+    }
+
     /// Allows a scenario to start with player counters even when its cards never use them.
     pub fn enable_starting_player_counters(&mut self) {
         self.capabilities |= Capability::PlayerCounters.bit();

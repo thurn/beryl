@@ -629,6 +629,12 @@ impl<L: Layout> TurnSearch<'_, L> {
             if !self.room(limit, 4) {
                 return false;
             }
+            if !self.policy.combos().is_empty()
+                && std::env::var_os("COMBO_TERMINAL_OFF").is_none()
+                && crate::combo::run(self.table, &mut line.state, &d, self.policy.combos())
+            {
+                break;
+            }
             let ours =
                 d.decider == self.viewer && !combat::handles(d.kind) && !self.passes(line, &d);
             let seen = (ours && (proposing || policy.is_some())).then(|| {

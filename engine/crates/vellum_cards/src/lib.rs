@@ -40,7 +40,8 @@ include!(concat!(env!("OUT_DIR"), "/combos.rs"));
 /// Every card Vellum implements: those written in files, which [`CardTable::cards`] lists and
 /// tests and sweeps walk, and those complete from the card store, which have no file and which
 /// [`CardTable::get`] finds by name (`vellum_card_build`'s `complete`).
-pub static CARDS: CardTable = CardTable::of_parts(SET_CARDS, SET_STORE_CARDS);
+pub static CARDS: CardTable =
+    CardTable::of_parts_with_combos(SET_CARDS, SET_STORE_CARDS, COMBOS);
 
 /// Every card file's hand-written scenarios (architecture §17.1), by name, in the order of
 /// [`CARDS`]. Files without scenarios have an empty slice.

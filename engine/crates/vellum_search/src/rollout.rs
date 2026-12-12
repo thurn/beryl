@@ -108,6 +108,8 @@ pub struct RolloutPolicy {
     values: CardValues,
     rules: Rules,
     weights: PolicyWeights,
+    /// The combo entries the game's decklists can run ([`GameTable::combos`]).
+    combos: Vec<&'static vellum_engine::card::ComboDef>,
 }
 
 /// One candidate of a decision, objects and options alike.
@@ -153,6 +155,7 @@ impl RolloutPolicy {
             } else {
                 PolicyWeights::TUNED
             },
+            combos: t.combos().collect(),
         }
     }
 
@@ -167,7 +170,13 @@ impl RolloutPolicy {
             values: CardValues::with_overrides(t, Knowledge::Tuned, overrides),
             rules,
             weights,
+            combos: t.combos().collect(),
         }
+    }
+
+    /// The combo entries the game's decklists can run.
+    pub(crate) fn combos(&self) -> &[&'static vellum_engine::card::ComboDef] {
+        &self.combos
     }
 
     pub(super) fn appraises_walkers(&self) -> bool {
@@ -291,6 +300,13 @@ impl RolloutPolicy {
     ) -> Choice {
         if d.decider != d.player && !matches!(pick, Pick::Scores(_)) {
             return self.worst(t, obs, d, expert);
+        }
+        if !self.combos.is_empty()
+            && !matches!(pick, Pick::Scores(_))
+            && std::env::var_os("COMBO_POLICY_OFF").is_none()
+            && let Some(c) = crate::combo::rule(t, obs.shown(), d, &self.combos)
+        {
+            return pick.fixed(d, c);
         }
         let p = self.view(t, obs, d.player, expert);
         if t.can_any([

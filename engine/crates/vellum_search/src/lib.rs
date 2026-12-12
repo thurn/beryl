@@ -10,6 +10,7 @@
 
 pub mod calibrate;
 mod combat;
+pub mod combo;
 pub mod decking;
 mod estimate;
 mod eval;

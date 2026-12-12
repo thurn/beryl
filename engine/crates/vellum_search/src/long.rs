@@ -628,6 +628,23 @@ impl<L: Layout> LongSearch<L> {
         self
     }
 
+    /// The combo rule at the real decision `d`: in one world dealt from what the agent sees,
+    /// the rollout policy's combo rule ([`crate::combo::rule`]).
+    #[cold]
+    #[inline(never)]
+    fn combo_root(
+        &self,
+        obs: Observation<'_, L>,
+        d: &Decision<L>,
+        decision: AgentDecision,
+    ) -> Option<Choice> {
+        if d.decider != d.player {
+            return None;
+        }
+        let world = obs.determinize(&self.table, &mut decision.rng(self.seed));
+        crate::combo::rule(&self.table, &world, d, self.policy.combos())
+    }
+
     /// The trees for decision `d`, seeded from the agent's seed and the decision's index.
     fn plant(
         &self,
@@ -1160,6 +1177,12 @@ impl<L: Layout> LongSearch<L> {
         let kept = self.kept.take();
         if d.len() < 2 || d.prompt.orders_library_bottom() {
             return Choice(0);
+        }
+        if !self.policy.combos().is_empty()
+            && std::env::var_os("COMBO_ROOT_OFF").is_none()
+            && let Some(c) = self.combo_root(obs, d, decision)
+        {
+            return c;
         }
         if self.settings.family.options.sure
             && (d.kind == DecisionKind::ChooseUpTo

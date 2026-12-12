@@ -12,7 +12,7 @@ pub use vellum_card::definition::Shape as CardShape;
 pub use vellum_card::{
     Abilities, Ability, AbilityIx, AbilityKind, Amount, BasicLandTypes, Behavior, CardDef,
     CastTerms, CastingIx, CastingKind, CastingKinds, CastingOption, Castings, Chosen, ChosenKind,
-    Colors, ComboDef, Comparison, Condition, Cost, CostAction, CostPart, Custom, Designation,
+    Colors, ComboDef, ComboPick, ComboStep, Comparison, Condition, Cost, CostAction, CostPart, Custom, Designation,
     Drawers, Duration, Effect, ExceptIx, FACE_DOWN, FACE_DOWN_COPY, Face, FaceAbility, FaceIx,
     FilterIx, Found, GrantIx, Hybrid, INTRINSIC_MANA, KeywordEffect, Keywords, Layer, LayerSpec,
     Limit, ManaColor, ManaCost, ManaSet, Measure, Modal, Mode, ModeIx, ModePicks, Modification,
