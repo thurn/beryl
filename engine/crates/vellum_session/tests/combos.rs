@@ -3,7 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use vellum_cards::names::{ACERERAK_THE_ARCHLICH, ALUREN, FOREST, ISLAND, NATURALIZE, OMNISCIENCE};
+use vellum_cards::names::{
+    ACERERAK_THE_ARCHLICH, ALUREN, FOREST, ISLAND, KIKI_JIKI_MIRROR_BREAKER, NATURALIZE,
+    OMNISCIENCE, PESTERMITE,
+};
 use vellum_cards::{CARDS, COMBOS};
 use vellum_engine::card::Purpose;
 use vellum_engine::{Seat, TurnStep};
@@ -71,7 +74,11 @@ fn recorded(scenario: &Scenario) -> (Game, PlayerView) {
     view = to_human_or(&mut game, view);
     // On from the turn's beginning to the human's priority where they may cast Acererak.
     let casts = |view: &PlayerView| {
-        (decision(view).candidates.iter()).any(|c| matches!(c.option, Candidate::Cast { .. }))
+        let d = decision(view);
+        !d.combos.is_empty()
+            || d.candidates
+                .iter()
+                .any(|c| matches!(c.option, Candidate::Cast { .. }))
     };
     while !casts(&view) {
         game.choose(game.answer(decision(&view).id, CandidateIndex(0)).unwrap());
@@ -255,4 +262,52 @@ fn a_version_17_save_reads_as_version_18() {
     let mut expected = v17;
     expected["formatVersion"] = 18.into();
     assert_eq!(v18, expected);
+}
+
+/// Kiki-Jiki and Pestermite offer a run of a chosen count: five iterations leave Kiki-Jiki
+/// untapped and the original Pestermite with five hasty tokens, and a save replays the run to
+/// the same state.
+#[test]
+fn kiki_jiki_and_pestermite_make_the_chosen_number_of_copies() {
+    let scenario = Scenario::new("Kiki-Jiki copies Pestermite")
+        .at(3, P0, TurnStep::Upkeep)
+        .battlefield(P0, &[KIKI_JIKI_MIRROR_BREAKER, PESTERMITE])
+        // The pieces are also in the library so that they are in the decklist, which keeps
+        // the combo for the game.
+        .library(P0, &[KIKI_JIKI_MIRROR_BREAKER, PESTERMITE, ISLAND, ISLAND, ISLAND])
+        .library(P1, &[ISLAND; 5]);
+    let (mut game, view) = recorded(&scenario);
+    let found = (decision(&view).combos.iter())
+        .find(|o| o.card == KIKI_JIKI_MIRROR_BREAKER)
+        .expect("the combo is offered");
+    assert_eq!(
+        found.outcome,
+        ComboRun::Times {
+            default: 1000,
+            max: 1_000_000
+        }
+    );
+    game.combo(found.offer, 5).unwrap();
+    let end = to_human_or(&mut game, view);
+    let named = |name: &str| {
+        (end.objects.iter())
+            .filter(|o| o.zone == ZoneName::Battlefield && o.name.as_deref() == Some(name))
+            .collect::<Vec<_>>()
+    };
+    let kiki = named(KIKI_JIKI_MIRROR_BREAKER);
+    assert_eq!(kiki.len(), 1);
+    assert!(!kiki[0].tapped);
+    let mites = named(PESTERMITE);
+    assert_eq!(mites.len(), 6);
+    assert_eq!(mites.iter().filter(|o| !o.summoning_sick).count(), 6);
+    assert_eq!(combo_entries(&game).len(), 1);
+
+    let bytes = game.replay().to_bytes().unwrap();
+    let file: ReplayFile =
+        vellum_session::migrate::to_current(serde_json::from_slice(&bytes).unwrap(), &CARDS)
+            .unwrap();
+    let (again, reloaded) =
+        Game::replay_exactly_with_combos(&CARDS, &file, SESSION, COMBOS).unwrap();
+    assert_eq!(reloaded.players, end.players);
+    assert_eq!(again.state_hash(), game.state_hash());
 }

@@ -131,6 +131,16 @@ fn pick<L: Layout>(
             _ => o
                 .object_named(s)
                 .is_some_and(|slot| s.name(t, slot) == name),
+        })
+        // A choice of objects, such as a target, offers them as objects, not options.
+        .or_else(|| {
+            (0..d.len())
+                .map(|i| Choice(u16::try_from(i).unwrap_or(u16::MAX)))
+                .find(|&c| {
+                    d.candidates
+                        .object(c)
+                        .is_some_and(|slot| s.name(t, slot) == name)
+                })
         }),
         ComboPick::Opponent => find(d, |o| {
             matches!(o, Opt::Player(p) | Opt::AttackPlayer(p) if p != player)
