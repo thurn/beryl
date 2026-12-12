@@ -85,7 +85,9 @@ pub fn bucket(snapshot: &mut Snapshot) -> Bucketed {
         }
         members.sort_by(|a, b| {
             let cost = |c: &Check| c.median_cost.unwrap_or(0.0);
-            cost(a).total_cmp(&cost(b)).then_with(|| a.name.cmp(&b.name))
+            cost(a)
+                .total_cmp(&cost(b))
+                .then_with(|| a.name.cmp(&b.name))
         });
         let n = index.entry(group.family.clone()).or_default();
         let total = members.len();

@@ -25,7 +25,11 @@ fn a_large_family_becomes_buckets_that_cost_what_their_members_cost() {
             units: BUCKETS + 2
         }
     );
-    let unit: Vec<_> = snapshot.checks.iter().filter(|c| c.family == "unit").collect();
+    let unit: Vec<_> = snapshot
+        .checks
+        .iter()
+        .filter(|c| c.family == "unit")
+        .collect();
     assert_eq!(unit.len(), BUCKETS);
     let total: f64 = unit.iter().filter_map(|c| c.median_cost).sum();
     assert!((total - 210.0).abs() < 1e-9);
@@ -33,7 +37,11 @@ fn a_large_family_becomes_buckets_that_cost_what_their_members_cost() {
     assert_eq!(unit[0].name, "unit#bucket-0-0");
     assert_eq!(unit[0].median_cost, Some(3.0));
     // A family no larger than the bucket count keeps its checks and their names.
-    let lint: Vec<_> = snapshot.checks.iter().filter(|c| c.family == "lint").collect();
+    let lint: Vec<_> = snapshot
+        .checks
+        .iter()
+        .filter(|c| c.family == "lint")
+        .collect();
     assert_eq!(
         lint.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
         ["lint-a", "lint-b"]
