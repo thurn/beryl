@@ -423,7 +423,6 @@ fn without_resolution<L: Layout, R>(
         registers: &Registers::default(),
         words: subject.words.unwrap_or(crate::state::READ_NOW),
         direct_words,
-        paid: None,
     })
 }
 

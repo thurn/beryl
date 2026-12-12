@@ -189,9 +189,6 @@ pub struct Scene<'s, L: Layout> {
     /// Read only where a word is.
     pub(crate) words: u8,
     pub(crate) direct_words: Option<Words>,
-    /// The object the activated ability's cost chose, where its effect reads what the cost
-    /// took ([`vellum_card::Objects::Paid`]); `None` for anything else.
-    pub(crate) paid: Option<ObjectRef<L>>,
 }
 
 impl<L: Layout> Scene<'_, L> {
@@ -240,6 +237,14 @@ impl<L: Layout> Scene<'_, L> {
         self.s
             .last_known(self.subject.of.source?)
             .map(|row| row.copiable)
+    }
+
+    /// The object an activated ability's cost chose, where its effect reads what the cost took
+    /// ([`vellum_card::Objects::Paid`]). An activated ability triggered on nothing, so its
+    /// subject carries that object where a trigger's would be (`Run::new`); the card table
+    /// lets only an activated ability name what its cost took.
+    pub(crate) fn paid_object(&self) -> Option<ObjectRef<L>> {
+        self.subject.info.object
     }
 
     /// What the ability triggered on, or the object a delayed ability carries, if it is still
@@ -480,7 +485,7 @@ impl<L: Layout> Scene<'_, L> {
             // See CR 608.2k: what the cost took, while it is the object it was (see CR 400.7).
             // One that has left is read from its last-known row ([`Scene::departed_paid`]).
             Objects::Paid(_) => self
-                .paid
+                .paid_object()
                 .and_then(|paid| s.current(paid))
                 .map_or(Bitboard::EMPTY, |paid| {
                     Bitboard::single(paid.reference().slot)
