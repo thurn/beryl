@@ -77,8 +77,8 @@ pub(crate) use rich::{Outlet, outlets};
 pub use solver::PlanRef;
 pub use solver::plans;
 pub(crate) use solver::{Plans, plans_accepting};
-pub(crate) use sources::colors_available;
 pub use sources::mana_contribution;
+pub(crate) use sources::{ByChanges, colors_available};
 pub use units::Units;
 
 /// Whether mana of the kinds and amounts of `amounts`, by [`ManaColor`] index, pays `cost`

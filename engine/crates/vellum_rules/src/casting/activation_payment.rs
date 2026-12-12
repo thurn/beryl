@@ -181,9 +181,12 @@ impl<L: Layout> ActivationPayment<L> {
         }
         // A plan that only taps permanents and spends mana leaves the other costs as payable as
         // they are now, when what they choose reads nothing tapping changes: ask once, without
-        // copying the state for each plan.
+        // copying the state for each plan. Then two plans that sacrifice, exile or pay life for
+        // the same sources leave them equally payable too, however many lands each taps: ask
+        // once for each.
         let taps_alone = matched == cost && self.taps_keep_other_costs();
         let mut before = None;
+        let mut by_changes = mana::ByChanges::new();
         mana::plans_accepting::<L, false, true>(
             s,
             t,
@@ -197,24 +200,31 @@ impl<L: Layout> ActivationPayment<L> {
                 if taps_alone && sources.only_taps(plan) {
                     return Ok(*before.get_or_insert_with(|| self.other_costs_available(s, t)));
                 }
-                let mut spent = [L::Mana::ZERO; 6];
-                let after = simulate(s, t, |after, sink| {
-                    spent = mana::pay_from_sources(
-                        after,
-                        t,
-                        sink,
-                        self.player,
-                        matched,
-                        sources,
-                        plan,
-                        paying,
-                    )?;
-                    Ok(())
-                })?;
-                Ok(self.other_costs_available(&after, t)
-                    && (matched == cost
-                        || self.permits(&after, t)
-                        || mana::amounts_pay(spent, cost)))
+                let check = || {
+                    let mut spent = [L::Mana::ZERO; 6];
+                    let after = simulate(s, t, |after, sink| {
+                        spent = mana::pay_from_sources(
+                            after,
+                            t,
+                            sink,
+                            self.player,
+                            matched,
+                            sources,
+                            plan,
+                            paying,
+                        )?;
+                        Ok(())
+                    })?;
+                    Ok(self.other_costs_available(&after, t)
+                        && (matched == cost
+                            || self.permits(&after, t)
+                            || mana::amounts_pay(spent, cost)))
+                };
+                if taps_alone {
+                    by_changes.answer(sources, plan, check)
+                } else {
+                    check()
+                }
             },
         )
     }

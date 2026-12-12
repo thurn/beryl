@@ -671,10 +671,26 @@ impl<L: Layout> Sources<L> {
     /// Whether paying by `plan` only taps permanents and spends mana: no rich sequence, and
     /// no source it sacrifices, exiles from the hand or pays life for ([`Class::is_costly`]).
     pub(crate) fn only_taps(&self, plan: PlanRef<'_, L>) -> bool {
-        const CHANGES: u8 = CLASS_CONSUMED | CLASS_COSTLY | CLASS_HAND;
         plan.sequence.is_none()
             && (self.classes().iter().zip(plan.taps.iter()))
                 .all(|(c, &n)| n == 0 || c.flags & CHANGES == 0)
+    }
+
+    /// The taps of `plan` beyond tapping permanents for mana alone: of each class that
+    /// sacrifices, exiles from the hand or pays life for its sources ([`CHANGES`]), and of
+    /// each class that shares its members with another ([`Class::twin`]), since which member
+    /// such a class takes can depend on its twin's taps. None for a plan with a rich sequence.
+    fn changes(&self, plan: PlanRef<'_, L>) -> Option<Taps<L>> {
+        if plan.sequence.is_some() {
+            return None;
+        }
+        let mut taps = plan.taps.clone();
+        for (i, c) in self.classes().iter().enumerate() {
+            if c.flags & CHANGES == 0 && c.twin == NO_TWIN {
+                taps[i] = 0;
+            }
+        }
+        Some(taps)
     }
 
     /// Adds to `tapped` one tap of the source in `slot`, in the class that counts its taps: the
@@ -700,6 +716,46 @@ impl<L: Layout> Sources<L> {
             .iter()
             .zip(tapped.iter())
             .any(|(c, &taps)| c.members.contains(slot) && taps > 0)
+    }
+}
+
+/// The flags of a class whose sources a payment changes beyond tapping them: it sacrifices
+/// them, exiles them from the hand, or does more as their mana ability says ("This land deals
+/// 2 damage to you.").
+const CHANGES: u8 = CLASS_CONSUMED | CLASS_COSTLY | CLASS_HAND;
+
+/// The answers of a check on one payment's plans that tapping permanents for mana cannot
+/// change, kept by what each plan does beyond tapping ([`Sources::changes`]). Plans that
+/// differ only in which lands they tap then share one answer: a payment with a Lotus Petal
+/// among twenty lands asks the check twice, with the Petal and without it, instead of once
+/// per plan, each a copy of the state paid by that plan.
+pub(crate) struct ByChanges<L: Layout> {
+    known: Vec<(Taps<L>, bool)>,
+}
+
+impl<L: Layout> ByChanges<L> {
+    pub(crate) fn new() -> Self {
+        Self { known: Vec::new() }
+    }
+
+    /// `check`'s answer for `plan`, from an earlier plan of `sources` that does the same
+    /// beyond tapping if there was one. The caller's check must read nothing that tapping a
+    /// permanent changes.
+    pub(crate) fn answer(
+        &mut self,
+        sources: &Sources<L>,
+        plan: PlanRef<'_, L>,
+        check: impl FnOnce() -> Result<bool, Full>,
+    ) -> Result<bool, Full> {
+        let Some(key) = sources.changes(plan) else {
+            return check();
+        };
+        if let Some(&(_, known)) = self.known.iter().find(|(k, _)| *k == key) {
+            return Ok(known);
+        }
+        let answer = check()?;
+        self.known.push((key, answer));
+        Ok(answer)
     }
 }
 

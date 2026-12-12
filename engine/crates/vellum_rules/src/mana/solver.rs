@@ -585,13 +585,15 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
         let mut best: Option<((bool, u16, u16), Plan<L>)> = None;
         let mut weighed = 0;
         each_plan(cost, pool, &sources, &mut |p| {
-            if !accepted(PlanRef::plain(p)) {
-                return true;
-            }
             // The fewest costly sources, then the fewest sacrificed.
             let (lethal, costly) = sources.price(PlanRef::plain(p));
             let key = (lethal, costly, sources.sacrificed(PlanRef::plain(p)));
-            if best.as_ref().is_none_or(|&(fewest, _)| key < fewest) {
+            // A plan no better than the best cannot replace it: weigh it without `accepted`.
+            let better = best.as_ref().is_none_or(|&(fewest, _)| key < fewest);
+            if better && !accepted(PlanRef::plain(p)) {
+                return true;
+            }
+            if better {
                 best = Some((key, p.clone()));
             }
             weighed += 1;
