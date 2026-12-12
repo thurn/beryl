@@ -5,7 +5,9 @@ use crate::client;
 use client::Input;
 use std::sync::Arc;
 
-use super::{DriverError, Duration, Moment, Name, Page, REPLY_DELAY, STILL_LIMIT, TICK, plays_on};
+use super::{
+    DriverError, Duration, Moment, Name, Offset, Page, REPLY_DELAY, STILL_LIMIT, TICK, plays_on,
+};
 use kit_frame::frame::Wake;
 use kit_ui::input::{Button, Input as DeviceInput, Modifiers, Pointer, PointerKind, PointerPhase};
 use vellum_protocol::protocol::Status;
@@ -149,7 +151,7 @@ impl Page {
         }
         let moment = Moment::Named {
             name,
-            offset: Default::default(),
+            offset: Offset::default(),
         };
         let at_rest = self.time_of(&moment)?;
         if self.rest_since.is_some_and(|rest| rest < at_rest) {
