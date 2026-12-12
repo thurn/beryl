@@ -101,6 +101,12 @@ const UNREACHED: &[(&str, &str)] = &[
          Eldrazi Devastator with four Temples and show another spell is never offered",
     ),
     (
+        "Emperor of Bones: ability 3 (Triggered)",
+        "it fires when ability 2 adapts the creature after the beginning-of-combat trigger has \
+         exiled a creature card with it, and generated scenarios exile nothing with the card; \
+         its hand-written scenarios exile an opposing creature, adapt and attack with it",
+    ),
+    (
         "Emrakul, the Aeons Torn: ability 4 (Triggered)",
         "it triggers from a graveyard when the card is put there, and generated scenarios of a \
          creature on the battlefield end with it still there; the card's hand-written scenarios \
@@ -185,6 +191,11 @@ const UNREACHED: &[(&str, &str)] = &[
         "a card with no mana cost cannot be cast from hand, so the spell resolves only after \
          suspend casts it for free, which no generated scenario reaches; the card's hand-written \
          scenarios exercise it",
+    ),
+    (
+        "Magda, the Hoardmaster: ability 1 (Activated)",
+        "it costs three sacrificed Treasures at sorcery speed, and generated positions give the \
+         card no Treasures; its hand-written scenarios make Treasures with crimes and activate it",
     ),
     (
         "Marionette Apprentice: ability 1 (Triggered)",
