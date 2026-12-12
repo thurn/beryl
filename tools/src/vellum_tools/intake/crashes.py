@@ -80,6 +80,18 @@ def log(message: str) -> None:
     print(f"intake: {message}", file=sys.stderr)
 
 
+SEND_ATTEMPTS = 3
+RETRY_SECONDS = 5
+
+
+def is_transient(error: Exception) -> bool:
+    """Whether asking Sentry again could succeed: a server error, a rate limit or a network
+    failure, but not a refusal of the request itself."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code >= 500 or error.code == 429
+    return isinstance(error, OSError)
+
+
 @dataclass
 class Sentry:
     """The few Sentry API calls the command makes."""
@@ -101,19 +113,30 @@ class Sentry:
             body = json.dumps(data).encode()
             headers["Content-Type"] = "application/json"
         request = urllib.request.Request(url, data=body, headers=headers, method=method)
-        try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                return json.load(response), dict(response.headers.items())
-        except (urllib.error.URLError, ValueError, OSError) as error:
-            # The URL holds no secret, but the error text could echo a header: name the type.
-            # An HTTP status code is a number Sentry chose, so it is safe to show, and it
-            # tells a bad token (401, 403) from a wrong organization (404) or a limit (429).
-            status = (
-                f" (status {error.code})"
-                if isinstance(error, urllib.error.HTTPError)
-                else ""
-            )
-            raise SentryError(f"{type(error).__name__}{status} asking Sentry") from None
+        for attempt in range(SEND_ATTEMPTS):
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    return json.load(response), dict(response.headers.items())
+            except (urllib.error.URLError, ValueError, OSError) as error:
+                # A 5xx, a 429 or a dropped connection usually passes within seconds, and a
+                # failed run is a ticket, so try again before giving up. A 4xx other than 429
+                # (a bad token or organization) will not change, so it fails at once.
+                if attempt + 1 < SEND_ATTEMPTS and is_transient(error):
+                    time.sleep(RETRY_SECONDS * (attempt + 1))
+                    continue
+                # The URL holds no secret, but the error text could echo a header: name the
+                # type. An HTTP status code is a number Sentry chose, so it is safe to show,
+                # and it tells a bad token (401, 403) from a wrong organization (404) or a
+                # limit (429).
+                status = (
+                    f" (status {error.code})"
+                    if isinstance(error, urllib.error.HTTPError)
+                    else ""
+                )
+                raise SentryError(
+                    f"{type(error).__name__}{status} asking Sentry"
+                ) from None
+        raise AssertionError("unreachable")
 
     def new_issues(self, since: datetime | None) -> list[dict[str, Any]]:
         """The unresolved issues first seen after `since` (all of them without one), oldest

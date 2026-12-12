@@ -418,3 +418,51 @@ def test_the_check_command_passes_when_the_issue_cannot_be_resolved(
     fake = FakeCheckSentry()
     crash_check.resolve(fake, [issue(5), issue(6)])
     assert fake.resolved == ["5", "6"]
+
+
+def _http_error(code: int) -> Exception:
+    import urllib.error
+
+    return urllib.error.HTTPError("http://unused", code, "x", {}, None)  # type: ignore[arg-type]
+
+
+def test_a_transient_sentry_error_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+    import urllib.request
+
+    class Response(io.BytesIO):
+        headers: dict[str, str] = {}
+
+    answers: list[object] = [_http_error(503), _http_error(503), Response(b"[]")]
+
+    def urlopen(request: object, timeout: int) -> object:
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(crashes.time, "sleep", lambda seconds: None)
+    page, _ = crashes.Sentry("http://unused", "org", "proj", "token").get(
+        "http://unused"
+    )
+    assert page == []
+    assert answers == []
+
+
+def test_a_refused_sentry_request_is_not_retried(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import urllib.request
+
+    calls: list[int] = []
+
+    def urlopen(request: object, timeout: int) -> object:
+        calls.append(1)
+        raise _http_error(403)
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(crashes.time, "sleep", lambda seconds: None)
+    with pytest.raises(crashes.SentryError, match="status 403"):
+        crashes.Sentry("http://unused", "org", "proj", "token").get("http://unused")
+    assert calls == [1]
