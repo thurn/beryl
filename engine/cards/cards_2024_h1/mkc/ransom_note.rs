@@ -89,10 +89,10 @@ pub mod scenarios {
                 ME.face_down(Prop::Instant, 1),
                 ME.pt(Prop::Instant, 2, 2),
             ]),
-        Scenario::new("Ransom Note goads a creature, which must attack")
+        Scenario::new("Ransom Note goads a creature in its controller's upkeep, which must attack")
+            .at(2, P1, TurnStep::Upkeep)
             .battlefield(P0, &[NOTE, Card::Forest, Card::Forest])
             .battlefield(P1, &[BEARS])
-            .library(P1, &[Card::Forest; 4])
             .actions(&[
                 ME.activates(NOTE, 1),
                 mode(1),
