@@ -1,13 +1,13 @@
-//! A revealed top card put into its player's hand, and the life its mana value costs: "Reveal
-//! the top card of your library and put it into your hand. You lose life equal to its mana
-//! value", as Ad Nauseam says, and the choice of who loses it, as Caustic Bronco says.
+//! A revealed top card put into its player's hand, and a choice of who loses life equal to its
+//! mana value, as Caustic Bronco says. A sequence with no such choice is `revealed_then`'s.
 
 use super::Ctx;
 use crate::effect::{Amount, Effect, Objects, Players};
 
 impl Ctx {
-    /// The clauses of a sequence that begins by revealing the top card of your library and
-    /// putting it into your hand, or `None` for any other sequence.
+    /// The clauses of a sequence that reveals the top card of your library, puts it into your
+    /// hand, and then has one player or another lose life equal to its mana value, or `None` for
+    /// any other sequence.
     pub(super) fn revealed_to_hand(&mut self, effects: &[Effect]) -> Option<Vec<String>> {
         let [
             Effect::Reveal(Objects::LibraryTop {
@@ -19,12 +19,6 @@ impl Ctx {
         ] = effects
         else {
             return None;
-        };
-        // Oracle names the card once as "it" and once as "that card": Caustic Bronco puts "it"
-        // into the hand and reads "that card's mana value"; Ad Nauseam puts "that card" there
-        // and reads "its mana value".
-        let reveal = |card: &str| {
-            format!("reveal the top card of your library and put {card} into your hand")
         };
         let mut clauses = Vec::new();
         match rest {
@@ -46,7 +40,9 @@ impl Ctx {
                 },
             ] if amount == other => {
                 let condition = self.condition(*condition);
-                clauses.push(reveal("it"));
+                clauses.push(
+                    "reveal the top card of your library and put it into your hand".to_owned(),
+                );
                 let who = self.player(*first);
                 let verb = if *first == Players::You {
                     "lose"
@@ -60,10 +56,7 @@ impl Ctx {
                     self.clause(*second, ("lose", "loses"), |_| "that much life".to_owned());
                 clauses.push(format!("otherwise, {otherwise}"));
             }
-            rest => {
-                clauses.push(reveal("that card"));
-                clauses.extend(self.sequence(rest));
-            }
+            _ => return None,
         }
         Some(clauses)
     }
