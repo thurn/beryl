@@ -914,6 +914,32 @@
       "covered": "CastingOption::Bargain"
     }
   ],
+  "Blightsteel Colossus": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "98b8acbb8118",
+      "untestable": "Infect damage is ordinary damage (CR 120.3): damage triggers, lifelink, prevention and redirection read the same damage event as for any source, which the rules tests of infect and lifelink cover; no scenario here grants Blightsteel Colossus lifelink."
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "ca265cbc07b1",
+      "scenario": [
+        "A 2/2 blocker takes two counters and the player nine poison"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "3b4ede3bf122",
+      "untestable": "-1/-1 counters are plain counters that no cleanup step or regeneration touches; no rule removes them, so there is nothing for a scenario to show beyond the counters staying."
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "c0439e840dde",
+      "scenario": [
+        "Unblocked Blightsteel Colossus gives eleven poison counters"
+      ]
+    }
+  ],
   "Bloated Contaminator": [
     {
       "published_at": "2023-02-04",
@@ -10371,6 +10397,47 @@
       ]
     }
   ],
+  "Venerated Rotpriest": [
+    {
+      "published_at": "2023-02-04",
+      "hash": "5e6cb61dc345",
+      "scenario": [
+        "Combat damage from toxic 1 gives a poison counter"
+      ]
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "1c62fe774189",
+      "untestable": "Toxic adds poison counters in addition to the damage's other results (CR 702.164c), which the generic damage code applies; lifelink is not on this card."
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "54188884a654",
+      "untestable": "The toxic poison count does not read the damage amount; it needs a damage replacement card (Gratuitous Violence), which this card's scenarios do not name."
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "2f158e1c6c66",
+      "untestable": "Needs Vorinclex, Monstrous Raider, which is not implemented."
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "103c5058de3c",
+      "covered": "Ability::toxic"
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "a1af6e3804fc",
+      "covered": "Ability::toxic"
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "edd405e8e573",
+      "scenario": [
+        "A blocked toxic creature gives no poison counter"
+      ]
+    }
+  ],
   "Verdant Catacombs": [],
   "Vibrance": [
     {
@@ -10850,6 +10917,85 @@
       "scenario": [
         "Yavimaya lets Dark Depths and Maze of Ith pay green mana",
         "The opponent's Tabernacle pays green and still grants its upkeep ability"
+      ]
+    }
+  ],
+  "Yawgmoth, Thran Physician": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "c4eb1adc3480",
+      "scenario": [
+        "Yawgmoth's first ability with no target draws a card",
+        "Yawgmoth's ability with an illegal target draws nothing"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "fc7c5fca7ade",
+      "scenario": [
+        "A Human can't block Yawgmoth"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "9b58e1706512",
+      "scenario": [
+        "Yawgmoth proliferates an opponent's poison and -1/-1 counters"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "422a30d8f19a",
+      "scenario": [
+        "Yawgmoth's proliferate can choose nothing"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "b3a88383e2e7",
+      "scenario": [
+        "A -1/-1 counter from Yawgmoth cancels a +1/+1 counter"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "ac5347d0cf30",
+      "untestable": "Proliferate's choices are made during resolution like every other choice an effect offers (CR 608.2d), when no player has priority."
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "fd584f821d70",
+      "covered": "Effect::Proliferate"
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "ac5347d0cf30",
+      "untestable": "Proliferate's choices are made during resolution like every other choice an effect offers (CR 608.2d), when no player has priority."
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "4dc2f3d44c6d",
+      "untestable": "Needs a card that triggers on proliferating, and no such trigger exists in the vocabulary yet."
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "422a30d8f19a",
+      "scenario": [
+        "Yawgmoth's proliferate can choose nothing"
+      ]
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "a0b5fa2ad201",
+      "scenario": [
+        "A -1/-1 counter from Yawgmoth cancels a +1/+1 counter"
+      ]
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "295103a85cf3",
+      "scenario": [
+        "Yawgmoth proliferates an opponent's poison and -1/-1 counters"
       ]
     }
   ],
