@@ -24,8 +24,8 @@ use crate::table::GameTable;
 
 mod carried;
 mod damage;
-mod modes;
 mod item;
+mod modes;
 mod places;
 mod spent;
 mod transform;
