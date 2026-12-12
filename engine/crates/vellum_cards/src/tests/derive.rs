@@ -193,6 +193,11 @@ const UNREACHED: &[(&str, &str)] = &[
          scenarios exercise it",
     ),
     (
+        "Magda, Brazen Outlaw: ability 2 (Activated)",
+        "its cost sacrifices five Treasures, and a generated position has no Treasure tokens to \
+         sacrifice; the card's hand-written scenarios sacrifice five and find an artifact",
+    ),
+    (
         "Magda, the Hoardmaster: ability 1 (Activated)",
         "it costs three sacrificed Treasures at sorcery speed, and generated positions give the \
          card no Treasures; its hand-written scenarios make Treasures with crimes and activate it",
