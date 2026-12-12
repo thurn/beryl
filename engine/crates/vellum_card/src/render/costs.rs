@@ -402,7 +402,12 @@ impl Ctx {
 fn blight_chosen() -> Chosen {
     match CostPart::blight(1) {
         CostPart::Chosen(_, chosen) => chosen,
-        _ => unreachable!("blight chooses a creature"),
+        CostPart::This(_)
+        | CostPart::Loyalty(_)
+        | CostPart::Life(_)
+        | CostPart::OneOf(_)
+        | CostPart::DiscardHand
+        | CostPart::PayCounters(..) => unreachable!("blight chooses a creature"),
     }
 }
 
@@ -423,7 +428,12 @@ pub(super) fn blight_reminder(parts: &[CostPart]) -> Option<String> {
             ))
         }
         CostPart::OneOf(costs) => costs.iter().find_map(|c| blight_reminder(c.parts())),
-        _ => None,
+        CostPart::This(_)
+        | CostPart::Chosen(..)
+        | CostPart::Loyalty(_)
+        | CostPart::Life(_)
+        | CostPart::DiscardHand
+        | CostPart::PayCounters(..) => None,
     })
 }
 

@@ -13,8 +13,8 @@
 //! all cost reductions."
 //!
 //! An alternative the player can't pay is not offered (see [CR 118.3]): "A player can't pay a
-//! cost without having the necessary resources to pay it fully." For blight that is
-//! [CR 701.68b]: "If a player is given the choice to blight but is unable to put N -1/-1
+//! cost without having the necessary resources to pay it fully." For blight that is the rule
+//! of [CR 701.68b]: "If a player is given the choice to blight but is unable to put N -1/-1
 //! counters on a creature they control (usually because they control no creatures), they can't
 //! choose to blight." Where only one alternative can be paid, it is chosen without asking.
 //!

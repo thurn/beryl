@@ -67,20 +67,29 @@ fn part_at<L: Layout>(
     part_listed(t, entry, index)
 }
 
+/// What is paid for the part at some index.
+#[derive(Clone, Copy)]
+enum Paid {
+    /// The part itself, or the part of the alternative chosen of a choice of costs.
+    Part(&'static CostPart),
+    /// An alternative of mana alone, which the total cost has.
+    Mana,
+}
+
 /// The part at `index`, with a choice of costs read as the alternative the casting `c` chose
-/// ([`super::cost_choice::paid_part`]): `Some(None)` where that alternative is mana alone.
+/// ([`super::cost_choice::paid_part`]).
 #[inline]
 fn part_paid<L: Layout>(
     t: &GameTable,
     entry: &StackEntry<L>,
     c: &Casting<L>,
     index: u8,
-) -> Option<Option<&'static CostPart>> {
+) -> Option<Paid> {
     let part = part_at(t, entry, index)?;
     Some(if matches!(part, CostPart::OneOf(_)) {
-        super::cost_choice::paid_part(part, c)
+        super::cost_choice::paid_part(part, c).map_or(Paid::Mana, Paid::Part)
     } else {
-        Some(part)
+        Paid::Part(part)
     })
 }
 
@@ -127,8 +136,8 @@ pub(super) fn part_being_paid<L: Layout>(
     c: &Casting<L>,
 ) -> (CostAction, &'static Chosen) {
     match part_paid(t, entry, c, step(c).part) {
-        Some(Some(CostPart::Chosen(action, chosen))) => (*action, chosen),
-        Some(Some(CostPart::Materials(chosen))) => (CostAction::Exile, chosen),
+        Some(Paid::Part(CostPart::Chosen(action, chosen))) => (*action, chosen),
+        Some(Paid::Part(CostPart::Materials(chosen))) => (CostAction::Exile, chosen),
         _ => unreachable!("a part paid with objects"),
     }
 }
@@ -328,7 +337,7 @@ pub(super) fn pay<L: Layout>(
     let mut index = from;
     while let Some(part) = part_paid(t, top(s), &c, index) {
         // An alternative of mana alone was paid with the mana.
-        let Some(part) = part else {
+        let Paid::Part(part) = part else {
             index += 1;
             continue;
         };
@@ -536,10 +545,9 @@ pub(crate) fn purpose(action: CostAction, chosen: &Chosen) -> Purpose {
         (CostAction::Exile, Measure::Count(_) | Measure::CardTypes(_)) => Purpose::ExileCost,
         (CostAction::ReturnToHand, Measure::Count(_)) => Purpose::ReturnToHandCost,
         (CostAction::Sacrifice, Measure::Count(_)) => Purpose::Sacrifice,
-        (CostAction::Tap, Measure::Count(_)) => Purpose::Choose,
-        (CostAction::Discard, Measure::Count(_)) => Purpose::Discard,
         (CostAction::PutCounters(CounterKind::MinusOne, _), Measure::Count(_)) => Purpose::Blight,
-        (CostAction::PutCounters(..), Measure::Count(_)) => Purpose::Choose,
+        (CostAction::Tap | CostAction::PutCounters(..), Measure::Count(_)) => Purpose::Choose,
+        (CostAction::Discard, Measure::Count(_)) => Purpose::Discard,
         _ => unreachable!("the card table refuses a cost the engine cannot pay"),
     }
 }
@@ -584,9 +592,10 @@ pub(super) fn decision<L: Layout>(
         Measure::Count(_) | Measure::AtLeast(_) => (
             DecisionKind::ChooseObject,
             Candidates::Objects(choices(s, t, entry, c)?),
-            match action {
-                CostAction::PutCounters(_, n) => prompt.count(u16::from(n)),
-                _ => prompt,
+            if let CostAction::PutCounters(_, n) = action {
+                prompt.count(u16::from(n))
+            } else {
+                prompt
             }
             .most(u16::from(left)),
         ),

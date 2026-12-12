@@ -143,7 +143,7 @@ impl<L: Layout> Casting<L> {
 
     /// The index of the alternative of the cost's choice of costs
     /// ([`vellum_card::CostPart::OneOf`]) that is paid, as [`CastStep::CostChoice`] chose
-    /// (see CR 601.2b and CR 601.2f), or `None` before the choice and for a cost with none.
+    /// (see CR 601.2b and see CR 601.2f), or `None` before the choice and for a cost with none.
     #[inline]
     pub fn cost_choice(&self) -> Option<u8> {
         (self.packed & !Self::GRAVEYARD_PERMISSION).checked_sub(1)

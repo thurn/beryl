@@ -474,7 +474,9 @@ fn cost_choice_capabilities(face: &Face) -> Capabilities {
         if !alternatives.is_empty() {
             found |= Capability::CostChoices.bit();
         }
-        for part in core::iter::once(part).chain(alternatives.iter().flat_map(|c| c.parts())) {
+        for part in
+            core::iter::once(part).chain(alternatives.iter().flat_map(vellum_card::Cost::parts))
+        {
             if let CostPart::Chosen(CostAction::PutCounters(kind, _), _)
             | CostPart::This(CostAction::PutCounters(kind, _)) = part
             {

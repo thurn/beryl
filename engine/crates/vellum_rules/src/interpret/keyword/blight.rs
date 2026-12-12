@@ -1,6 +1,4 @@
-//! Blight as an instruction ([CR 701.68]).
-//!
-//! [CR 701.68]: https://yawgatog.com/resources/magic-rules/#R70168
+//! Blight as an instruction (see CR 701.68a).
 
 use vellum_card::{Amount, Players, Prompt, Purpose, Types};
 use vellum_kernel::{Number as _, UnsignedNumber as _};

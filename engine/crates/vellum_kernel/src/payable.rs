@@ -82,6 +82,16 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
                 measure: Measure::Count(_),
                 ..
             },
+        )
+        // Blight (see CR 701.68a), and "put a +1/+1 counter on a creature you control": all
+        // the counters on one chosen permanent.
+        | CostPart::Chosen(
+            CostAction::PutCounters(..),
+            Chosen {
+                zone: Zone::Battlefield,
+                measure: Measure::Count(1),
+                ..
+            },
         ) => true,
         CostPart::This(
             CostAction::Tap
@@ -117,16 +127,6 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
                 ..
             },
         ) => context == CostContext::Spell,
-        // Blight (see CR 701.68a), and "put a +1/+1 counter on a creature you control": all
-        // the counters on one chosen permanent.
-        CostPart::Chosen(
-            CostAction::PutCounters(..),
-            Chosen {
-                zone: Zone::Battlefield,
-                measure: Measure::Count(1),
-                ..
-            },
-        ) => true,
         CostPart::OneOf(costs) => one_of_supported(costs, context),
         CostPart::This(_)
         | CostPart::Chosen(..)
