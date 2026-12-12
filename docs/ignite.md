@@ -2124,6 +2124,10 @@ The fields:
   family's required platforms (named `platforms` minus `defer_platforms`)
   include an OS other than the landing machine's, the gate requires a cached
   pass on each such platform and blocks on a reproduction or missing pass.
+  Dispatch therefore treats a ticket whose named files, or whose saved branch,
+  touch the family's digest trigger paths as needing that platform, when it is
+  the only one required, so neither the cloud nor a machine of another system
+  takes work whose landing it would have to release with `--needs <os>`.
 - `digest_gate_inputs` narrows that comparison to check-name globs mapped to the
   path patterns that trigger them. A scoped gate runs its matching checks when
   the base listing is unavailable, so a retry cannot compare the candidate with

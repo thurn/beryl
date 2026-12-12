@@ -655,7 +655,8 @@ impl Snapshot {
         // the frame calibration, off a Linux machine it was pinned to, and off every other one.
         let pinned = (pins.machine.as_deref())
             .and_then(|machine| self.machines.get(&machine.to_ascii_lowercase()));
-        let os = ticket.needs_os.or_else(|| pinned.map(|(os, _)| *os));
+        let needs_os = (self.requirements).needs_os(&ticket, &resolved, saved_files(&ticket));
+        let os = needs_os.or_else(|| pinned.map(|(os, _)| *os));
         let mut required = self.requirements.for_ticket(&ticket, os, &resolved);
         if let Some((_, runs)) = pinned.filter(|_| !required.explicit) {
             pins::limit_to_pinned_machine(&mut required.families, runs);
@@ -677,7 +678,7 @@ impl Snapshot {
         };
         ReadyTicket {
             pins,
-            needs_os: ticket.needs_os,
+            needs_os,
             kind,
             holds_tip: self.tip_blockers.contains(ticket.id.as_str()),
             // The caller sets it from `allocation::saved_work`, which reads the records.
