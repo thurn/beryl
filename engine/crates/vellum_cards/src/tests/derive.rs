@@ -43,6 +43,11 @@ const UNREACHED: &[(&str, &str)] = &[
          library's combat::MUST_ATTACK scenarios exercise it",
     ),
     (
+        "Bolt Bend: ability 0 (Static)",
+        "generated scenarios never put a creature with power 4 or greater on the caster's side, \
+         so the cost reduction never applies; the card's hand-written scenarios cast it reduced",
+    ),
+    (
         "Brisela, Voice of Nightmares: ability 0 (Static)",
         "the combined back face of a meld pair is never a card in a hand or a deck, so the \
          generator has no scenario of it; the card's hand-written scenarios meld it from Gisela \
