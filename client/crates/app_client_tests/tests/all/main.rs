@@ -96,6 +96,7 @@ mod scroll;
 mod scroll_compact;
 mod scroll_focus;
 mod seen_cards;
+mod settings_menu;
 mod settings_sheet;
 mod shadows;
 mod shortcuts;

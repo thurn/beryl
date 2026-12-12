@@ -1,5 +1,6 @@
 //! The Input tab lists the current keyboard and controller bindings by context.
 
+use super::super::Presentation;
 use super::{Inputs, Message, compact, small, small_button};
 use game_manual::manual::bindings::{Bindings, LOBBY, TABLE};
 use game_manual::manual::commands::{COMMANDS, Scope};
@@ -14,7 +15,10 @@ use vellum_messages::Msg;
 pub(super) fn rows(input: &Inputs) -> Vec<Element> {
     let keyboard = input.words.format(&Msg::screen_input_keyboard());
     let controller = input.words.format(&Msg::screen_input_controller());
-    let mut rows = vec![header(input, &keyboard, &controller)];
+    let mut rows = Vec::new();
+    if !stack_devices(input) {
+        rows.push(header(input, &keyboard, &controller));
+    }
     let rebinds = Rebinds::borrow(&input.data.input.actions, &input.input);
     for &context in CONTEXTS {
         let actions = rebinds
@@ -79,6 +83,12 @@ fn command_rows<'a>(
         })
 }
 
+/// The menu card is narrower than the sheet on short displays. Keep
+/// device names with their controls when the shortcuts need a whole row.
+fn stack_devices(input: &Inputs) -> bool {
+    compact(input) && input.presentation == Presentation::Menu
+}
+
 fn header(input: &Inputs, keyboard: &str, controller: &str) -> Element {
     let keyboard = small(keyboard).text_align(TextAlign::Center);
     let controller = small(controller).text_align(TextAlign::Center);
@@ -103,7 +113,16 @@ fn entry_row(
     let keyboard_cell = cell(input, id, label, key, Device::Keyboard, keyboard);
     let controller_cell = cell(input, id, label, button, Device::Controller, controller);
     let label = small(label).min_width(0.0);
-    if compact(input) {
+    if stack_devices(input) {
+        column()
+            .name(id)
+            .gap(space::S)
+            .child(label)
+            .child(small(keyboard))
+            .child(keyboard_cell)
+            .child(small(controller))
+            .child(controller_cell)
+    } else if compact(input) {
         column()
             .name(id)
             .gap(space::S)

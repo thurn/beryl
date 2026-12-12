@@ -24,6 +24,7 @@ pub fn section(icon: IconId, title: &str) -> Element {
         .child(mark)
         .child(
             text(title)
+                .fit(true)
                 .min_width(0.0)
                 .style(type_style::AMETHYST_SECTION)
                 .color(color::AMETHYST_HEADING),
@@ -34,7 +35,11 @@ pub fn section(icon: IconId, title: &str) -> Element {
                 .height(size::AMETHYST_HAIRLINE)
                 .background_image(vec![gradient::AMETHYST_RULE]),
         );
-    let mut group = column().name(title).shrink(0.0).child(heading);
+    let mut group = column()
+        .name(title)
+        .gap(space::S)
+        .shrink(0.0)
+        .child(heading);
     group.role = Role::Custom("section");
     group
 }
@@ -102,6 +107,10 @@ pub(super) fn mark() -> Element {
 
 #[must_use]
 pub fn checkbox(name: &str, checked: bool) -> Element {
+    toggle(name, checked, label(name).grow(1.0).basis(0.0))
+}
+
+fn toggle(name: &str, checked: bool, caption: Element) -> Element {
     let square = row()
         .width(size::AMETHYST_CHECK)
         .height(size::AMETHYST_CHECK)
@@ -127,7 +136,8 @@ pub fn checkbox(name: &str, checked: bool) -> Element {
         .shrink(0.0)
         .min_height(size::AMETHYST_ROW)
         .align_items(Align::Center)
-        .child(label(name).grow(1.0).basis(0.0))
+        .justify_content(Justify::SpaceBetween)
+        .child(caption)
         .child(square)
 }
 
@@ -201,6 +211,21 @@ impl Card {
         footer
     }
 
+    /// Keep a column for info buttons so adjacent controls share their right edge.
+    #[must_use]
+    pub fn without_info(self, control: Element) -> Element {
+        control.margin([0.0, self.width - self.beside_info().width, 0.0, 0.0])
+    }
+
+    /// A field and its popup need the same width when an info button shares the row.
+    #[must_use]
+    pub fn beside_info(self) -> Self {
+        Self {
+            width: self.width - size::ICON_BUTTON - space::S,
+            ..self
+        }
+    }
+
     pub(super) fn field_width(self) -> f32 {
         let width = self.width - 2.0 * (self.inset() + size::AMETHYST_HAIRLINE);
         if self.stacked() {
@@ -213,6 +238,20 @@ impl Card {
     fn stacked(self) -> bool {
         let room = self.width - 2.0 * (self.inset() + size::AMETHYST_HAIRLINE);
         room * ratio::AMETHYST_FIELD_SHARE < size::SLIDER_WIDTH
+    }
+
+    /// In a settings list, wrap long labels in the same column as dropdown labels.
+    #[must_use]
+    pub fn checkbox(self, name: &str, checked: bool) -> Element {
+        if self.stacked() {
+            let mut caption = label(name).grow(1.0).basis(0.0);
+            caption.style.text.size = type_style::AMETHYST_VALUE.size;
+            return toggle(name, checked, caption)
+                .padding(space::S)
+                .gap(space::S);
+        }
+        let width = self.width - 2.0 * (self.inset() + size::AMETHYST_HAIRLINE);
+        toggle(name, checked, label(name).width(width / 2.0))
     }
 
     /// Let translated labels wrap within their half of the row. When a

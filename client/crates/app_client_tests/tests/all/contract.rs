@@ -353,6 +353,7 @@ mod milestone_three {
                 window: input.window,
                 words: input.words.clone(),
                 screen: input.screen,
+                presentation: app_screens::screens::settings::Presentation::Sheet,
                 settings: settings.screen(),
                 game_over: false,
                 can_delegate: false,

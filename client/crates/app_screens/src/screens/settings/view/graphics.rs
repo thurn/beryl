@@ -21,11 +21,7 @@ pub(super) fn rows(state: &State, input: &Inputs) -> Vec<Element> {
         rows.push(choices(
             label,
             FpsLimit::ALL.iter().map(|&limit| {
-                let value = said(match limit {
-                    FpsLimit::Display => Msg::screen_fps_display(),
-                    FpsLimit::Sixty => Msg::screen_fps_sixty(),
-                    FpsLimit::Thirty => Msg::screen_fps_thirty(),
-                });
+                let value = said(limit_label(limit));
                 choice(
                     label,
                     &value,
@@ -78,11 +74,7 @@ pub(super) fn rows(state: &State, input: &Inputs) -> Vec<Element> {
         choices(
             label,
             ReduceMotion::ALL.iter().map(|&motion| {
-                let value = said(match motion {
-                    ReduceMotion::System => Msg::screen_motion_system(),
-                    ReduceMotion::On => Msg::screen_on(),
-                    ReduceMotion::Off => Msg::screen_off(),
-                });
+                let value = said(motion_label(motion));
                 let chosen = motion == settings.reduce_motion;
                 choice(label, &value, chosen, Setting::ReduceMotion(motion))
             }),
@@ -115,11 +107,7 @@ fn quality(words: &Words, state: &State, chosen: Graphics) -> Vec<Element> {
     let label = &said(Msg::screen_quality_level());
     let available = !state.enhanced_unavailable;
     let options = Graphics::ALL.iter().map(|&graphics| {
-        let value = said(match graphics {
-            Graphics::Automatic => Msg::screen_quality_automatic(),
-            Graphics::Baseline => Msg::screen_quality_baseline(),
-            Graphics::Enhanced => Msg::screen_quality_enhanced(),
-        });
+        let value = said(quality_label(graphics));
         let element = choice(
             label,
             &value,
@@ -165,29 +153,10 @@ fn resolution(input: &Inputs) -> Element {
             }),
         );
     }
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "a window's size in points is a small positive number"
-    )]
-    let now = {
-        let size = input.window.size;
-        WindowSize::of(size.width.round() as u32, size.height.round() as u32)
-    };
-    let mut sizes = WindowSize::PRESETS.to_vec();
-    for extra in [settings.window_size, now] {
-        if !sizes.contains(&extra) {
-            sizes.push(extra);
-        }
-    }
     choices(
         label,
-        sizes.into_iter().map(|size| {
-            let (width, height) = size.size();
-            let value = words.format(&Msg::screen_window_size(
-                Arg::Text(width.to_string()),
-                Arg::Text(height.to_string()),
-            ));
+        window_sizes(input).into_iter().map(|size| {
+            let value = words.format(&size_label(size));
             choice(
                 label,
                 &value,
@@ -200,6 +169,55 @@ fn resolution(input: &Inputs) -> Element {
 
 /// A share written as `100%`. The number is passed as text so that it is not given a
 /// thousands separator.
-fn percent(words: &Words, percent: u32) -> String {
+pub(super) fn percent(words: &Words, percent: u32) -> String {
     words.format(&Msg::screen_percent(Arg::Text(percent.to_string())))
+}
+
+pub(super) fn limit_label(limit: FpsLimit) -> Msg {
+    match limit {
+        FpsLimit::Display => Msg::screen_fps_display(),
+        FpsLimit::Sixty => Msg::screen_fps_sixty(),
+        FpsLimit::Thirty => Msg::screen_fps_thirty(),
+    }
+}
+
+pub(super) fn motion_label(motion: ReduceMotion) -> Msg {
+    match motion {
+        ReduceMotion::System => Msg::screen_motion_system(),
+        ReduceMotion::On => Msg::screen_on(),
+        ReduceMotion::Off => Msg::screen_off(),
+    }
+}
+
+pub(super) fn quality_label(graphics: Graphics) -> Msg {
+    match graphics {
+        Graphics::Automatic => Msg::screen_quality_automatic(),
+        Graphics::Baseline => Msg::screen_quality_baseline(),
+        Graphics::Enhanced => Msg::screen_quality_enhanced(),
+    }
+}
+
+pub(super) fn window_sizes(input: &Inputs) -> Vec<WindowSize> {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a window's size in points is a small positive number"
+    )]
+    let now = {
+        let size = input.window.size;
+        WindowSize::of(size.width.round() as u32, size.height.round() as u32)
+    };
+    let settings = input.settings;
+    let mut sizes = WindowSize::PRESETS.to_vec();
+    for extra in [settings.window_size, now] {
+        if !sizes.contains(&extra) {
+            sizes.push(extra);
+        }
+    }
+    sizes
+}
+
+pub(super) fn size_label(size: WindowSize) -> Msg {
+    let (width, height) = size.size();
+    Msg::screen_window_size(Arg::Text(width.to_string()), Arg::Text(height.to_string()))
 }

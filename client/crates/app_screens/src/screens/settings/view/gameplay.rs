@@ -56,7 +56,15 @@ pub(super) fn rows(state: &State, input: &Inputs) -> Vec<Element> {
             Setting::FullControl,
         ),
     ];
-    rows.extend(language(words, state.languages_open, settings.locale));
+    rows.extend(privacy(state, input));
+    rows
+}
+
+pub(super) fn privacy(state: &State, input: &Inputs) -> Vec<Element> {
+    let settings = input.settings;
+    let words = &input.words;
+    let said = |message: Msg| words.format(&message);
+    let mut rows = language(words, state.languages_open, settings.locale);
     rows.push(explained(
         state,
         Info::CrashReports,

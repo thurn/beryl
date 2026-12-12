@@ -29,9 +29,28 @@ pub struct State {
     pub tab: Tab,
     /// Whether the list of languages is open under the language row.
     pub languages_open: bool,
+    /// Only the menu can open a list over the other settings.
+    pub dropdown: Option<Dropdown>,
     pub info: Option<Info>,
     /// The commit the app was built from, which the host supplies, shown at the sheet's foot.
     pub build: Option<&'static str>,
+}
+
+/// The menu has one continuous page. The in-game sheet keeps its tabs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Presentation {
+    Sheet,
+    Menu,
+}
+
+/// The field owns the popup even when its choices depend on the window mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dropdown {
+    Quality,
+    FpsLimit,
+    Resolution,
+    FontScale,
+    ReduceMotion,
 }
 
 /// A setting whose explanation can be opened.
@@ -146,6 +165,7 @@ pub enum Message {
     Tab(Tab),
     /// Opens or closes the list of languages.
     Languages,
+    Dropdown(Dropdown),
     Info(Info),
     /// The commit the app was built from.
     Build(&'static str),
@@ -197,6 +217,7 @@ pub struct Inputs {
     /// Turns the sheet's messages into text.
     pub words: Words,
     pub screen: Screen,
+    pub presentation: Presentation,
     pub settings: ScreenSettings,
     pub game_over: bool,
     /// Whether the viewer has a decision open at a table with an engine, so that the AI can
@@ -259,10 +280,15 @@ impl Feature for SettingsSheet {
             Message::Close => context.request(Request::Close),
             Message::Change(setting) => {
                 context.request(Request::Change(*setting));
-                // Choosing a language closes the list it was chosen from.
+                let open = state.dropdown.take().is_some();
                 if matches!(setting, Setting::Locale(_)) {
-                    return std::mem::take(&mut state.languages_open);
+                    return std::mem::take(&mut state.languages_open) || open;
                 }
+                return open;
+            }
+            Message::Dropdown(field) => {
+                state.dropdown = (state.dropdown != Some(*field)).then_some(*field);
+                return true;
             }
             Message::EnhancedAvailable(available) => {
                 let unavailable = !*available;
@@ -309,7 +335,8 @@ impl Feature for SettingsSheet {
             // The open tab stays, so the sheet opens again where the player left it.
             Message::Reset => {
                 let languages = std::mem::take(&mut state.languages_open);
-                return std::mem::take(&mut state.confirm_concede) || languages;
+                let dropdown = state.dropdown.take().is_some();
+                return std::mem::take(&mut state.confirm_concede) || languages || dropdown;
             }
         }
         false

@@ -261,6 +261,7 @@ mod playback {
         let input_tab = settings_story_input_tab(input, &words);
         SettingsSheet::view(
             &settings::State {
+                dropdown: None,
                 confirm_concede: input.confirm_concede,
                 enhanced_unavailable: input.enhanced_available == Some(false),
                 tab: input
@@ -273,6 +274,7 @@ mod playback {
                 build: (input.choice("build") == Some("shown")).then_some(SAMPLE_COMMIT),
             },
             settings::Inputs {
+                presentation: settings::Presentation::Sheet,
                 window,
                 words,
                 screen,

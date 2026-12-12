@@ -82,6 +82,10 @@ screen-tab-audio = Audio
 # Composed.
 screen-tab-input = Input
 
+# Composed. These headings group the main menu settings.
+screen-section-accessibility = Accessibility
+screen-section-language-privacy = Language & Privacy
+
 # Composed: the credits list, one author with their license.
 screen-credit-heading = { $kinds }: { $author } { $license }
 

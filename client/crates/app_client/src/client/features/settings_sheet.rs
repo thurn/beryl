@@ -13,7 +13,17 @@ use crate::client::{Client, SessionCommand};
 impl Mounted for SettingsSheet {
     fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
         let input_tab = features.input_tab.view_state();
+        let presentation = if features.menu.is_some()
+            && !matches!(
+                inputs.screen,
+                app_screens::screens::Screen::Game | app_screens::screens::Screen::Table
+            ) {
+            settings::Presentation::Menu
+        } else {
+            settings::Presentation::Sheet
+        };
         Some(features.slot::<Self>().view(settings::Inputs {
+            presentation,
             screen: inputs.screen,
             window: inputs.window,
             words: inputs.hud.words.clone(),

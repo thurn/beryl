@@ -10,6 +10,7 @@ mod audio;
 mod gameplay;
 mod graphics;
 mod input;
+mod menu;
 
 pub use input::describe_binding;
 
@@ -85,6 +86,9 @@ fn compact(input: &Inputs) -> bool {
 /// What the flat layer shows for the sheet: the panel in the middle of the window.
 #[must_use]
 pub(super) fn settings(state: &State, input: &Inputs) -> Element {
+    if input.presentation == super::Presentation::Menu {
+        return menu::view(state, input);
+    }
     let size = input.window.size;
     let bounds = input.layout.slot.rect;
     let open = state.tab;

@@ -927,6 +927,10 @@
         "value": 708.75,
         "note": "The card height at the reference desktop size of 1600 by 900."
       },
+      "AMETHYST_HEADER": {
+        "value": 96,
+        "note": "The height of the Settings header at the reference card size."
+      },
       "AMETHYST_TARGET": {
         "value": 40,
         "note": "The shortest side of a compact control."
