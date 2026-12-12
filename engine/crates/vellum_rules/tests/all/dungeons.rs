@@ -19,7 +19,7 @@ use super::cast::{BEAR, Game, cast};
 use crate::facade::card::{Ability, CardDef, Face, Purpose, TargetSpec, Trigger, Types};
 use crate::facade::decision::Opt;
 use crate::facade::ids::Seat;
-use crate::facade::state::{State, Zone};
+use crate::facade::state::Zone;
 use crate::facade::table::Capability;
 use crate::facade::{CardTable, Choice, Decklist, Profile};
 use vellum_kernel::DungeonPlace;
@@ -362,12 +362,11 @@ fn a_countered_room_ability_leaves_the_marker_where_it_moved() {
     );
 }
 
-/// A game with no dungeon card has no dungeon to venture into and writes no place, and the
-/// state is the size the `PlayerMarks` store left it.
+/// A game with no dungeon card has no dungeon to venture into and writes no place. The size
+/// of `State` is pinned once, in the kernel's `layout_contract` test.
 #[test]
 fn a_game_without_a_dungeon_writes_no_place() {
     static PLAIN: CardTable = CardTable::new(&[&LAND, &BEAR]);
-    assert_eq!(size_of::<State>(), 20_632);
     let g = Game::with(&PLAIN, &[(30, LAND.name), (10, BEAR.name)], Profile::EXACT);
     assert!(!g.t.can(Capability::Dungeons));
     assert_eq!(g.s.dungeon_place(g.me), DungeonPlace::default());

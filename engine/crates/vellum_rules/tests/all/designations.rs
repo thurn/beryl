@@ -20,7 +20,7 @@ use crate::facade::decision::Opt;
 use crate::facade::filter::Filter;
 use crate::facade::ids::{Seat, Slot};
 use crate::facade::profile::Breakpoint;
-use crate::facade::state::{State, TurnStep, Zone, ZoneKey};
+use crate::facade::state::{TurnStep, Zone, ZoneKey};
 use crate::facade::table::Capability;
 use crate::facade::{CardTable, Choice, DecisionKind, Decklist, Profile};
 
@@ -340,12 +340,11 @@ fn the_initiative_moves_once_for_all_the_creatures_that_dealt_its_holder_damage(
     );
 }
 
-/// The `PlayerMarks` store adds eight bytes to the state, and a game with no card that gives
-/// a designation never writes it.
+/// A game with no card that gives a designation never writes the `PlayerMarks` store. The
+/// size of `State` is pinned once, in the kernel's `layout_contract` test.
 #[test]
 fn a_game_without_designations_writes_nothing() {
     static PLAIN: CardTable = CardTable::new(&[&LAND, &BEAR]);
-    assert_eq!(size_of::<State>(), STATE_BYTES);
     let mut g = Game::with(&PLAIN, &[(30, LAND.name), (10, BEAR.name)], Profile::EXACT);
     assert!(!g.t.can(Capability::PlayerMarks));
     let (me, them) = (g.me, g.them);
@@ -357,7 +356,5 @@ fn a_game_without_designations_writes_nothing() {
         assert_eq!(g.s.holder(designation), None);
     }
 }
-
-const STATE_BYTES: usize = 20_640;
 
 mod ascend;
