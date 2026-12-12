@@ -4062,6 +4062,39 @@
       ]
     }
   ],
+  "Guardian Scalelord": [
+    {
+      "published_at": "2023-04-14",
+      "hash": "30ca18f77e76",
+      "scenario": [
+        "The creature with backup keeps its own attack trigger"
+      ]
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "defbffedb328",
+      "covered": "phrases::backup"
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "2ee53f647781",
+      "scenario": [
+        "Backup on itself gives only the counter"
+      ]
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "0c556ccab8ce",
+      "covered": "phrases::backup"
+    },
+    {
+      "published_at": "2023-04-14",
+      "hash": "bc6f18e09eda",
+      "scenario": [
+        "A copy of Guardian Scalelord grants the printed abilities"
+      ]
+    }
+  ],
   "Guide of Souls": [
     {
       "published_at": "2024-06-07",

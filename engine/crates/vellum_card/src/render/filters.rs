@@ -290,6 +290,18 @@ impl Ctx {
                 let x = self.x.map_or_else(|| "X".to_owned(), |x| x.to_string());
                 noun.suffix(format!("with mana value {x} or less"));
             }
+            // An attack trigger's Oracle text names X and says what it is at the end of the
+            // sentence, as Guardian Scalelord's "return target nonland permanent card with
+            // mana value X or less from your graveyard to the battlefield, where X is this
+            // creature's power"; Arcane Proxy's enters trigger says "less than or equal to".
+            Filter::ManaValueAtMostPower
+                if self
+                    .trigger
+                    .is_some_and(|trigger| trigger.event == crate::TriggerEvent::Attacks) =>
+            {
+                self.power_is_x = true;
+                noun.suffix("with mana value X or less".to_owned());
+            }
             Filter::ManaValueAtMostPower => noun.suffix(format!(
                 "with mana value less than or equal to {}'s power",
                 self.this

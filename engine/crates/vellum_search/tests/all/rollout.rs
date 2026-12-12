@@ -9,6 +9,7 @@ use vellum_engine::{
     Choice, Format, GameTable, Opt, Profile, Replay, Scratch, State, Step, TurnStep, apply, next,
     observe,
 };
+use vellum_scenario::prelude::{ME, Resolve};
 use vellum_scenario::{Action, Live, P0, P1, Permanent, Scenario};
 use vellum_search::{RolloutPolicy, Softmax, rollout, soft_rollout};
 
@@ -634,4 +635,47 @@ fn rollout_proliferates_onto_a_poisoned_opponent_and_not_their_creature() {
         .unwrap();
     live.act(THEM.counters(LIONS, CounterKind::PlusOne, 1))
         .unwrap();
+}
+
+/// A backup trigger, which puts a +1/+1 counter on "target creature", is aimed at a creature
+/// of the rollout seat's own and not at the opponent's, which the policy's reading of counters
+/// as a benefit gives without a rule of its own for backup. The opponent's Dandân is the most
+/// valuable creature on either side, so a choice by value alone would pick it.
+#[test]
+fn a_backup_trigger_targets_the_rollout_seats_own_creature() {
+    const BACKUP: Scenario = Scenario::new("Fearless Skald with a creature on each side")
+        .hand(P0, &[names::FEARLESS_SKALD])
+        .battlefield(
+            P0,
+            &[
+                names::GRIZZLY_BEARS,
+                names::MOUNTAIN,
+                names::MOUNTAIN,
+                names::MOUNTAIN,
+                names::MOUNTAIN,
+                names::MOUNTAIN,
+            ],
+        )
+        .battlefield(P1, &[names::DANDAN]);
+    let mut live = Live::new(&CARDS, &BACKUP).unwrap();
+    live.act(ME.casts(names::FEARLESS_SKALD)).unwrap();
+    live.act(Resolve).unwrap();
+    let Step::Decide(d) = live.position(ME.targets(names::GRIZZLY_BEARS)).unwrap() else {
+        panic!("the backup trigger asks for its target");
+    };
+    assert_eq!(
+        d.prompt.purpose,
+        vellum_engine::card::Purpose::Target,
+        "{d:?}"
+    );
+    let t = live.table();
+    let mut x = Scratch::new();
+    let c = RolloutPolicy::new(t).choose(t, observe(live.state(), t, &mut x, d.decider), &d);
+    let chosen = live.name_of(&d, c);
+    assert_ne!(
+        chosen,
+        Some(names::DANDAN),
+        "the opponent's creature was chosen"
+    );
+    assert!(chosen.is_some(), "a creature of its own was chosen");
 }

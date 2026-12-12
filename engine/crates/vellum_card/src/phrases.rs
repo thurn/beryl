@@ -164,6 +164,46 @@ pub const fn tap_and_sacrifice() -> Cost {
     Cost::of_parts(&[CostPart::TAP, CostPart::SACRIFICE])
 }
 
+/// Backup N ([CR 702.165a]): "“Backup N” means “When this creature enters, put N +1/+1
+/// counters on target creature. If that's another creature, it also gains the non-backup
+/// abilities of this creature printed below this one until end of turn.”" `grants` are those
+/// abilities as modifications: keywords, and [`Modification::grant`] for an ability the face
+/// lists in [`crate::Face::grants`]. Only abilities printed on the card are granted ([CR
+/// 702.165c]), and which they are is fixed as the ability is put on the stack ([CR
+/// 702.165d]), which holds because `grants` are the face's printed definitions. When the
+/// target is the creature itself, [`Objects::Other`] leaves the grants out and only the
+/// counters are put. Guardian Scalelord, Death-Greeter's Champion and Boon-Bringer Valkyrie
+/// have it.
+///
+/// This is a macro because a `const fn` cannot build the `&'static` sequence that holds its
+/// `grants` argument: a borrow of a value computed from a parameter does not live for
+/// `'static`, while the same borrow written at the call site does.
+///
+/// [CR 702.165a]: https://yawgatog.com/resources/magic-rules/#R702165a
+/// [CR 702.165c]: https://yawgatog.com/resources/magic-rules/#R702165c
+/// [CR 702.165d]: https://yawgatog.com/resources/magic-rules/#R702165d
+#[macro_export]
+macro_rules! backup {
+    ($n:expr, $grants:expr) => {
+        $crate::Ability::triggered(&$crate::Trigger::ENTERS)
+            .target(&$crate::TargetSpec::creature())
+            .effect(&$crate::Effect::Sequence(&[
+                $crate::Effect::AddCounters {
+                    objects: $crate::Objects::Target($crate::SpecIx::new(0)),
+                    kind: $crate::CounterKind::PlusOne,
+                    count: $crate::Amount::Fixed($n),
+                },
+                $crate::Effect::Modify {
+                    objects: $crate::Objects::Other(&$crate::Objects::Target($crate::SpecIx::new(
+                        0,
+                    ))),
+                    modifications: $grants,
+                    duration: $crate::Duration::EndOfTurn,
+                },
+            ]))
+    };
+}
+
 /// When this permanent enters, do `effect`.
 pub const fn when_enters(effect: &'static Effect) -> Ability {
     Ability::triggered(&Trigger::ENTERS).effect(effect)

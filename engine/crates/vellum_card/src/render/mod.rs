@@ -169,6 +169,10 @@ struct Ctx {
     /// The announced value of X, where a prompt names a filter as it reads once X is known
     /// ("mana value 3 or less" for X = 3). Unset, X is written as the letter.
     x: Option<u8>,
+    /// Whether the ability being written said "mana value X or less" for the power of its
+    /// object ([`crate::Filter::ManaValueAtMostPower`]), so that its paragraph ends
+    /// ", where X is this creature's power" ([`Ctx::paragraph`]).
+    power_is_x: bool,
     /// The ability being written, so that a copy exception giving that same ability says
     /// "it has this ability" ([`crate::CopyChange::Has`]).
     ability: Option<crate::Ability>,
@@ -273,6 +277,7 @@ impl Ctx {
             in_graveyard: false,
             words: Words::NONE,
             x: None,
+            power_is_x: false,
             ability: None,
             meld: None,
             name: String::new(),

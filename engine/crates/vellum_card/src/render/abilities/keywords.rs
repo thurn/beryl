@@ -55,6 +55,7 @@ impl Ctx {
             .or_else(|| super::growth::growth_keyword(ability, reminder))
             .or_else(|| super::soulbond::soulbond_line(ability, reminder))
             .or_else(|| self.hideaway_line(ability, reminder))
+            .or_else(|| self.backup_line(ability, reminder))
             .or_else(|| self.ward(ability))
             .or_else(|| day_night(ability, reminder))
         {

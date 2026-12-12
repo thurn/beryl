@@ -17,6 +17,7 @@ use crate::filter::Filter;
 use crate::ids::{Zone, ZoneSet};
 use crate::index::GrantIx;
 use crate::trigger::{Subject, TriggerEvent};
+mod backup;
 mod commander;
 pub(super) mod counters;
 mod craft;
@@ -43,7 +44,13 @@ impl Ctx {
         let away = ability.zones() == ZoneSet::GRAVEYARD && !self.in_graveyard;
         let this = away.then(|| std::mem::replace(&mut self.this, "this card".to_owned()));
         self.in_graveyard |= away;
-        let text = self.paragraph_here(ability);
+        self.power_is_x = false;
+        let mut text = self.paragraph_here(ability);
+        if std::mem::take(&mut self.power_is_x)
+            && let Some(sentence) = text.strip_suffix('.')
+        {
+            text = format!("{sentence}, where X is {}'s power.", self.this);
+        }
         let text = self.apply_designation(ability, text);
         if let Some(this) = this {
             (self.this, self.in_graveyard) = (this, false);

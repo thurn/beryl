@@ -107,6 +107,7 @@ pub use words::{
 /// Everything a card file uses: the vocabulary's types and its builders,
 /// `use vellum_card::prelude::*;`.
 pub mod prelude {
+    pub use crate::backup;
     pub use crate::effect::build::*;
     pub use crate::phrases::cant_gain_life;
     pub use crate::phrases::{
