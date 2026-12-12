@@ -1,5 +1,5 @@
-//! Blight as an additional cost ([CR 701.68](https://yawgatog.com/resources/magic-rules/#R70168)):
-//! "To 'blight N' means to put N -1/-1 counters on a creature you control." Bogslither's
+//! Blight as an additional cost ([CR 701.68a](https://yawgatog.com/resources/magic-rules/#R70168a)):
+//! "To “blight N” means to put N -1/-1 counters on a creature you control." Bogslither's
 //! Embrace's "blight 1 or pay {3}" blights where its caster controls a creature and has no
 //! {3} to spare, and pays the {3} where they control none (CR 701.68b).
 

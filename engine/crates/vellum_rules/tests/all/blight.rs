@@ -1,4 +1,4 @@
-//! Blight N ([CR 701.68a]): "To 'blight N' means to put N -1/-1 counters on a creature you
+//! Blight N ([CR 701.68a]): "To “blight N” means to put N -1/-1 counters on a creature you
 //! control." As an additional cost it is one alternative of a choice of costs, "blight 2 or pay
 //! {1}", chosen before the total cost is found, and the blight is offered only to a player who
 //! controls a creature ([CR 701.68b]).

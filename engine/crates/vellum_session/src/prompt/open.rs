@@ -219,7 +219,7 @@ fn show_rooms<L: Layout>(
             let label = if d.prompt.purpose == Purpose::Learn {
                 crate::prompt::wording::learn_option(number)
             } else if d.prompt.purpose == Purpose::CostChoice {
-                Msg::literal(crate::protocol::cost_choice_label(t, obs, number)?)
+                Msg::prompt_cost_choice_option(crate::protocol::cost_choice_label(t, obs, number)?)
             } else if d.prompt.purpose == Purpose::Dungeon {
                 let def = t.dungeon::<L::Card>(number)?.1;
                 match dungeon_path_rooms(def) {

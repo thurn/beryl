@@ -126,7 +126,7 @@ pub enum CostAction {
     /// [CR 118.3]: https://yawgatog.com/resources/magic-rules/#R1183
     RemoveCounters(CounterKind, u8),
     /// "Put N [kind] counters on" it: every counter on the one object chosen, as blight's
-    /// ([CR 701.68a](https://yawgatog.com/resources/magic-rules/#R70168a)): "To 'blight N'
+    /// ([CR 701.68a](https://yawgatog.com/resources/magic-rules/#R70168a)): "To “blight N”
     /// means to put N -1/-1 counters on a creature you control." Also "Put a +1/+1 counter on a
     /// creature you control" as a cost, as Blighted Blackthorn's and Bogslither's Embrace's
     /// blight and the +1/+1 cost of Ral's Reinforcements.

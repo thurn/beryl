@@ -40,13 +40,7 @@ impl<L: Layout> Policy<'_, L> {
             let power = derived.power.to_i64().clamp(-100, 100);
             let survives = derived.toughness.to_i64() > counters;
             let token = self.obs.object(slot).is_token();
-            let rank = if survives {
-                2
-            } else if token {
-                1
-            } else {
-                0
-            };
+            let rank = if survives { 2 } else { i64::from(token) };
             Some(i32::try_from(rank * 1000 - power).unwrap_or(0))
         })
     }

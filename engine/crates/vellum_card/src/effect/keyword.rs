@@ -116,7 +116,7 @@ pub enum KeywordEffect {
     /// [CR 702.95a]: https://yawgatog.com/resources/magic-rules/#R70295a
     /// [CR 702.95c]: https://yawgatog.com/resources/magic-rules/#R70295c
     Pair { with: Objects },
-    /// "[Player] blights [count]" ([CR 701.68a]): "To 'blight N' means to put N -1/-1 counters
+    /// "[Player] blights [count]" ([CR 701.68a]): "To “blight N” means to put N -1/-1 counters
     /// on a creature you control." The player chooses one creature they control as the
     /// instruction resolves, which is no target, and puts every counter on it; it need not
     /// survive them. A player who controls no creature puts none. Blight as a cost is

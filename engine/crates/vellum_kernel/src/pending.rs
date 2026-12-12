@@ -68,7 +68,7 @@ pub enum CastStep<L: Layout = Small> {
     /// reduces its total cost (see CR 702.119a), before the total is determined.
     Emerge,
     /// Choosing which alternative of a choice of costs to pay, as "blight 2 or pay {1}"
-    /// offers, before the total cost is determined (see CR 601.2b and CR 601.2f), in a game
+    /// offers, before the total cost is determined (see CR 601.2b and see CR 601.2f), in a game
     /// whose cards have one.
     CostChoice,
 }
