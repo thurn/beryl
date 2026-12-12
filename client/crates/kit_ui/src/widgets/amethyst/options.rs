@@ -96,6 +96,12 @@ impl Card {
                     .color(color::AMETHYST_HEADING)
                     .shrink(0.0),
             );
+            // Stacked rows put a line of text directly above each field.
+            // Inset the options so their text clears those lines at either edge.
+            if self.stacked_fields() {
+                popup.style.padding[0] = space::M;
+                popup.style.padding[2] = space::M;
+            }
             popup.style.padding[1] = space::L;
             popup = popup.child(super::scrollbar());
             popup.anchor = Some(Anchor::Dropdown);

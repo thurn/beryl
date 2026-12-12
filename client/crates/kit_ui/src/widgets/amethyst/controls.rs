@@ -46,12 +46,24 @@ pub fn section(icon: IconId, title: &str) -> Element {
 
 /// Keeps the explanation and its button outside the action that toggles the setting.
 #[must_use]
-pub fn with_help(control: Element, info: Element, explanation: Option<&str>) -> Element {
-    let line = row()
-        .align_items(Align::Center)
-        .gap(space::S)
-        .child(control.min_width(0.0).grow(1.0).basis(0.0))
-        .child(info);
+pub fn with_help(
+    control: Element,
+    info: Element,
+    explanation: Option<&str>,
+    stacked: bool,
+) -> Element {
+    let line = if stacked {
+        column()
+            .gap(space::S)
+            .child(control)
+            .child(info.align_self(Align::End))
+    } else {
+        row()
+            .align_items(Align::Center)
+            .gap(space::S)
+            .child(control.min_width(0.0).grow(1.0).basis(0.0))
+            .child(info)
+    };
     setting().child(line).children(explanation.map(|words| {
         text(words)
             .style(type_style::AMETHYST_HELP)
@@ -244,9 +256,15 @@ impl Card {
         }
     }
 
+    // On compact screens some rows have room for a second column only
+    // without Help. Use one column for the field and popup in both cases.
+    pub(super) fn stacked_fields(self) -> bool {
+        self.compact || self.stacked()
+    }
+
     pub(super) fn field_width(self) -> f32 {
         let width = self.width - 2.0 * (self.inset() + size::AMETHYST_HAIRLINE);
-        if self.stacked() {
+        if self.stacked_fields() {
             width
         } else {
             width * ratio::AMETHYST_FIELD_SHARE
@@ -263,7 +281,7 @@ impl Card {
     /// In a settings list, wrap long labels in the same column as dropdown labels.
     #[must_use]
     pub fn checkbox(self, name: &str, checked: bool) -> Element {
-        if self.stacked() {
+        if self.stacked_fields() {
             let mut caption = label(name).grow(1.0).basis(0.0);
             caption.style.text.size = type_style::AMETHYST_VALUE.size;
             return toggle(name, checked, caption)
@@ -279,8 +297,12 @@ impl Card {
     #[must_use]
     pub fn row(self, name: &str, control: Element) -> Element {
         let control = control.width(self.field_width());
-        let line = if self.stacked() {
-            column().gap(space::S).child(label(name)).child(control)
+        let line = if self.stacked_fields() {
+            // An upward-opening popup must cover the entire line above its field.
+            column()
+                .gap(size::AMETHYST_POPUP_GAP)
+                .child(label(name))
+                .child(control)
         } else {
             row()
                 .align_items(Align::Center)

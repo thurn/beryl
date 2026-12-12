@@ -30,6 +30,7 @@ pub struct Card {
     pub width: f32,
     pub height: f32,
     scale: f32,
+    compact: bool,
 }
 
 impl Card {
@@ -58,6 +59,7 @@ impl Card {
             width: height / ratio::AMETHYST_ASPECT,
             height,
             scale: height / size::AMETHYST_REFERENCE,
+            compact,
         }
     }
 

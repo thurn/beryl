@@ -21,7 +21,9 @@ pub(super) fn view(state: &State, input: &Inputs) -> Element {
     let card = Card::fit(input.window, compact(input));
     let page = Page { card, input, state };
     let title = |msg| input.words.format(&msg);
-    let close = amethyst::icon(icons::CLOSE, &title(Msg::screen_close())).on_press(Message::Close);
+    let mut close =
+        amethyst::icon(icons::CLOSE, &title(Msg::screen_close())).on_press(Message::Close);
+    close.dismisses = true;
     let header = card
         .header(&title(Msg::screen_settings()), close)
         .min_height(size::AMETHYST_HEADER * card.height / size::AMETHYST_REFERENCE);
@@ -48,15 +50,26 @@ struct Page<'a> {
 }
 
 impl Page<'_> {
+    // In a short window with enlarged text a single word can be wider
+    // than the space beside Help. Give controls the entire column there.
+    fn stack_help(&self) -> bool {
+        self.card.beside_info().width < size::SLIDER_WIDTH * self.input.settings.font_scale.factor()
+    }
+
     fn help(&self, label: &str, control: Element, info: Option<Info>) -> Element {
         let Some(info) = info else {
-            return self.card.without_info(control);
+            return if self.stack_help() {
+                control
+            } else {
+                self.card.without_info(control)
+            };
         };
         let open = self.state.info == Some(info);
         amethyst::with_help(
             control,
             amethyst::info(&format!("{label} info"), open).on_press(Message::Info(info)),
             open.then(|| info.explanation()),
+            self.stack_help(),
         )
     }
 
@@ -94,7 +107,7 @@ impl Page<'_> {
         // A stacked field without a help button can use the whole row.
         // Its list then covers the section headings behind it on short screens.
         let full_width = compact(self.input) && info.is_none();
-        let card = if full_width {
+        let card = if full_width || self.stack_help() {
             self.card
         } else {
             self.card.beside_info()
@@ -114,7 +127,10 @@ impl Page<'_> {
             .iter()
             .find(|row| row.checked)
             .expect("the current value is a choice");
-        let trigger = card.dropdown(
+        // A stacked list can cover labels on either side of the help button.
+        // Keep the trigger beside Help and let the popup span the column.
+        let popup = if compact(self.input) { self.card } else { card };
+        let trigger = popup.dropdown(
             &label,
             &selected.label,
             (self.state.dropdown == Some(field)).then_some(&rows),

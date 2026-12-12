@@ -1,15 +1,13 @@
 //! The "navigable" check on hand-written stories: the focus keys reach every interactive
 //! target, and Confirm's press at a target's press point reaches it.
 
-use kit_probe::agent::navigable::navigable;
+use kit_probe::agent::navigable::{clipped_focus, navigable};
 use kit_probe::agent::{Context, Fault, Rule};
 use kit_probe::story::{Player, Story};
 use kit_scene::focus_search::initial;
 use kit_scene::targets::{Group, Scope, Target, focus_targets, no_table};
 
-/// The frame of `story` at its start, its focus targets, and the faults "navigable" finds when
-/// `change` has been applied to the targets.
-fn faults(story: &str, change: impl FnOnce(&mut Vec<Target>)) -> Vec<Fault> {
+fn scene(story: &str) -> (Player, Context) {
     let story: Story = story.parse().expect("a valid story");
     let window = crate::stories::window_for(&story);
     let data = crate::test_data::data();
@@ -24,6 +22,13 @@ fn faults(story: &str, change: impl FnOnce(&mut Vec<Target>)) -> Vec<Fault> {
     };
     let mut player = Player::new(&story, window, data).expect("the story plays");
     player.stub_atlas();
+    (player, context)
+}
+
+/// The frame of `story` at its start, its focus targets, and the faults "navigable" finds when
+/// `change` has been applied to the targets.
+fn faults(story: &str, change: impl FnOnce(&mut Vec<Target>)) -> Vec<Fault> {
+    let (mut player, context) = scene(story);
     let frame = player.frame();
     let mut targets = focus_targets(frame, Scope::Screen, &no_table);
     change(&mut targets);
@@ -89,4 +94,23 @@ fn a_row_centred_on_its_list_is_reached_by_list_navigation() {
         |_| {},
     );
     assert_eq!(faults, Vec::new());
+}
+
+#[test]
+fn the_entire_highlighted_row_must_fit_even_when_its_center_is_reachable() {
+    let (mut player, context) = scene(ROW);
+    let mut frame = player.frame().clone();
+    let back = frame
+        .resolved
+        .iter_mut()
+        .find(|element| element.id.0 == 1)
+        .unwrap();
+    let id = back.id;
+    let mut clip = kit_scene::hit::bounds(back);
+    clip.height -= 12.0;
+    back.clip = Some(clip);
+    let fault = clipped_focus(&frame, id, &context).unwrap();
+    assert_eq!(fault.rule, Rule::Navigable);
+    assert!(fault.message.contains("Back"), "{fault:?}");
+    assert!(clipped_focus(player.frame(), id, &context).is_none());
 }

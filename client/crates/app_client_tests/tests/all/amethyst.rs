@@ -367,6 +367,7 @@ fn a_help_target_never_toggles_its_neighbor() {
         control,
         help,
         Some("Automatically choose replacement effects."),
+        false,
     ));
     layer.show(Some(card.assemble(column().height(64.0), body, None)));
     let frame = write_layer(&mut layer, true);

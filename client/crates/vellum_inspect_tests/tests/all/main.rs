@@ -21,6 +21,7 @@ mod hud;
 mod log;
 mod manual_table;
 mod map;
+mod menu_journeys;
 mod motion_recordings;
 mod opening;
 mod pointer_held;

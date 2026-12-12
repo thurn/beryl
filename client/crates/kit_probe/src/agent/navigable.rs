@@ -11,10 +11,38 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::checks::{fault, subject};
 use super::fault::{Context, Fault, Rule};
-use kit_frame::frame::{Frame, Role};
+use kit_frame::frame::{ElementId, Frame, Place, Role};
 use kit_scene::focus_search::{Direction, jump_group, nearest, next_group};
-use kit_scene::hit::{Overlaps, hit, hit_with_overlaps, is_within};
+use kit_scene::hit::{Overlaps, bounds, contains, hit, hit_with_overlaps, is_within};
 use kit_scene::targets::{Group, Target};
+
+/// A pointer may press the visible part of a scrolled row. A shown keyboard
+/// or controller highlight needs the whole control, even when the visible
+/// part still includes the press point. Look in the frame because the target
+/// list can already have dropped a row that scrolled completely out of sight.
+#[must_use]
+pub fn clipped_focus(frame: &Frame, id: ElementId, context: &Context) -> Option<Fault> {
+    let (index, element) = frame
+        .resolved
+        .iter()
+        .enumerate()
+        .find(|(_, element)| element.place == Place::Layer && element.id == id)?;
+    let clip = element.clip?;
+    if contains(clip, bounds(element)) {
+        return None;
+    }
+    let control = subject(frame, index as u32);
+    Some(fault(
+        Rule::Navigable,
+        context,
+        format!(
+            "{} has focus outside its clip ({})",
+            control.describe(),
+            super::fault::rect_text(clip)
+        ),
+        vec![control],
+    ))
+}
 
 /// The faults of `frame` whose focus targets in the current scope are `targets`: a fault for
 /// each interactive target that no sequence of focus keys reaches from where focus starts, and

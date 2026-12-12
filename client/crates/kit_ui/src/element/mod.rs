@@ -141,6 +141,8 @@ pub struct Element {
     /// or menu holds it: the last such element in tree order, the one drawn over the rest,
     /// bounds the focus order (`layout::focus`). A context menu holds it without this flag.
     pub holds_focus: bool,
+    /// Whether Back invokes this button even when its accessible name is translated.
+    pub dismisses: bool,
     /// Whether it is on or chosen, as a toggle that is on is. It is drawn so, and its resolved
     /// element has the `SELECTED` state.
     pub selected: bool,
@@ -191,6 +193,7 @@ impl Element {
             enabled: true,
             focus: false,
             holds_focus: false,
+            dismisses: false,
             selected: false,
             primary: false,
             probe_owner: None,
@@ -223,6 +226,7 @@ impl Element {
             && self.enabled == other.enabled
             && self.focus == other.focus
             && self.holds_focus == other.holds_focus
+            && self.dismisses == other.dismisses
             && self.selected == other.selected
             && self.primary == other.primary
             && self.waits == other.waits

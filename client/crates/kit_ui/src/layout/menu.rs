@@ -411,7 +411,11 @@ impl Node {
             .map_or(0.0, |row| row.rect.y + row.rect.height + heading.rect.y);
         let choices = (height - skip).max(0.0);
         let above = top - size::AMETHYST_POPUP_GAP - choices;
-        let y = if below + choices <= bottom {
+        // Rotation can move the field outside the viewport while its list
+        // still owns focus. Use the headed list until the field fits again.
+        let y = if top < body.y || top + field.height > bottom {
+            None
+        } else if below + choices <= bottom {
             Some(below)
         } else if above >= body.y {
             Some(above)
@@ -425,8 +429,8 @@ impl Node {
             self.position_bar();
             Vec2::new(left, y)
         } else {
-            self.rect.height = height.min(body.height);
-            self.scroll_room.y = height - self.rect.height;
+            self.rect.height = body.height;
+            self.scroll_room.y = (height - self.rect.height).max(0.0);
             self.scroll.y = self.scroll.y.min(self.scroll_room.y);
             self.position_bar();
             Vec2::new(left, body.y)

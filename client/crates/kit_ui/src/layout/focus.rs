@@ -220,8 +220,8 @@ impl Layer {
     }
 
     /// The press Escape sends: one that closes the open context menu, or else the press of the
-    /// last enabled element named `close` on the screen, the close button of the sheet drawn
-    /// over the rest.
+    /// last enabled dismiss button on the screen. Older sheets identify that
+    /// button by its name, `close`.
     #[must_use]
     pub fn close_press(&self, open: bool) -> Option<Action> {
         fn search(node: &Node, open: bool) -> Option<Action> {
@@ -232,7 +232,7 @@ impl Layer {
                 .find_map(|child| search(child, open))
                 .or_else(|| {
                     let element = &node.element;
-                    (element.name == "close" && element.enabled)
+                    ((element.dismisses || element.name == "close") && element.enabled)
                         .then(|| element.press.clone())
                         .flatten()
                 })

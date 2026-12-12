@@ -452,6 +452,18 @@ impl Page {
         })
     }
 
+    fn check_highlight(&self, context: &Context, faults: &mut Vec<Fault>) {
+        if let (Some(focus), true) = self.focus()
+            && focus.place == kit_frame::frame::Place::Layer
+        {
+            faults.extend(navigable::clipped_focus(
+                self.client.last_frame(),
+                focus.id,
+                context,
+            ));
+        }
+    }
+
     /// Checks the last drawn frame using the layer's modal scope, reusing `targets` and
     /// `listing`, and returns the number of interactive focus targets it judged.
     fn check_navigation_into(
@@ -463,6 +475,7 @@ impl Page {
         prev_nav: &mut Option<(Option<usize>, usize, bool)>,
     ) -> usize {
         let frame = self.client.last_frame();
+        self.check_highlight(context, faults);
         self.client.focus_targets_into(targets, listing);
         let initial = self.client.initial_focus_target(targets);
         // When `focus_targets_into` hit its cache, the frame's picking geometry, `lifted`,
@@ -487,6 +500,7 @@ impl Page {
     /// interactive focus targets it judged.
     pub(super) fn check_navigation(&self, context: &Context, faults: &mut Vec<Fault>) -> usize {
         let frame = self.client.last_frame();
+        self.check_highlight(context, faults);
         let targets = self.client.focus_targets();
         let initial = self.client.initial_focus_target(&targets);
         faults.extend(navigable::navigable(frame, &targets, initial, context));
