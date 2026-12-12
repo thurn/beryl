@@ -3,7 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use vellum_cards::names::{ACERERAK_THE_ARCHLICH, ALUREN, FOREST, ISLAND, NATURALIZE, OMNISCIENCE};
+use vellum_cards::names::{
+    ACERERAK_THE_ARCHLICH, ALUREN, EXQUISITE_BLOOD, FOREST, ISLAND, MEMNITE, NATURALIZE,
+    OMNISCIENCE, SANGUINE_BOND, SOUL_WARDEN,
+};
 use vellum_cards::{CARDS, COMBOS};
 use vellum_engine::card::Purpose;
 use vellum_engine::{Seat, TurnStep};
@@ -121,7 +124,12 @@ fn decision(view: &PlayerView) -> &DecisionView {
 
 /// The offer of the Acererak combo in `view`, if it has one.
 fn offer(view: &PlayerView) -> Option<&ComboOffer> {
-    (decision(view).combos.iter()).find(|o| o.card == ACERERAK_THE_ARCHLICH)
+    offer_of(view, ACERERAK_THE_ARCHLICH)
+}
+
+/// The offer in `view` of the combo that repeats `card`, if it has one.
+fn offer_of<'a>(view: &'a PlayerView, card: &str) -> Option<&'a ComboOffer> {
+    (decision(view).combos.iter()).find(|o| o.card == card)
 }
 
 /// Starts the offer of `view` and plays the run on to where the human decides again or the
@@ -255,4 +263,79 @@ fn a_version_17_save_reads_as_version_18() {
     let mut expected = v17;
     expected["formatVersion"] = 18.into();
     assert_eq!(v18, expected);
+}
+
+/// The human controls Exquisite Blood, Sanguine Bond and Soul Warden, with Memnite in hand,
+/// against an opponent at 20 life.
+fn blood_and_bond() -> Scenario {
+    Scenario::new("Exquisite Blood and Sanguine Bond")
+        .at(3, P0, TurnStep::Upkeep)
+        .battlefield(P0, &[EXQUISITE_BLOOD, SANGUINE_BOND, SOUL_WARDEN])
+        .hand(P0, &[MEMNITE])
+        .library(P0, &[ISLAND; 5])
+        .library(P1, &[ISLAND; 5])
+}
+
+/// Passes the human's priority once and plays on to their next decision.
+fn pass_once(game: &mut Game, view: &PlayerView) -> PlayerView {
+    let pass = (decision(view).candidates.iter())
+        .position(|c| matches!(c.option, Candidate::Pass))
+        .expect("the human may pass");
+    game.choose(
+        game.answer(decision(view).id, CandidateIndex(pass as u16))
+            .unwrap(),
+    );
+    to_human_or(game, view.clone())
+}
+
+/// With nothing on the stack, passing only changes the step, so the combo is not offered.
+/// Once the human gains 1 life, with Sanguine Bond's trigger on the stack, it is offered, wins
+/// the game, and a save of the game replays to the same end.
+#[test]
+fn exquisite_blood_with_sanguine_bond_is_offered_on_a_life_gain_and_wins() {
+    let (mut game, view) = recorded(&blood_and_bond());
+    assert_eq!(decision(&view).kind, Kind::Priority);
+    assert!(view.stack.is_empty());
+    assert_eq!(offer_of(&view, EXQUISITE_BLOOD), None);
+
+    // Memnite enters, and Soul Warden's trigger gains the human 1 life, triggering the Bond.
+    let cast = (decision(&view).candidates.iter())
+        .position(|c| matches!(c.option, Candidate::Cast { .. }))
+        .expect("Memnite is castable");
+    game.choose(
+        game.answer(decision(&view).id, CandidateIndex(cast as u16))
+            .unwrap(),
+    );
+    let mut view = to_human_or(&mut game, view);
+    while life(&view, Side::YOU) <= 20 {
+        view = pass_once(&mut game, &view);
+    }
+    assert_eq!(life(&view, Side::YOU), 21);
+    assert!(!view.stack.is_empty());
+    assert_eq!(
+        offer_of(&view, EXQUISITE_BLOOD).map(|o| o.outcome),
+        Some(ComboRun::Win)
+    );
+
+    let offer = offer_of(&view, EXQUISITE_BLOOD).unwrap().offer;
+    game.combo(offer, 0).unwrap();
+    let end = to_human_or(&mut game, view);
+    let Status::Over {
+        outcome: OutcomeView::Win { winner, .. },
+    } = end.status
+    else {
+        panic!("the run ends the game: {:?}", end.status);
+    };
+    assert_eq!(winner, Side::YOU);
+    assert!(life(&end, Side::OPPONENT) <= 0);
+
+    let bytes = game.replay().to_bytes().unwrap();
+    let file: ReplayFile =
+        vellum_session::migrate::to_current(serde_json::from_slice(&bytes).unwrap(), &CARDS)
+            .unwrap();
+    let (again, reloaded) =
+        Game::replay_exactly_with_combos(&CARDS, &file, SESSION, COMBOS).unwrap();
+    assert_eq!(reloaded.status, end.status);
+    assert_eq!(reloaded.players, end.players);
+    assert_eq!(again.state_hash(), game.state_hash());
 }
