@@ -68,11 +68,14 @@ use crate::trees::{
 use crate::values::Knowledge;
 use crate::{Agent, AgentDecision, ExpertAgent, Search, Sight, Widen};
 
+mod adaptive;
 mod paired;
 mod prior;
 mod trace;
 mod turn;
 mod wide;
+pub use adaptive::{AdaptiveReport, DecisionClass, Ending, Escalation};
+use adaptive::Adaptive;
 pub use paired::{PAIRED_ERRORS, PairedRollouts, PairedScores, RolloutPair};
 use trace::{Capture, Charges, Trace};
 pub use trace::{Phases, TreeReport, Visits};
@@ -583,6 +586,9 @@ pub struct LongSearch<L: Layout = Small> {
     /// A time limit on each decision, for an AI seat of an interactive game
     /// ([`LongSearch::with_deadline`]); none for a search that only its step budget ends.
     timing: Option<crate::stop::Timing>,
+    /// For the adaptive opponent ([`LongSearch::adaptive`]), how it divides a turn's work and
+    /// time among its decisions; none for a search that gives each decision its whole work.
+    adaptive: Option<Adaptive>,
 }
 
 impl<L: Layout> LongSearch<L> {
@@ -612,6 +618,7 @@ impl<L: Layout> LongSearch<L> {
             kept: None,
             last: None,
             timing: None,
+            adaptive: None,
         }
     }
 
@@ -625,6 +632,17 @@ impl<L: Layout> LongSearch<L> {
     #[must_use]
     pub fn with_deadline(mut self, timing: crate::stop::Timing) -> Self {
         self.timing = Some(timing);
+        self
+    }
+
+    /// The adaptive opponent ([`crate::ADAPTIVE`]): the same search, with the settings' work as
+    /// the effort slider's `W`, dividing each turn's work and time among its decisions as
+    /// [`adaptive`](self::adaptive) describes. Time limits count on `clock` from when each
+    /// decision is asked; without one, it keeps the same allowances in steps alone, so that a
+    /// seed reproduces its moves on any machine.
+    #[must_use]
+    pub fn adaptive(mut self, clock: Option<std::sync::Arc<dyn crate::stop::Clock>>) -> Self {
+        self.adaptive = Some(Adaptive::new(clock));
         self
     }
 
@@ -688,8 +706,20 @@ impl<L: Layout> LongSearch<L> {
         anchor: Option<Choice>,
         guards: impl Fn(Choice) -> bool,
     ) -> (u64, u64, Option<Choice>) {
+        self.grow_with(self.settings.work, trees, anchor, guards)
+    }
+
+    /// [`LongSearch::grow`] to `work` steps in all, counting the visits the trees hold as
+    /// work already spent: how the adaptive opponent's escalated search continues its pilot's
+    /// trees.
+    fn grow_with(
+        &self,
+        work: u64,
+        trees: &mut [Tree<L>],
+        anchor: Option<Choice>,
+        guards: impl Fn(Choice) -> bool,
+    ) -> (u64, u64, Option<Choice>) {
         let n = trees.len() as u64;
-        let work = self.settings.work;
         let shares: Vec<u64> = (0..n).map(|i| work / n + u64::from(i < work % n)).collect();
         // What each tree's kept visits are worth, at what its iterations have cost.
         let credit: Vec<u64> = trees
@@ -835,6 +865,10 @@ impl<L: Layout> LongSearch<L> {
                         || settled(trees, plan, FREE_ROUNDS) == Some(default)
                 }
             };
+            if let Some(adaptive) = &self.adaptive {
+                let (visits, rewards) = totals(trees);
+                adaptive.round(leader(&visits, &rewards), done);
+            }
             if round < ROUNDS && (done || crate::stop::ended()) {
                 break;
             }
@@ -1114,6 +1148,7 @@ impl Widen for LongSearch<Small> {
             kept: None,
             last: None,
             timing: self.timing.clone(),
+            adaptive: self.adaptive.as_ref().map(Adaptive::widened),
         }
     }
 }
@@ -1172,6 +1207,7 @@ impl<L: Layout> LongSearch<L> {
         }
         let method = self.settings.family.method;
         if matches!(method, Method::Turn | Method::TurnBudget)
+            && Adaptive::plans(self.adaptive.as_ref())
             && d.kind == DecisionKind::Priority
             && d.player == obs.turn().active()
             && obs.stack().is_empty()
@@ -1194,7 +1230,17 @@ impl<L: Layout> LongSearch<L> {
         if let Some(capture) = capture.as_ref() {
             capture.start(&mut trees);
         }
-        let (iterations, mut work, checked) = self.grow(&mut trees, default, guards);
+        let piloting = self.adaptive.as_ref().and_then(Adaptive::piloting);
+        let (iterations, mut work, checked, pilot) = match piloting {
+            Some(allowance) => {
+                let (i, w, c, found) = self.grow_piloted(&mut trees, default, guards, d, allowance);
+                (i, w, c, Some(found))
+            }
+            None => {
+                let (i, w, c) = self.grow(&mut trees, default, guards);
+                (i, w, c, None)
+            }
+        };
         let mut phases = Phases::default();
         for tree in &trees {
             phases.add(tree.phases().since(tree.begun));
@@ -1233,7 +1279,11 @@ impl<L: Layout> LongSearch<L> {
             anchor,
             turn: None,
             phases: Some(phases),
+            adaptive: None,
         });
+        if let Some(adaptive) = self.adaptive.as_mut() {
+            adaptive.record_pilot(pilot);
+        }
         if trees.iter().all(|tree| tree.expanded(choice)) {
             self.kept = Some(Kept::new(trees, chain, choice, obs, d));
         }
@@ -1254,6 +1304,9 @@ impl<L: Layout> Agent<L> for LongSearch<L> {
     ///
     /// Under a time limit ([`LongSearch::with_deadline`]), the deadline starts as it is asked.
     fn choose(&mut self, obs: Observation<'_, L>, d: &Decision<L>, at: AgentDecision) -> Choice {
+        if self.adaptive.is_some() {
+            return self.choose_adaptive(obs, d, at);
+        }
         match self.timing.as_ref().map(crate::stop::Timing::start) {
             Some(deadline) => {
                 crate::stop::while_timed(Some(deadline), || self.choose_traced(obs, d, at, None))

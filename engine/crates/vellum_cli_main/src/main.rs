@@ -286,13 +286,14 @@ impl Flags {
         Ok(f)
     }
 
-    /// The agent names, the champion's at `--work` steps a decision where it is named.
+    /// The agent names, the app's opponents' ([`vellum_search::at_work`]) at `--work` steps a
+    /// decision where they are named.
     fn agent_names(&self) -> Vec<String> {
         self.agents
             .iter()
             .map(|name| match self.work {
-                Some(work) if name == vellum_search::CHAMPION => vellum_search::champion_at(work),
-                _ => name.clone(),
+                Some(work) => vellum_search::at_work(name, work),
+                None => name.clone(),
             })
             .collect()
     }

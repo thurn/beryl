@@ -24,12 +24,8 @@ impl PendingMatch {
     pub(super) fn from_request(request: &StartRequest) -> Self {
         let deck = deck_key(&request.deck);
         let theirs = (request.opponent_deck.as_deref()).map_or_else(|| deck.clone(), deck_key);
-        let opponent = match request.work {
-            Some(work) if request.agent == vellum_search::CHAMPION => {
-                vellum_search::champion_at(work)
-            }
-            _ => request.agent.clone(),
-        };
+        // The name the session records the opponent under, resolved as the session does.
+        let opponent = vellum_session::ai::opponent(request);
         Self {
             decks: vec![deck, theirs],
             effort: effort_of(&opponent),
@@ -93,13 +89,11 @@ fn deck_key(deck: &str) -> String {
 /// The AI effort in levels parsed from the opponent agent name, or the agent name when it
 /// carries no work.
 fn effort_of(opponent: &str) -> String {
-    let work = if opponent == vellum_search::CHAMPION {
-        Some(vellum_search::DEEP_WORK)
-    } else {
+    let work = vellum_search::named_work(opponent).or_else(|| {
         opponent
             .rsplit_once('@')
             .and_then(|(_, work)| vellum_search::parse_work(work))
-    };
+    });
     match work {
         Some(work) => (work / WORK_PER_LEVEL).to_string(),
         None => opponent.to_owned(),

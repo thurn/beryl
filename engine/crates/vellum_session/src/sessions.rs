@@ -42,10 +42,7 @@ use crate::{
 /// Commander decks of `DECKS` in the AI seats ([`start_commander`]). A format the deck is not
 /// built for is refused.
 fn requested_game(request: &StartRequest) -> Result<StartGame, SessionError> {
-    let opponent = match request.work {
-        Some(work) if request.agent == vellum_search::CHAMPION => vellum_search::champion_at(work),
-        _ => request.agent.clone(),
-    };
+    let opponent = crate::ai::opponent(request);
     if let Some(format) = &request.format
         && !(vellum_protocol::DECKS.iter())
             .any(|choice| choice.key == request.deck && choice.format == Some(format.as_str()))

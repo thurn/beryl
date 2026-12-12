@@ -55,6 +55,19 @@ impl Clock for Wall {
     }
 }
 
+/// Wall time with nothing taken out: the time a player waits, animations included. The
+/// adaptive opponent ([`crate::ADAPTIVE`]) counts its limits on it, because what it limits is
+/// how long the human waits for an answer, whatever the stage does meanwhile. Every other
+/// agent with a deadline keeps [`Wall`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Elapsed;
+
+impl Clock for Elapsed {
+    fn now(&self) -> Duration {
+        ORIGIN.elapsed()
+    }
+}
+
 /// A time limit on one decision's search, counted on `clock` from when it was set.
 #[derive(Clone)]
 pub struct Deadline {
@@ -81,6 +94,31 @@ impl Deadline {
             start,
             limit,
         }
+    }
+
+    /// A deadline `limit` after `start`, an earlier reading of `clock`: a limit counted from
+    /// when the decision began rather than from now, so that every part of the decision's
+    /// search shares one origin.
+    pub fn since(clock: Arc<dyn Clock>, start: Duration, limit: Duration) -> Deadline {
+        Deadline {
+            clock,
+            start,
+            limit,
+        }
+    }
+
+    /// The same start and clock with the time limit `limit`, or this one's if it is shorter.
+    #[must_use]
+    pub fn at_most(&self, limit: Duration) -> Deadline {
+        Deadline {
+            limit: self.limit.min(limit),
+            ..self.clone()
+        }
+    }
+
+    /// The time limit, counted from the deadline's start.
+    pub fn limit(&self) -> Duration {
+        self.limit
     }
 
     /// The same start and clock with `num / den` of the time limit: the part of a decision's
@@ -184,6 +222,15 @@ pub(crate) fn current() -> Context {
 pub(crate) fn in_part<R>(num: u32, den: u32, f: impl FnOnce() -> R) -> R {
     match CONTEXT.with(|cell| cell.borrow().deadline.clone()) {
         Some(deadline) => while_timed(Some(deadline.part(num, den)), f),
+        None => f(),
+    }
+}
+
+/// Runs `f` with this thread's deadline cut to `limit` from the same start
+/// ([`Deadline::at_most`]), or as it is when the thread has no deadline.
+pub(crate) fn at_most<R>(limit: Duration, f: impl FnOnce() -> R) -> R {
+    match CONTEXT.with(|cell| cell.borrow().deadline.clone()) {
+        Some(deadline) => while_timed(Some(deadline.at_most(limit)), f),
         None => f(),
     }
 }

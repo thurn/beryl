@@ -85,6 +85,11 @@ pub struct SearchView {
     pub means: Vec<Option<f64>>,
     /// An anchored search's check of its choice against greedy's answer.
     pub anchor: Option<String>,
+    /// For the adaptive opponent, the decision's class, why it escalated, its allowance of
+    /// steps and time, the turn's credit left and what ended it
+    /// ([`vellum_search::AdaptiveReport`]); left out for every other agent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub adaptive: Option<vellum_search::AdaptiveReport>,
 }
 
 impl SearchView {
@@ -98,6 +103,7 @@ impl SearchView {
             visits: s.visits.clone(),
             means: s.means.clone(),
             anchor: s.anchor.as_ref().map(|a| format!("{a:?}")),
+            adaptive: s.adaptive,
         }
     }
 }
@@ -203,7 +209,32 @@ impl AgentMove {
         if let Some(anchor) = &s.anchor {
             writeln!(out, "  anchor: {anchor}").expect("a String takes writes");
         }
+        if let Some(adaptive) = &s.adaptive {
+            writeln!(out, "  adaptive: {adaptive:?}").expect("a String takes writes");
+        }
         out
+    }
+}
+
+/// The name of the opponent `request` asks for, as the game records it: the agent it names at
+/// the effort slider's work ([`vellum_search::at_work`]), for the session and the app's
+/// telemetry alike.
+///
+/// The adaptive opponent ([`vellum_search::ADAPTIVE`]), the start screen's default, divides a
+/// duel's turn among its decisions. A game of more than two players already gives each AI seat
+/// a time limit ([`effort`]), so a request for the default there plays the opponent it played
+/// before, [`vellum_search::CHAMPION`] at the same work. A request naming any other agent, the
+/// original opponent included, gets that agent.
+pub fn opponent(request: &crate::StartRequest) -> String {
+    let seats = usize::from(request.opponents.unwrap_or(1)) + 1;
+    let agent = if seats > 2 && request.agent == vellum_search::ADAPTIVE {
+        vellum_search::CHAMPION
+    } else {
+        request.agent.as_str()
+    };
+    match request.work {
+        Some(work) => vellum_search::at_work(agent, work),
+        None => agent.to_owned(),
     }
 }
 
@@ -274,6 +305,7 @@ mod tests {
             anchor: None,
             turn: None,
             phases: None,
+            adaptive: None,
         };
         let view = SearchView::of(&search);
         assert_eq!(view.means, vec![Some(0.4), Some(0.75), None]);
@@ -300,6 +332,7 @@ mod tests {
                 visits: vec![40, 60],
                 means: vec![Some(0.5), Some(0.61)],
                 anchor: None,
+                adaptive: None,
             }),
         };
         let text = m.describe();

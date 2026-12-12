@@ -17,6 +17,7 @@ mod expert;
 mod greedy;
 mod long;
 mod mcts;
+mod opponents;
 mod overlay;
 pub mod pace;
 mod rollout;
@@ -40,12 +41,17 @@ pub use greedy::GreedyAgent;
 #[doc(hidden)]
 pub use long::turn_replayed;
 pub use long::{
+    AdaptiveReport, DecisionClass, Ending, Escalation,
+};
+pub use long::{
     ANCHOR_ERRORS, ANCHOR_MARGIN, AnchorCheck, EVAL_STEPS, Family, Leaf, LongSearch, Method,
     Miniature, Options, PAIRED_ERRORS, PairedRollouts, PairedScores, Phases, ROLLOUT_TEMPERATURE,
     RolloutPair, Settings, TURN_DISCOUNT, TreeReport, TurnReport, Visits, WORLD_STEPS, guarded,
     value as outcome_value,
 };
 pub use mcts::{Budget, Mcts, Search, Sight, rollouts_run};
+use opponents::adaptive_searcher;
+pub use opponents::{adaptive, adaptive_at, adaptive_work};
 pub use overlay::tuning_mismatches;
 pub use rollout::{
     COUNTER_MIN, Inline, PolicyWeights, REMOVAL_MIN, RolloutPolicy, Rules, Softmax, rollout,
@@ -263,15 +269,41 @@ pub struct AgentInfo {
     pub new: fn(t: &GameTable, seed: u64, budget: Budget) -> Box<dyn GameAgent + Send>,
 }
 
-/// Every agent a human is offered: the app's opponent ([`APP_OPPONENT`]) alone. The desktop and
-/// phone apps offer it at the work a decision the start screen's effort slider sets
-/// ([`champion_at`]).
-pub static AGENTS: &[AgentInfo] = &[AgentInfo {
-    name: CHAMPION,
-    title: "Deep Searcher",
-    description: "Guesses at the cards it cannot see, thinking seconds a move",
-    new: deep_searcher,
-}];
+/// Every agent a human is offered, the default first: the adaptive opponent ([`ADAPTIVE`]),
+/// then the original one ([`CHAMPION`]), kept so that the two can be compared. The desktop and
+/// phone apps start every duel against the first, at the work the start screen's effort
+/// slider sets ([`at_work`]).
+pub static AGENTS: &[AgentInfo] = &[
+    AgentInfo {
+        name: ADAPTIVE,
+        title: "Adaptive Searcher",
+        description: "Plans its own turn deeply and answers routine moves quickly",
+        new: adaptive_searcher,
+    },
+    AgentInfo {
+        name: CHAMPION,
+        title: "Deep Searcher",
+        description: "Guesses at the cards it cannot see, thinking seconds a move",
+        new: deep_searcher,
+    },
+];
+
+/// The registry name of the adaptive opponent at [`DEEP_WORK`]: [`APP_OPPONENT`] dividing a
+/// turn's work and time among its decisions ([`LongSearch::adaptive`]). At another work its
+/// name is `adaptive-v1@20M` ([`adaptive_at`]).
+pub const ADAPTIVE: &str = "adaptive-v1";
+
+/// The name of the agent `name` at the effort slider's `work`: [`champion_at`] for
+/// [`CHAMPION`], [`adaptive_at`] for [`ADAPTIVE`], and `name` itself for any other agent, whose
+/// work the slider does not set.
+#[must_use]
+pub fn at_work(name: &str, work: u64) -> String {
+    match name {
+        CHAMPION => champion_at(work),
+        ADAPTIVE => adaptive_at(work),
+        _ => name.to_owned(),
+    }
+}
 
 /// The registry name of the app's opponent at [`DEEP_WORK`], under which replays of games
 /// against it at that work are recorded.
@@ -285,10 +317,15 @@ pub fn champion_at(work: u64) -> String {
     if work == DEEP_WORK {
         return CHAMPION.to_owned();
     }
+    format!("{APP_OPPONENT}@{}", work_name(work))
+}
+
+/// `work` as a name spells it: `20M` for a whole number of millions, else the number.
+pub(crate) fn work_name(work: u64) -> String {
     if work.is_multiple_of(1_000_000) {
-        format!("{APP_OPPONENT}@{}M", work / 1_000_000)
+        format!("{}M", work / 1_000_000)
     } else {
-        format!("{APP_OPPONENT}@{work}")
+        work.to_string()
     }
 }
 
@@ -373,11 +410,15 @@ pub fn deadline_for(work: u64) -> std::time::Duration {
 pub const DEADLINE_WORK: u64 = 4 * DEEP_WORK;
 
 /// The engine steps a decision the long-think agent `name` searches: [`DEEP_WORK`] for
-/// [`CHAMPION`], the work of a `family@work` name, and `None` for any other agent.
+/// [`CHAMPION`], the work of a `family@work` name, the slider's work of an adaptive opponent
+/// ([`adaptive_work`]), and `None` for any other agent.
 #[must_use]
 pub fn named_work(name: &str) -> Option<u64> {
     if name == CHAMPION {
         return Some(DEEP_WORK);
+    }
+    if let Some(work) = adaptive_work(name) {
+        return Some(work);
     }
     let (family, work) = name.rsplit_once('@')?;
     family.parse::<Family>().ok()?;
@@ -396,7 +437,9 @@ pub fn agent_with_effort(
     budget: Budget,
     effort: Effort,
 ) -> Option<Box<dyn GameAgent + Send>> {
-    let family = if name == CHAMPION {
+    // An adaptive opponent under a deadline (an AI seat of a game of more than two) searches
+    // as the original one does there: the deadline already bounds each decision.
+    let family = if name == CHAMPION || adaptive_work(name).is_some() {
         Some(APP_OPPONENT)
     } else {
         named_work(name).and_then(|_| name.rsplit_once('@')?.0.parse::<Family>().ok())
@@ -430,9 +473,15 @@ pub fn timed_family(
     ))
 }
 
-/// The long-think agent `name` names in the ladder's form, `family@work` (`family@20M`),
-/// searching on every core, or `None` if `name` is not of that form.
+/// The long-think agent `name` names in the ladder's form, `family@work` (`family@20M`) or
+/// `adaptive-v1@20M`, searching on every core, or `None` if `name` is not of that form.
 pub fn agent_at_work(name: &str, t: &GameTable, seed: u64) -> Option<Box<dyn GameAgent + Send>> {
+    if name != ADAPTIVE
+        && let Some(work) = adaptive_work(name)
+    {
+        let clock: std::sync::Arc<dyn stop::Clock> = std::sync::Arc::new(stop::Elapsed);
+        return Some(adaptive(t, seed, work, decision_threads(), Some(clock)));
+    }
     let (family, work) = name.rsplit_once('@')?;
     let family: Family = family.parse().ok()?;
     let work = parse_work(work).filter(|&work| work > 0)?;

@@ -224,14 +224,19 @@ pub fn agents(
 }
 
 /// A long-think entrant, named as the long-think arena named them (`family@budget`, as
-/// `pimc18/omniscient/rollout/tuned/anchor+mid@3M`), for a game from `seed`, searching on
-/// `threads`; none if `name` is not of that form.
+/// `pimc18/omniscient/rollout/tuned/anchor+mid@3M`) or as the adaptive opponent
+/// (`adaptive-v1`, `adaptive-v1@3M`), for a game from `seed`, searching on `threads`; none if
+/// `name` is neither.
 pub fn entrant(
     t: &GameTable,
     name: &str,
     seed: u64,
     threads: u32,
 ) -> Option<Result<Box<dyn GameAgent + Send>, String>> {
+    // The adaptive opponent with step limits only, so that a seed reproduces the game.
+    if let Some(work) = vellum_search::adaptive_work(name) {
+        return Some(Ok(vellum_search::adaptive(t, seed, work, threads, None)));
+    }
     let (family, budget) = name.split_once('@')?;
     let built = family.parse::<Family>().and_then(|family| {
         let work = parse_work(budget).ok_or_else(|| format!("{name:?}: no budget {budget:?}"))?;

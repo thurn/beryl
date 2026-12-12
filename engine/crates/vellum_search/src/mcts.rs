@@ -166,6 +166,9 @@ pub struct Search {
     pub turn: Option<crate::TurnReport>,
     /// For a long-think search, the steps it spent in each phase.
     pub phases: Option<crate::long::Phases>,
+    /// For the adaptive opponent ([`crate::ADAPTIVE`]), the class of the decision, its
+    /// allowance and what ended it; none for every other agent.
+    pub adaptive: Option<crate::long::AdaptiveReport>,
 }
 
 /// The searching agent.
@@ -382,6 +385,7 @@ impl<L: Layout> Mcts<L> {
             anchor: None,
             turn: None,
             phases: None,
+            adaptive: None,
         });
         if trees.iter().all(|tree| tree.expanded(choice)) {
             self.kept = Some(Kept::new(trees, chain, choice, obs, d));

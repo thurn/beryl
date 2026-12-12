@@ -173,6 +173,7 @@ fn search<L: Layout>(
         anchor,
         turn: Some(search.report),
         phases: Some(search.extra.phases(search.scratch.counts.decision_work())),
+        adaptive: None,
     };
     (choice, summary)
 }

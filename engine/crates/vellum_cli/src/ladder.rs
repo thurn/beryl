@@ -203,8 +203,11 @@ pub(super) fn disable_execution_speed_throttling() -> std::io::Result<()> {
 }
 
 /// The entrant `name` names, as a long-think label: a registered agent as it is, a family
-/// without a budget at `work`.
+/// or the adaptive opponent ([`vellum_search::ADAPTIVE`]) without a budget at `work`.
 pub fn resolve(name: &str, work: u64) -> Result<String, String> {
+    if name == vellum_search::ADAPTIVE {
+        return Ok(format!("{name}@{}", rung_name(work)));
+    }
     if vellum_search::find_agent(name)?.is_some() {
         return Ok(name.to_owned());
     }
@@ -216,8 +219,19 @@ pub fn resolve(name: &str, work: u64) -> Result<String, String> {
     Ok(format!("{family}@{}", rung_name(work)))
 }
 
-/// The arena's entrant for `name`, searching on one thread: games run one to a core.
+/// The arena's entrant for `name`, searching on one thread: games run one to a core. The
+/// adaptive opponent, `adaptive-v1` or `adaptive-v1@<work>`, plays with step limits only
+/// ([`Entrant::Adaptive`]), against `APP_OPPONENT`'s family at the same work for a paired
+/// comparison (`docs/ai-plan.md`).
 fn entrant(name: &str) -> Result<Entrant, String> {
+    if let Some(work) = vellum_search::adaptive_work(name) {
+        return Ok(Entrant::Adaptive(Settings {
+            family: vellum_search::APP_OPPONENT,
+            work,
+            threads: 1,
+            miniature: None,
+        }));
+    }
     if vellum_search::find_agent(name)?.is_some() {
         return Ok(Entrant::Fixed(name.to_owned()));
     }

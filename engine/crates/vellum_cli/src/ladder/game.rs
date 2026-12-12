@@ -176,6 +176,9 @@ fn build(
         Entrant::Search(settings) => Ok(Box::new(Widening::new(LongSearch::<Small>::resumed(
             t, *settings, seed, from,
         )))),
+        Entrant::Adaptive(settings) => Ok(Box::new(Widening::new(
+            LongSearch::<Small>::resumed(t, *settings, seed, from).adaptive(None),
+        ))),
         Entrant::Fixed(name) => {
             let info =
                 vellum_search::agent(name).ok_or_else(|| format!("no agent is named {name:?}"))?;

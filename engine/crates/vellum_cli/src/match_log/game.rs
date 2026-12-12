@@ -50,6 +50,11 @@ pub enum Entrant {
     Search(Settings),
     /// An agent of the registry that does not search, by name.
     Fixed(String),
+    /// The adaptive opponent ([`vellum_search::ADAPTIVE`]) of these settings, the work being
+    /// the effort slider's: the same classes, allowances and escalation as the app's, with
+    /// step limits only and no clock, so that a seed reproduces its games
+    /// ([`LongSearch::adaptive`](vellum_search::LongSearch::adaptive)).
+    Adaptive(Settings),
 }
 
 impl Entrant {
@@ -58,13 +63,14 @@ impl Entrant {
         match self {
             Entrant::Search(s) => format!("{}@{}", s.family, super::rung_name(s.work)),
             Entrant::Fixed(name) => name.clone(),
+            Entrant::Adaptive(s) => format!("{}@{}", vellum_search::ADAPTIVE, super::rung_name(s.work)),
         }
     }
 
     /// A search's budget, in engine steps a decision.
     pub fn budget(&self) -> Option<u64> {
         match self {
-            Entrant::Search(s) => Some(s.work),
+            Entrant::Search(s) | Entrant::Adaptive(s) => Some(s.work),
             Entrant::Fixed(_) => None,
         }
     }
@@ -279,7 +285,7 @@ fn seat(t: &GameTable, g: &Game<'_>, build: &Build<'_>) -> Result<Vec<Seated>, S
             agent: build(t, e, seed, start)?,
             own: AgentDecision(0),
             seat: players.len() as u8,
-            search: matches!(e, Entrant::Search(_)).then_some(Progress {
+            search: matches!(e, Entrant::Search(_) | Entrant::Adaptive(_)).then_some(Progress {
                 from,
                 asked: AgentDecision(0),
             }),

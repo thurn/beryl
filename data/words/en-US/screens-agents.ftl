@@ -13,6 +13,12 @@
 ###   { other-message-id }. Lists and possessives come from the formatter's functions.
 ### - Text that is data (a card's name, a player's name) is a variable, never a message.
 
+# Composed: what a human calls the agent `adaptive-v1`.
+agent-adaptive-v1-title = Adaptive Searcher
+
+# Composed: the one line that helps a human choose the agent `adaptive-v1` as an opponent.
+agent-adaptive-v1-description = Plans its own turn deeply and answers routine moves quickly
+
 # Composed: what a human calls the agent `pimc72-hidden-30m-anchor`.
 agent-pimc72-hidden-30m-anchor-title = Deep Searcher
 
