@@ -129,6 +129,10 @@ pub struct AbilityFacts {
     /// a cost and effect its Oracle text does not write out.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub level_up: bool,
+    /// "Saddle N" or "Station" (CR 702.171a, CR 702.184a): an ability an oracle names by its
+    /// keyword, whose cost crew's or a plain tap's would otherwise read as.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tap_keyword: Option<String>,
     /// A cycling ability that draws a card (CR 702.29a).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub cycling: bool,
@@ -475,6 +479,10 @@ fn ability_facts(index: String, face: &Face, ability: &Ability) -> AbilityFacts 
             .replacement()
             .is_some_and(|r| matches!(r.rewrite, vellum_card::Rewrite::EnterAsCopy { .. })),
         level_up: ability.is_level_up(),
+        tap_keyword: match ability.saddle_value() {
+            Some(n) => Some(format!("Saddle {n}")),
+            None => ability.is_station().then(|| "Station".to_owned()),
+        },
         cycling: ability.is_cycling() && ability.typecycling_filter().is_none(),
         special_action: if ability.is_plot() {
             Some("Plot")

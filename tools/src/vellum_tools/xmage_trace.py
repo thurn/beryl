@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 FORCED_ASKED = ("Mode", "Target", "TargetCount", "X")
 FORCED_COSTS = (
     "crew",
+    "saddle",
+    "station",
     "waterbend",
     "exile-cost",
     "exile-other-cost",
