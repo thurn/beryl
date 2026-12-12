@@ -23,6 +23,7 @@ pub use table::TableStory;
 
 /// Inputs for a settings sheet story, with omitted controls taking the app defaults.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[allow(clippy::struct_excessive_bools)] // Each is one independent switch the story sets.
 pub struct SettingsStory {
     pub scale: Option<f32>,
     pub screen: Option<String>,

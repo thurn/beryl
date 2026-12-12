@@ -131,6 +131,7 @@ pub(super) enum Placement {
 
 /// App inputs available to mounts. Each feature receives only the inputs it reads.
 #[derive(Clone, Copy)]
+#[allow(clippy::struct_excessive_bools)] // Each is one independent input flag.
 pub(super) struct ViewInputs<'a> {
     pub drag_threshold: f32,
     pub screen: Screen,
