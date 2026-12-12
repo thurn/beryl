@@ -307,7 +307,7 @@ fn pick_deck(lobby: &mut Lobby, effects: &mut Effects<'_>, at: u16) -> bool {
             send(lobby, effects, LobbyChange::AiDeck { name });
         }
         DeckPanel::Saved => load_deck(lobby, effects, saved.deck.clone()),
-        _ => return false,
+        DeckPanel::Paste => return false,
     }
     true
 }

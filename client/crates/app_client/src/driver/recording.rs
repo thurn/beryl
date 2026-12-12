@@ -434,10 +434,11 @@ impl Responses {
     }
 }
 
-/// The reply a recorded answer `value` to the command `name` stands for, for every command
-/// whose answer the client reads no more of than whether it failed.
+/// Decode the recorded response for commands whose replies do not advance play.
 fn reply(name: &str, value: &Value) -> Result<Reply, String> {
     Ok(match name {
+        ipc::DECK_LIST => Reply::DeckList(Ok(Vec::<ipc::decks::SavedDeck>::deserialize(value)
+            .map_err(|error| format!("invalid recorded deck list: {error}"))?)),
         ipc::TABLE_SAVED => Reply::TableSaved(Ok(Vec::<SavedTable>::deserialize(value)
             .map_err(|error| format!("the recorded `table_saved` answer is not one: {error}"))?)),
         ipc::TABLE_HOST | ipc::TABLE_JOIN | ipc::TABLE_RESUME => Reply::TableOpen(

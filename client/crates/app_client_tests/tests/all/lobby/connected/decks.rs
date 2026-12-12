@@ -69,7 +69,7 @@ fn reviewing_the_other_seats_deck_does_not_load_it_into_the_players_seat() {
 }
 
 #[test]
-fn a_long_list_can_be_corrected_above_the_phone_keyboard_and_resubmitted() {
+fn a_long_list_can_be_corrected_above_the_keyboard_and_resubmitted() {
     let mut client = connected(lobby(false));
     choose(&mut client, "Change");
     client.handle(Input::Reply(Reply::DeckList(Ok(vec![]))));
@@ -118,7 +118,10 @@ fn a_long_list_can_be_corrected_above_the_phone_keyboard_and_resubmitted() {
         text: Some(corrected.clone()),
         cod: None,
     });
-    assert_eq!(commands(&mut client), [request.clone()]);
+    assert_eq!(
+        commands(&mut client).as_slice(),
+        std::slice::from_ref(&request)
+    );
     client.handle(Input::Reply(Reply::DeckImport(Err(SessionError::Io {
         reason: Msg::literal("The library is busy."),
     }))));
