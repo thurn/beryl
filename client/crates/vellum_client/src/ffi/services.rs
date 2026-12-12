@@ -6,7 +6,6 @@
 
 use std::cell::RefCell;
 use std::ffi::{CString, c_char};
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 use std::path::Path;
 
 use app_client::settings::WindowMode;
