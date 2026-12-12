@@ -7416,11 +7416,19 @@ assumptions in its module's `//!` header.
   hub record made by a release that contained the change.
 
 Without `--snapshot`, a verb reads the newest file in `$IGNITE_HOME/sim/`.
-`--jobs N` runs N simulations at once, one thread each. A run on a real snapshot
-takes minutes of CPU, so it goes through the batch class:
+`--jobs N` runs N simulations at once, one thread each. A run goes through the
+batch class:
 `ignite run --class batch -- cargo run --release -p ignite_sim -- <args>`. Runs
 are deterministic: the same snapshot, scenario and seed give the same report,
 whatever `--jobs` is.
+
+`--fast` models each family's checks as at most eight cost buckets instead of
+one by one: the two-week snapshot to 2026-12-10 has 286,350 checks, which become
+648 units. A bucket runs all its members at once, so a gate budget is spent in
+coarser steps, and nothing can be learned about a single check
+(`ablate --checks` refuses `--fast`). With it, one seed of the whole two-week
+window replays in about 23 seconds on jarvis; without it, in about 20 minutes.
+The module header of `ignite_sim::snapshot::buckets` lists what it simplifies.
 
 ### What the simulator is for, and its limits
 

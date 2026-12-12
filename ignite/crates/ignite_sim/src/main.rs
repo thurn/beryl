@@ -113,6 +113,11 @@ struct Common {
     /// most, one per available core.
     #[arg(long)]
     jobs: Option<usize>,
+    /// Fast mode: models each family's checks as a few cost buckets instead of one by one
+    /// (`snapshot::buckets` says what that simplifies). Runs in seconds rather than minutes,
+    /// but answers nothing about a single check.
+    #[arg(long)]
+    fast: bool,
 }
 
 impl Common {
@@ -127,7 +132,15 @@ impl Common {
             Some(path) => path.clone(),
             None => batch::default_snapshot()?,
         };
-        Ok(Snapshot::open(&path)?)
+        let mut snapshot = Snapshot::open(&path)?;
+        if self.fast {
+            let done = ignite_sim::snapshot::buckets::bucket(&mut snapshot);
+            eprintln!(
+                "fast mode: {} checks modelled as {} units",
+                done.checks, done.units
+            );
+        }
+        Ok(snapshot)
     }
 
     /// `scenario` with `--seeds` applied.
@@ -301,6 +314,9 @@ fn ablate(
     sets: &[String],
     checks: Option<String>,
 ) -> Result<(), Box<dyn Error>> {
+    if common.fast && checks.is_some() {
+        return Err("`--checks` asks about single checks, which `--fast` does not model".into());
+    }
     let snapshot = common.snapshot()?;
     let base = common.seeded(Scenario::load(path, sets)?);
     let what = match checks {

@@ -5,6 +5,7 @@
 //! Times are UTC RFC 3339 text in the file ([`Timestamp`]). Lists and maps are JSON text, and
 //! flags are 0 or 1. No ticket title, body, comment text or command output is held.
 
+pub mod buckets;
 mod read;
 pub mod schema;
 mod write;
