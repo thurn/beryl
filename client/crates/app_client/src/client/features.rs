@@ -48,6 +48,7 @@ use game_hud::hud::{
     notices::NoticeFloats, piles::PileCounts,
 };
 pub use inspect::{FeatureInfo, composed_features, registered_features};
+mod gallery_view;
 mod manual;
 mod playground;
 mod settings_sheet;
@@ -514,6 +515,7 @@ impl Client {
     pub(super) fn feature_field_changed(&mut self, change: FieldChange) {
         match change.name.as_str() {
             start::SEED => self.update_start(&start::Message::Seed(change.text)),
+            gallery::SEARCH => self.update_gallery(&gallery::Message::Filter(change.text)),
             testing::FILTER => self.update_testing(&testing::Message::Filter(change.text)),
             testing::CARD => self.update_testing(&testing::Message::Card(change.text)),
             bug_report::DESCRIPTION => {
@@ -598,29 +600,6 @@ impl Mounted for GameLog {
                 client.features.sheet.is_some() && client.change_sheet(None)
             }
         }
-    }
-}
-
-impl Mounted for GalleryScreen {
-    fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
-        Some(features.slot::<Self>().view(gallery::Inputs {
-            window: inputs.window,
-            words: inputs.hud.words.clone(),
-            layout: inputs.hud.data.flat.gallery,
-            arrangement: inputs.profile.data().gallery_arrangement,
-        }))
-    }
-
-    fn command(_: &mut Client, command: Self::Command) {
-        match command {}
-    }
-
-    fn request(client: &mut Client, request: Self::Request) -> bool {
-        match request {
-            gallery::Request::Open(name) => client.select_story(&name),
-            gallery::Request::Restart => client.restart_story(),
-        }
-        true
     }
 }
 

@@ -8,6 +8,7 @@ pub mod gallery;
 pub mod settings;
 pub mod start;
 pub mod testing;
+pub mod tools;
 
 pub use game_manual::screens::table_entries::{
     EntryMode, INVITE, NAME, TableEntries, could_not_open,

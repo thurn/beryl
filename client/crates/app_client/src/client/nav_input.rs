@@ -210,7 +210,7 @@ impl Client {
             return "sheet";
         }
         match self.features.screen {
-            Screen::Start if self.menu_location().is_some() => kit_scene::rebinds::GLOBAL,
+            _ if self.menu_page().is_some() => kit_scene::rebinds::GLOBAL,
             Screen::Start | Screen::Gallery => "start",
             Screen::Testing => "testing",
             Screen::Game if self.features.dock_over(self.session) => "testing",
@@ -391,14 +391,6 @@ impl Client {
             && let Some(action) = self.layer.close_press(open)
         {
             return Some(KeyResponse::Action(action));
-        }
-        if self.features.sheet.is_none()
-            && self.features.opened_from_tools()
-            && matches!(self.features.screen, Screen::Gallery | Screen::Testing)
-        {
-            return Some(KeyResponse::Action(Action::new(
-                app_screens::screens::start::Message::Open(Screen::Start),
-            )));
         }
         if self.menu_location().is_some() {
             use app_screens::screens::start::{Message, menu::MenuAction};

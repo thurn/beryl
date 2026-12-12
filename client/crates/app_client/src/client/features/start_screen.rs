@@ -1,9 +1,13 @@
 //! Mounts the start screen and carries out the commands and requests of its new-game form.
 
 use app_screens::failure::Failure;
-use app_screens::screens::Screen;
 use app_screens::screens::analytics::Message as AnalyticsMessage;
 use app_screens::screens::start::{self, StartScreen};
+use app_screens::screens::{
+    Screen,
+    start::menu::{MenuAction, Page},
+    tools::Tool,
+};
 use kit_ui::element::Element;
 
 use super::{Client, Features, Mounted, SessionCommand, ViewInputs};
@@ -22,12 +26,12 @@ impl Client {
 }
 
 impl Features {
-    /// Gallery and Testing can also open outside the start menu. Only a
-    /// visit from its directory should offer a way back to that page.
-    pub(in crate::client) fn opened_from_tools(&self) -> bool {
-        self.menu
-            .as_ref()
-            .is_some_and(|menu| menu.page == start::menu::Page::DeveloperTools)
+    /// Direct launches of Gallery and Testing keep their standalone layout.
+    pub(in crate::client) fn tool(&self) -> Option<Tool> {
+        match self.menu.as_ref()?.page {
+            Page::Tool(tool) => Some(tool),
+            _ => None,
+        }
     }
 
     /// The start screen's new-game form as the player has set it.
@@ -89,7 +93,22 @@ impl Mounted for StartScreen {
             }
             start::Request::Menu(action) => client.navigate_menu(action),
             start::Request::Open(screen) => {
-                client.features.screen = screen;
+                if client.menu_page() == Some(Page::DeveloperTools) {
+                    let tool = match screen {
+                        Screen::Gallery => Some(Tool::Stories),
+                        Screen::Testing => Some(Tool::Scenarios),
+                        _ => None,
+                    };
+                    if let Some(tool) = tool {
+                        return client.navigate_menu(MenuAction::Visit(Page::Tool(tool)));
+                    }
+                }
+                // A game that covered a tool returns to the same route. The
+                // menu retained the selected control and its scroll position.
+                client.features.screen = match (screen, client.features.tool()) {
+                    (Screen::Start, Some(tool)) => tool.screen(),
+                    _ => screen,
+                };
                 client.change_sheet(None)
             }
             start::Request::AwaitGame => {

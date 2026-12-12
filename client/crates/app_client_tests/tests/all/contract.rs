@@ -301,6 +301,9 @@ mod milestone_three {
                 Screen::Gallery => screens::gallery::GalleryScreen::view(
                     &screens::gallery::State::default(),
                     screens::gallery::Inputs {
+                        tool: None,
+                        compact: input.profile.screen_column().is_some(),
+                        search: FieldState::default(),
                         window: input.window,
                         words: input.words.clone(),
                         layout: input.data.flat.gallery,
@@ -310,7 +313,7 @@ mod milestone_three {
                 Screen::Testing => testing::TestingScreen::view(
                     &testing::State::default(),
                     testing::Inputs {
-                        from_tools: false,
+                        tool: None,
                         window: input.window,
                         words: input.words.clone(),
                         column: input.profile.screen_column(),

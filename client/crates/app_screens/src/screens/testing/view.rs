@@ -28,12 +28,6 @@ pub const RECORDINGS: &str = "recordings";
 /// The name of the playground's list: the card found, then its examples.
 pub const PLAYGROUND: &str = "playground";
 
-fn back_to_tools(words: &Words) -> Element {
-    button(&words.format(&Msg::screen_back())).on_press(crate::screens::start::Message::Open(
-        crate::screens::Screen::Start,
-    ))
-}
-
 /// What the flat layer shows on the screen.
 #[must_use]
 pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
@@ -44,7 +38,6 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
         .clone_into(&mut state.placeholder);
     let query = input.words.lower(&testing.filter);
     let layout = input.column;
-    let back = input.from_tools.then(|| back_to_tools(&input.words));
     let filter = field(FILTER, &state).grow(1.0);
     let rows = (testing.recordings.iter())
         .enumerate()
@@ -94,7 +87,6 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
         let content = column()
             .name("testing column")
             .gap(space::L)
-            .children(back)
             .child(header)
             .child(filter)
             .child(rows)
@@ -111,8 +103,7 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
         .align_items(Align::Center)
         .child(text(&scenarios).style(type_style::TITLE))
         .child(filter)
-        .child(seat_toggle(&input.words, testing.seat))
-        .children(back);
+        .child(seat_toggle(&input.words, testing.seat));
     whole_window(
         input.window.size,
         padded_column(input.window.safe_area)

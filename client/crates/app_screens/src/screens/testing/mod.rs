@@ -3,6 +3,7 @@
 //! while one is played (`dock`).
 
 pub mod dock;
+mod menu;
 pub mod playground;
 mod view;
 
@@ -26,6 +27,9 @@ pub struct TestingScreen;
 pub struct State {
     pub recordings: Vec<String>,
     stories: Arc<[String]>,
+    selected: Option<String>,
+    played: Option<u16>,
+    no_match: bool,
     seat: Side,
     filter: String,
     /// What the card field holds.
@@ -41,6 +45,9 @@ impl Default for State {
         Self {
             recordings: Vec::new(),
             stories: Arc::default(),
+            selected: None,
+            played: None,
+            no_match: false,
             seat: Side::YOU,
             filter: String::new(),
             card: String::new(),
@@ -52,6 +59,8 @@ impl Default for State {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Message {
+    Select(String),
+    ReplaySelected(String),
     Recordings(Vec<String>),
     Stories(Arc<[String]>),
     Story(String),
@@ -76,6 +85,7 @@ pub enum Message {
 }
 
 pub enum Request {
+    Details,
     Replay {
         name: String,
         seat: Side,
@@ -91,7 +101,7 @@ pub enum Request {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Inputs {
-    pub from_tools: bool,
+    pub tool: Option<super::tools::Tool>,
     pub window: Window,
     /// Turns the screen's messages into text.
     pub words: Words,
@@ -117,6 +127,22 @@ impl Feature for TestingScreen {
     ) -> bool {
         match message {
             Message::Recordings(names) => state.recordings.clone_from(names),
+            Message::Select(name) => {
+                if !state.recordings.contains(name) {
+                    return false;
+                }
+                state.selected = Some(name.clone());
+                context.request(Request::Details);
+            }
+            Message::ReplaySelected(name) => {
+                if state.selected.as_ref() == Some(name) && state.recordings.contains(name) {
+                    context.request(Request::Replay {
+                        name: name.clone(),
+                        seat: state.seat,
+                    });
+                }
+                return false;
+            }
             Message::Stories(names) => state.stories = Arc::clone(names),
             Message::Story(name) => {
                 if state.stories.contains(name) {
@@ -128,12 +154,15 @@ impl Feature for TestingScreen {
             Message::Filter(text) => state.filter.clone_from(text),
             Message::Card(text) => {
                 state.card.clone_from(text);
+                state.found = None;
+                state.no_match = false;
                 context.request(Request::Find(text.clone()));
             }
             Message::Found { text, card } => {
                 if *text != state.card {
                     return false;
                 }
+                state.no_match = card.is_none();
                 state.found.clone_from(card);
             }
             Message::Pick => {
@@ -142,13 +171,18 @@ impl Feature for TestingScreen {
                 };
                 context.request(Request::Examples(card.clone()));
                 state.examples = None;
+                state.played = None;
             }
             Message::Examples(examples) => state.examples = Some(examples.clone()),
             Message::Play(index) => {
-                if let Some(Ok(card)) = &state.examples {
+                if let Some(Ok(card)) = &state.examples
+                    && usize::from(*index) < card.examples.len()
+                {
+                    state.played = Some(*index);
                     context.request(Request::Play(card.clone(), *index));
+                } else {
+                    return false;
                 }
-                return false;
             }
             Message::Replay { recording } => {
                 if let Some(name) = state.recordings.get(usize::from(*recording)) {
@@ -168,6 +202,9 @@ impl Feature for TestingScreen {
     }
 
     fn view(state: &State, inputs: Inputs) -> Element {
+        if let Some(tool) = inputs.tool {
+            return menu::view(state, &inputs, tool);
+        }
         view::testing(state, &inputs)
     }
 }

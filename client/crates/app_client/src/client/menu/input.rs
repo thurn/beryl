@@ -80,7 +80,7 @@ impl Client {
     // Local tool bindings take precedence over global navigation. Other
     // Start bindings, including the old Play action, stay out of the menu.
     fn tool_shortcuts_active(&self) -> bool {
-        self.features.opened_from_tools()
+        self.menu_page() == Some(super::Page::DeveloperTools)
             && self.features.sheet.is_none()
             && !self.layer.menu_open()
     }

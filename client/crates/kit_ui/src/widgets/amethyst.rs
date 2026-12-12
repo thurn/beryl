@@ -155,6 +155,18 @@ impl Card {
     /// navigation rings inside the clip.
     #[must_use]
     pub fn assemble(self, header: Element, body: Element, footer: Option<Element>) -> Element {
+        self.assemble_named("start", header, body, footer)
+    }
+
+    /// The menu card keeps the screen's own semantic name on other routes.
+    #[must_use]
+    pub fn assemble_named(
+        self,
+        name: &str,
+        header: Element,
+        body: Element,
+        footer: Option<Element>,
+    ) -> Element {
         fn has_popup(element: &Element) -> bool {
             element.style.surface == Some(MenuSurface::Popup)
                 || element.children.iter().any(has_popup)
@@ -185,7 +197,7 @@ impl Card {
             .children(footer.map(|element| element.name(FOOTER).shrink(0.0)));
         let safe = self.window.safe_area;
         let mut root = column()
-            .name("start")
+            .name(name)
             .background([0; 4])
             .border(([0; 4], 0.0))
             .align_items(Align::Center)

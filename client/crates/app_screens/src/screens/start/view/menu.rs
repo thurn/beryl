@@ -59,7 +59,7 @@ pub(super) fn view(page: Page, state: &State, input: &Inputs) -> Element {
         Page::Multiplayer => super::multiplayer::tables(card, input),
         Page::TableForm(mode) => super::multiplayer::form(card, input, mode),
         Page::About => about::view(card, input, link(Page::DeveloperTools)),
-        Page::DeveloperTools => about::tools(card, input),
+        Page::DeveloperTools | Page::Tool(_) => about::tools(card, input),
     };
     let close = icon_button(icons::CLOSE, &words.format(&Msg::screen_close()))
         .enabled(!state.dealing())

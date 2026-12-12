@@ -363,7 +363,9 @@ impl Client {
     }
 
     fn story_visible(&self) -> bool {
-        self.features.screen == Screen::Gallery && self.features.sheet.is_none()
+        self.features.screen == Screen::Gallery
+            && self.features.sheet.is_none()
+            && self.features.tool() != Some(app_screens::screens::tools::Tool::Stories)
     }
 
     pub(super) fn story_moving(&self) -> bool {

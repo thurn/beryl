@@ -142,8 +142,8 @@ impl Client {
         self.features
             .menu
             .as_ref()
-            .filter(|_| {
-                self.features.screen == Screen::Start
+            .filter(|menu| {
+                self.features.screen == menu.page.screen()
                     || self.features.sheet == Some(app_screens::screens::Sheet::Analytics)
             })
             .map(|menu| menu.page)
@@ -222,14 +222,17 @@ impl Client {
         };
         match action {
             MenuAction::Visit(page) => {
-                if !matches!(
-                    (parent, page),
-                    (
-                        Page::Home,
-                        Page::SinglePlayer | Page::Multiplayer | Page::About
-                    ) | (Page::Multiplayer, Page::TableForm(_))
-                        | (Page::About, Page::DeveloperTools)
-                ) {
+                let tool = matches!(page, Page::Tool(tool) if tool.opens_from(parent));
+                if !tool
+                    && !matches!(
+                        (parent, page),
+                        (
+                            Page::Home,
+                            Page::SinglePlayer | Page::Multiplayer | Page::About
+                        ) | (Page::Multiplayer, Page::TableForm(_))
+                            | (Page::About, Page::DeveloperTools)
+                    )
+                {
                     return false;
                 }
                 menu.parents.push((parent, menu.position(&self.layer)));
@@ -243,6 +246,7 @@ impl Client {
             }
             MenuAction::Preview | MenuAction::Quit => unreachable!(),
         }
+        self.features.screen = menu.page.screen();
         let entry = match (parent, menu.page) {
             (_, Page::TableForm(EntryMode::Host)) => EntryMessage::Host,
             (_, Page::TableForm(EntryMode::Join)) => EntryMessage::Join,

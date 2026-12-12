@@ -1561,7 +1561,10 @@ recordings do not show them.
   prevention lasts. No recording shows Maze of Ith.
 - **About and Developer Tools.** About shows the build, credits and licenses in
   a scrolling menu page. Developer Tools opens the Gallery, offers Testing when
-  recordings are available and exports bug reports when the player asks.
+  recordings are available and exports bug reports when the player asks. A story
+  opens in a fitted preview. Testing opens a recording before choosing a seat or
+  starting playback. The playground lists examples for the card a player
+  chooses. Back restores the previous list and its filter.
 - **An ability with no source on the battlefield.** It emerges from the pile its
   source lies in, and appears on the stack when it has no source. No trigger
   from a graveyard is seen.

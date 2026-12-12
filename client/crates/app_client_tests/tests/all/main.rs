@@ -106,6 +106,7 @@ mod start_effort;
 mod table;
 mod testing_screen;
 mod text_field;
+mod tools;
 mod touch;
 mod tray_slider;
 mod unit;

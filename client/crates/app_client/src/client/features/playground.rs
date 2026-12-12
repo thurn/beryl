@@ -18,6 +18,7 @@ use vellum_protocol::protocol::Side;
 
 use super::{Client, Features, Mounted, Screen, SessionCommand, ViewInputs, update};
 use crate::command::Request;
+use app_screens::screens::tools::Tool;
 
 impl Client {
     pub(in crate::client) fn update_dock(&mut self, message: &dock::Message) -> bool {
@@ -49,9 +50,9 @@ pub(super) fn keys(client: &mut Client, pressed: Pressed) -> Option<KeyResponse<
 
 impl Mounted for TestingScreen {
     fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
-        let from_tools = features.opened_from_tools();
+        let tool = features.tool();
         Some(features.slot::<Self>().view(testing::Inputs {
-            from_tools,
+            tool,
             window: inputs.window,
             words: inputs.hud.words.clone(),
             column: inputs.profile.screen_column(),
@@ -66,6 +67,7 @@ impl Mounted for TestingScreen {
 
     fn request(client: &mut Client, request: Self::Request) -> bool {
         match request {
+            testing::Request::Details => client.navigate_menu(Tool::Recording.visit()),
             testing::Request::Replay { name, seat } => {
                 client.requests.push_back(Request::Replay { name, seat });
                 client.features.screen = Screen::Game;
@@ -81,7 +83,8 @@ impl Mounted for TestingScreen {
             }
             testing::Request::Examples(card) => {
                 (client.commands).push_back(SessionCommand::PlaygroundExamples(card));
-                false
+                client.features.tool() == Some(Tool::Playground)
+                    && client.navigate_menu(Tool::Examples.visit())
             }
             testing::Request::Play(card, index) => {
                 client.update_dock(&dock::Message::Play(card, index))

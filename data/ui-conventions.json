@@ -3348,7 +3348,7 @@
     {
       "kind": "not-seen",
       "name": "About and Developer Tools",
-      "rule": "About shows the build, credits and licenses in a scrolling menu page. Developer Tools opens the Gallery, offers Testing when recordings are available and exports bug reports when the player asks."
+      "rule": "About shows the build, credits and licenses in a scrolling menu page. Developer Tools opens the Gallery, offers Testing when recordings are available and exports bug reports when the player asks. A story opens in a fitted preview. Testing opens a recording before choosing a seat or starting playback. The playground lists examples for the card a player chooses. Back restores the previous list and its filter."
     },
     {
       "kind": "not-seen",

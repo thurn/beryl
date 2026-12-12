@@ -1,5 +1,9 @@
 //! Browses the stories the host provides and reserves a pane for the selected scene.
 
+mod menu;
+
+use super::tools::Tool;
+use kit_ui::widgets::FieldState;
 use std::convert::Infallible;
 use std::sync::Arc;
 
@@ -13,12 +17,16 @@ use kit_ui::element::{Align, Element, Justify, column, row, text};
 use kit_ui::widgets::{button, list, screen::whole_window};
 use vellum_messages::Msg;
 
+pub const SEARCH: &str = "story search";
 pub const PREVIEW: &str = "Story preview";
 
 pub struct GalleryScreen;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Inputs {
+    pub tool: Option<Tool>,
+    pub compact: bool,
+    pub search: FieldState,
     pub window: Window,
     /// Turns the screen's messages into text.
     pub words: Words,
@@ -34,6 +42,7 @@ pub struct Story {
 
 #[derive(Debug, Default)]
 pub struct State {
+    filter: String,
     stories: Arc<[Story]>,
     selected: Option<String>,
     details: Option<String>,
@@ -42,6 +51,8 @@ pub struct State {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Message {
+    Filter(String),
+    Preview(String),
     Stories(Arc<[Story]>),
     Open(String),
     Details { text: String, timed: bool },
@@ -49,6 +60,7 @@ pub enum Message {
 }
 
 pub enum Request {
+    Preview(String),
     Open(String),
     Restart,
 }
@@ -69,6 +81,16 @@ impl Feature for GalleryScreen {
         context: &mut Context<'_, Infallible, Request>,
     ) -> bool {
         match message {
+            Message::Filter(text) => state.filter.clone_from(text),
+            Message::Preview(name) => {
+                if !state.stories.iter().any(|story| &story.name == name) {
+                    return false;
+                }
+                state.selected = Some(name.clone());
+                state.details = None;
+                state.timed = false;
+                context.request(Request::Preview(name.clone()));
+            }
             Message::Stories(stories) => {
                 state.stories = Arc::clone(stories);
                 if state
@@ -84,6 +106,7 @@ impl Feature for GalleryScreen {
                     .or_else(|| stories.first())
                     .map(|story| story.name.clone());
                 state.details = None;
+                state.timed = false;
                 if let Some(name) = &state.selected {
                     context.request(Request::Open(name.clone()));
                 }
@@ -106,15 +129,17 @@ impl Feature for GalleryScreen {
         inputs.clone()
     }
 
-    fn view(
-        state: &State,
-        Inputs {
+    fn view(state: &State, input: Inputs) -> Element {
+        if let Some(tool) = input.tool {
+            return menu::view(state, input, tool);
+        }
+        let Inputs {
             window,
             words,
             layout,
             arrangement,
-        }: Inputs,
-    ) -> Element {
+            ..
+        } = input;
         let stories = words.format(&Msg::screen_stories());
         let catalog = list(&stories, story_rows(state, layout.row_height))
             .min_height(0.0)

@@ -1,6 +1,7 @@
 //! Destinations inside the start screen. The client owns the return path. Form
 //! edits stay in their feature slots for the lifetime of the visit.
 
+use crate::screens::{Screen, tools::Tool};
 use game_manual::screens::table_entries::EntryMode;
 use vellum_messages::Msg;
 
@@ -20,9 +21,20 @@ pub enum Page {
     TableForm(EntryMode),
     About,
     DeveloperTools,
+    Tool(Tool),
 }
 
 impl Page {
+    /// Tools reuse the menu navigation stack while keeping their public routes.
+    #[must_use]
+    pub fn screen(self) -> Screen {
+        if let Self::Tool(tool) = self {
+            tool.screen()
+        } else {
+            Screen::Start
+        }
+    }
+
     /// The same message names the button on the parent and the page it opens.
     #[must_use]
     pub fn title(self) -> Msg {
@@ -34,6 +46,7 @@ impl Page {
             Self::TableForm(EntryMode::Join) => Msg::table_entry_join_table(),
             Self::About => Msg::screen_about(),
             Self::DeveloperTools => Msg::screen_developer_tools(),
+            Self::Tool(tool) => tool.title(),
         }
     }
 }
