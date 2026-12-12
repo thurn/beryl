@@ -12,7 +12,9 @@ use crate::beat::Laid;
 use crate::named_curve;
 use crate::verbs::{self, Interval};
 use game_table::table::lifted::Look;
-use game_table::table::{Group, HandFits, NameIds, PileRules, Placement, Rest, Table, Zones};
+use game_table::table::{
+    Group, HandFits, NameIds, PileRules, PileShown, Placement, Rest, Table, Zones,
+};
 use kit_base::pose::{Curve, Pose, Segment};
 use kit_space::motion::Track;
 
@@ -360,6 +362,15 @@ impl<'a> Motion<'a> {
             self.groups.resize(end, None);
         }
         for (group, _) in placed {
+            // A pile's count and top card are kept with its resting places. Without this the
+            // table's pile records stay as the script began, and a pile that a step changed
+            // but that ends as the final view has it (`place_reusing` copies such a group)
+            // keeps its old count: a library drawn down to nothing was drawn as a pile of
+            // three, a black card, since its top card had already gone.
+            if let Group::Pile { side, zone } = Group::ALL[group] {
+                let index = PileShown::index(side, zone);
+                self.rests.piles[index] = self.fresh.piles[index];
+            }
             for &slot in &self.next[group] {
                 let index = usize::from(slot.0);
                 debug_assert!(

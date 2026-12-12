@@ -34,6 +34,9 @@ pub(super) fn difference(a: &Placement, b: &Placement) -> Option<String> {
             a.abilities, b.abilities
         ));
     }
+    if a.piles != b.piles {
+        return Some(format!("the piles are {:?}, not {:?}", a.piles, b.piles));
+    }
     (0..a.rests.len().max(b.rests.len())).find_map(|slot| {
         let (a, b) = (
             a.rests.get(slot).copied().flatten(),
