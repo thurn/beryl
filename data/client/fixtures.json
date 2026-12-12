@@ -626,7 +626,7 @@
     },
     {
       "name": "late-game",
-      "seed": 1,
+      "seed": 2,
       "decks": ["legacy-jeskai-control", "legacy-jeskai-control"],
       "agents": ["greedy", "greedy"],
       "until": "first priority decision for seat 0 from turn 16"
