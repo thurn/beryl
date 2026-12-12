@@ -1,6 +1,8 @@
 //! A single frame cannot show whether changing a setting kept the right
 //! scroll position, closed its list or saved an independent host preference.
 
+mod preferences;
+
 use super::amethyst::home;
 use super::flat_layer::find;
 use app_client::command::Request;

@@ -51,6 +51,7 @@ pub enum Dropdown {
     Resolution,
     FontScale,
     ReduceMotion,
+    Language,
 }
 
 /// A setting whose explanation can be opened.

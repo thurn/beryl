@@ -1,8 +1,10 @@
 //! The main menu shows all settings in one scroll. The page reuses the
 //! sheet's messages so both views save the same values and host requests.
 
+mod preferences;
+
 use super::super::{Dropdown, Info, Inputs, Message, State};
-use super::{audio, compact, gameplay, graphics, input};
+use super::{compact, graphics, input};
 use crate::settings::{
     FontScale, FpsLimit, Graphics, ReduceMotion, RenderScale, Setting, WindowMode,
 };
@@ -30,10 +32,9 @@ pub(super) fn view(state: &State, input: &Inputs) -> Element {
             .children(page.graphics()),
         amethyst::section(icons::GLINT, &title(Msg::screen_section_accessibility()))
             .children(page.accessibility()),
-        amethyst::section(icons::SPEAKER, &title(Msg::screen_tab_audio()))
-            .children(audio::rows(input)),
+        amethyst::section(icons::SPEAKER, &title(Msg::screen_tab_audio())).children(page.audio()),
         amethyst::section(icons::LOCK, &title(Msg::screen_section_language_privacy()))
-            .children(gameplay::privacy(state, input)),
+            .children(page.privacy()),
         amethyst::section(icons::MENU, &title(Msg::screen_tab_input()))
             .children(input::rows(input)),
     ]);
@@ -82,6 +83,7 @@ impl Page<'_> {
         options: impl IntoIterator<Item = (Setting, String)>,
     ) -> Element {
         let (name, info) = match field {
+            Dropdown::Language => (Msg::screen_language(), None),
             Dropdown::Quality => (Msg::screen_quality_level(), Some(Info::Quality)),
             Dropdown::FpsLimit => (Msg::screen_fps_limit(), None),
             Dropdown::Resolution => (Msg::screen_resolution(), Some(Info::Resolution)),
@@ -89,7 +91,14 @@ impl Page<'_> {
             Dropdown::ReduceMotion => (Msg::screen_reduce_motion(), Some(Info::ReduceMotion)),
         };
         let label = self.input.words.format(&name);
-        let card = self.card.beside_info();
+        // A stacked field without a help button can use the whole row.
+        // Its list then covers the section headings behind it on short screens.
+        let full_width = compact(self.input) && info.is_none();
+        let card = if full_width {
+            self.card
+        } else {
+            self.card.beside_info()
+        };
         let rows: Vec<_> = options
             .into_iter()
             .map(|(setting, value)| {
@@ -111,7 +120,12 @@ impl Page<'_> {
             (self.state.dropdown == Some(field)).then_some(&rows),
             Action::new(Message::Dropdown(field)),
         );
-        self.help(&label, card.row(&label, trigger), info)
+        let row = card.row(&label, trigger);
+        if full_width {
+            row
+        } else {
+            self.help(&label, row, info)
+        }
     }
 
     fn gameplay(&self) -> [Element; 4] {

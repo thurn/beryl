@@ -56,15 +56,7 @@ pub(super) fn rows(state: &State, input: &Inputs) -> Vec<Element> {
             Setting::FullControl,
         ),
     ];
-    rows.extend(privacy(state, input));
-    rows
-}
-
-pub(super) fn privacy(state: &State, input: &Inputs) -> Vec<Element> {
-    let settings = input.settings;
-    let words = &input.words;
-    let said = |message: Msg| words.format(&message);
-    let mut rows = language(words, state.languages_open, settings.locale);
+    rows.extend(language(words, state.languages_open, settings.locale));
     rows.push(explained(
         state,
         Info::CrashReports,
@@ -124,7 +116,7 @@ fn language(words: &Words, open: bool, chosen: Locale) -> Vec<Element> {
 
 /// The language's name in that language. Japanese is named in English, because no bundled font
 /// has Japanese characters, which would be drawn as the missing-character glyph.
-fn native(locale: Locale) -> Msg {
+pub(super) fn native(locale: Locale) -> Msg {
     match locale {
         Locale::English => Msg::screen_language_english(),
         Locale::Japanese => Msg::screen_language_japanese(),
