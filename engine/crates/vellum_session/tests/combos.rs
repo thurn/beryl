@@ -320,7 +320,12 @@ fn grim_monolith_with_power_artifact_nets_one_mana_each_time() {
     let end = to_human_or(&mut game, view.clone());
     // Ten iterations leave the pool 10 larger, and the hand holds priority: the 11 colorless
     // mana is the ten the run netted and the one the last tap left over.
-    assert_eq!(pool(&end) - before, 10, "{:?}", end.players.at(Side::YOU).mana);
+    assert_eq!(
+        pool(&end) - before,
+        10,
+        "{:?}",
+        end.players.at(Side::YOU).mana
+    );
     assert!(matches!(end.status, Status::Deciding { .. }));
     let runs = combo_entries(&game);
     assert_eq!(runs.len(), 1);
@@ -342,7 +347,9 @@ fn grim_monolith_with_power_artifact_nets_one_mana_each_time() {
 #[test]
 fn grim_monolith_with_power_artifact_outgrows_a_small_pool() {
     let (mut game, view) = monolith_with_power_artifact();
-    let offer = offer_of(&view, GRIM_MONOLITH).expect("the combo is offered").offer;
+    let offer = offer_of(&view, GRIM_MONOLITH)
+        .expect("the combo is offered")
+        .offer;
     let before = view.players.at(Side::YOU).mana.colorless;
     game.combo(offer, 300).unwrap();
     let end = to_human_or(&mut game, view);
