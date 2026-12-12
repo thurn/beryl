@@ -282,14 +282,6 @@
       "at": "prompt:2",
       "shows": "text \"X = 0\""
     },
-    "Choosing X": {
-      "recording": "choice-x-wide",
-      "at": "prompt:2",
-      "do": [
-        "press button \"+5\""
-      ],
-      "shows": "text \"X = 5\""
-    },
     "Choosing from a revealed hand": {
       "recording": "revealed-hand",
       "at": "prompt:3",
@@ -521,24 +513,22 @@
       "shows": "text \"Exile\""
     },
     "Words: connive's discard": {
-      "recording": "ledger-shredder/a-ledger-shredder-that-died-before-its-trigger-resolved-still-connives-ask-3",
-      "at": "prompt:1",
-      "shows": "Discard a card. (If you discard a nonland card, put a +1/+1 counter on the conniving creature.)"
+      "open": "No test deck plays a connive card since the WU Control decks were deleted, so the recordings pack holds no scenario that shows connive's discard; `just client spec ledger-shredder` still draws it."
     },
     "Words: modular's question": {
-      "recording": "arcbound-ravager/sacrifices-itself-and-modular-still-triggers-ask-2",
-      "at": "prompt:1",
-      "shows": "(Arcbound Ravager) Put +1/+1 counters on target creature?"
+      "open": "No test deck plays a modular card since the WU Control decks were deleted, so the recordings pack holds no scenario for this wording; `just client spec arcbound-ravager` still draws it."
     },
     "Words: playing a hidden card": {
-      "recording": "shelldock-isle/the-hidden-land-is-played-during-its-controllers-turn-3",
-      "at": "prompt:1",
-      "shows": "Select Card to Cast"
+      "open": "No test deck plays a hideaway card since the WU Control decks were deleted, so the recordings pack holds no scenario for this wording; `just client spec shelldock-isle` still draws it."
     },
     "Words: landcycling's search": {
-      "recording": "generous-ent/forestcycling-finds-a-forest-0",
-      "at": "prompt:1",
-      "shows": "(Generous Ent) Search for a Forest card."
+      "open": "No test deck plays a landcycling card since the WU Control decks were deleted, so the recordings pack holds no scenario for this wording; `just client spec generous-ent` still draws it."
+    },
+    "A mulligan's hand": {
+      "recording": "verbs-opening-theirs",
+      "at": "step:4.0.7",
+      "still": false,
+      "shows": "card library.theirs face-down moving covered(4%) faded(25%)"
     }
   }
 }

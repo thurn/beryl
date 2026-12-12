@@ -47,6 +47,14 @@
       "recording": "verbs-cast-theirs",
       "at": "view:3",
       "shows": "region \"Opponent thinking\""
+    },
+    "Choosing X": {
+      "recording": "choice-x-wide",
+      "at": "prompt:2",
+      "do": [
+        "press button \"+5\""
+      ],
+      "shows": "text \"X = 5\""
     }
   }
 }
