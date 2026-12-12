@@ -66,6 +66,22 @@ fixed in the same session. Newest first.
   that ability. Prevention: the checked shift. No test builds a stack of 65
   entries, because only a `Large` game can hold one and no deck produces it.
 
+- **Client tickets that changed a desktop profile could land only on a Mac.**
+  A Linux worker finished a Commander desktop layout change to
+  `data/client/profiles/desktop.json`, and its landing gate ended incomplete,
+  asking for a cached macOS pass of each `client-interface` check whose digest
+  the profile changed. The ticket waited hours for a Mac, and the Mac that took
+  it was over its build-ticket limit and gave it back. The family listed Linux
+  but deferred it, and the daemon's digest gate demanded a pass on every
+  required platform other than the landing machine's own, so dispatch also kept
+  such tickets for a Mac. The digest gate now trusts the landing machine's own
+  run, since tip verification runs the other platforms before `master` moves,
+  and dispatch no longer infers a system from those paths. The guard is
+  `ignite manifest lint`, which fails a family that lists macOS or Linux but not
+  both while requiring itself from its ordinary inputs
+  (`a_family_tying_ordinary_inputs_to_one_system_fails_the_lint`). Fixed in
+  `e65b84e042`.
+
 - **Necrotic Ooze entering with other permanents ended the game with a panic.**
   A four-seat Commander game aborted with "the layers read the amounts of a part
   that has some" when an effect returned several permanents of one player to the
