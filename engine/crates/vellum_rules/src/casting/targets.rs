@@ -130,9 +130,8 @@ impl<L: Layout> Itself<L> {
         }
     }
 
-    /// `entry`, at `place` on the stack, whose targets a resolving effect changes: never its
-    /// own target, while every other entry on the stack, the resolving spell included, may
-    /// be one.
+    /// `entry`, at `place` on the stack, whose targets a resolving effect changes: never its own
+    /// target, while every other entry on the stack, the resolving spell included, may be one.
     pub(crate) fn changing(entry: &StackEntry<L>, place: usize) -> Itself<L> {
         Itself {
             changing: Some(u8::try_from(place).unwrap_or(u8::MAX)),

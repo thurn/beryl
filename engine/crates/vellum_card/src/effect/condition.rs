@@ -208,8 +208,8 @@ pub enum Condition {
     /// designation (see CR 732.1). The Celestus, Brimstone Vandal and Tovolar, Dire Overlord.
     ItIs(super::TimeOfDay),
     /// "As long as this creature is paired with another creature": there is such an object,
-    /// and every one is a creature paired by soulbond ([CR 702.95d]): "A creature can't be
-    /// paired with more than one other creature." Wolfir Silverheart, Silverblade Paladin and
+    /// and every one is a creature paired by soulbond ([CR 702.95d]): "A creature can be
+    /// paired with only one other creature." Wolfir Silverheart, Silverblade Paladin and
     /// Druid's Familiar ask it of themselves, and [`crate::Ability::soulbond`]'s intervening
     /// "if" asks, with [`Condition::Not`], whether its creatures are unpaired.
     ///

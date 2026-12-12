@@ -206,7 +206,8 @@ pub(in crate::derive) fn printed(
     zone: Zone,
 ) -> Option<bool> {
     Some(match filter {
-        Filter::Any => true,
+        // A permanent a position starts with is paired with nothing.
+        Filter::Any | Filter::Unpaired => true,
         Filter::Types(types) => face.types.intersects(types),
         Filter::Supertypes(types) => face.supertypes.intersects(types),
         Filter::SubtypeWord(word) => {
@@ -227,8 +228,6 @@ pub(in crate::derive) fn printed(
         | Filter::WithCounter(_)
         | Filter::Renowned
         | Filter::Commander => false,
-        // A permanent a position starts with is paired with nothing.
-        Filter::Unpaired => true,
         Filter::Token => permanent.token,
         Filter::Named(name) => face.name == name,
         Filter::ManaValueAtMost(value) => face.cost.mana_value() <= value,

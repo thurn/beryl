@@ -66,7 +66,7 @@ impl Ability {
     /// Soulbond's first ability ([CR 702.95a]): "When this creature enters, if you control
     /// both this creature and another creature and both are unpaired, you may pair this
     /// creature with another unpaired creature you control for as long as both remain
-    /// creatures on the battlefield under your control." [`Ability::soulbond_other`] must
+    /// creatures on the battlefield under your control". [`Ability::soulbond_other`] must
     /// follow it on the face, and the keyword line of this one says both. Wolfir Silverheart,
     /// Deadeye Navigator and Druid's Familiar have it.
     ///
@@ -78,9 +78,9 @@ impl Ability {
     }
 
     /// Soulbond's second ability ([CR 702.95a]): "Whenever another creature you control
-    /// enters, if you control both it and this creature and both are unpaired, you may pair
-    /// that creature with this creature for as long as both remain creatures on the
-    /// battlefield under your control." It follows [`Ability::soulbond`], whose keyword line
+    /// enters, if you control both that creature and this one and both are unpaired, you may
+    /// pair that creature with this creature for as long as both remain creatures on the
+    /// battlefield under your control". It follows [`Ability::soulbond`], whose keyword line
     /// says it.
     ///
     /// [CR 702.95a]: https://yawgatog.com/resources/magic-rules/#R70295a

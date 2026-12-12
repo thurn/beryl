@@ -1,6 +1,5 @@
-//! Soulbond ([CR 702.95a](https://yawgatog.com/resources/magic-rules/#R70295a)): "You may pair
-//! this creature with another unpaired creature when either enters. They remain paired for as
-//! long as you control both of them."
+//! Soulbond ([CR 702.95a](https://yawgatog.com/resources/magic-rules/#R70295a)): "Soulbond is
+//! a keyword that represents two triggered abilities."
 
 use vellum_engine::Zone;
 use vellum_scenario::{P0, Scenario};

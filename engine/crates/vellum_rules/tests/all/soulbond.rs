@@ -146,7 +146,7 @@ fn pair_with(g: &mut Game, slot: Slot) {
 
 /// Resolves everything left, declining any pairing question.
 fn resolve_all(g: &mut Game) {
-    while let Some(_) = pair_question(g) {
+    while pair_question(g).is_some() {
         g.pick(Opt::Done);
     }
 }
@@ -384,5 +384,5 @@ fn a_pair_survives_the_move_to_the_large_layout() {
     .unwrap();
     let slot = |s: Slot| <vellum_kernel::Large as vellum_kernel::Layout>::Slot::from(s);
     assert_eq!(large.paired_with(slot(bonder)), Some(slot(bear)));
-    assert_eq!(i64::from(large.power(&g.t, slot(bonder))), 8);
+    assert_eq!(large.power(&g.t, slot(bonder)), 8);
 }

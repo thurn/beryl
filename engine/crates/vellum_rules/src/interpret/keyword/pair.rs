@@ -19,24 +19,24 @@ use crate::interpret::{Outcome, Run, choices};
 use crate::layout::Layout;
 
 /// [`KeywordEffect::Pair`](vellum_card::KeywordEffect::Pair): soulbond's "you may pair this
-/// creature with [`with`]" ([CR 702.95a]): "Soulbond represents two triggered abilities.
-/// “Soulbond” means “When this creature enters, if you control both this creature and another
-/// creature and both are unpaired, you may pair this creature with another unpaired creature
-/// you control for as long as both remain creatures on the battlefield under your control”
-/// and “Whenever another creature you control enters, if you control both it and this creature
-/// and both are unpaired, you may pair that creature with this creature for as long as both
-/// remain creatures on the battlefield under your control.”"
+/// creature with [`with`]" ([CR 702.95a]): "“Soulbond” means “When this creature enters, if you
+/// control both this creature and another creature and both are unpaired, you may pair this
+/// creature with another unpaired creature you control for as long as both remain creatures on
+/// the battlefield under your control” and “Whenever another creature you control enters, if
+/// you control both that creature and this one and both are unpaired, you may pair that
+/// creature with this creature for as long as both remain creatures on the battlefield under
+/// your control.”"
 ///
 /// The controller chooses up to one of the creatures `with` names that is an unpaired creature
 /// they control, as the ability resolves. Nothing is paired if the ability's source, or the
 /// creature chosen, has left the battlefield, stopped being a creature, come under another
-/// player's control or been paired since ([CR 702.95c]): "A creature becomes “paired” with
-/// another creature when the soulbond ability resolves. ... If either creature leaves the
-/// battlefield or is no longer controlled by the controller of the soulbond ability, the
-/// creatures don't become paired." A creature already paired cannot be paired again
-/// ([CR 702.95d]): "A creature can't be paired with more than one other creature." The
-/// layers are refreshed, so that a static ability of either applies at once. The outcome is
-/// the two creatures, or nothing.
+/// player's control or been paired since ([CR 702.95c]): "When the soulbond ability resolves,
+/// if either object that would be paired is no longer a creature, no longer on the
+/// battlefield, or no longer under the control of the player who controls the soulbond
+/// ability, neither object becomes paired." A creature already paired cannot be paired again
+/// ([CR 702.95d]): "A creature can be paired with only one other creature." The layers are
+/// refreshed, so that a static ability of either applies at once. The outcome is the two
+/// creatures, or nothing.
 ///
 /// [CR 702.95a]: https://yawgatog.com/resources/magic-rules/#R70295a
 /// [CR 702.95c]: https://yawgatog.com/resources/magic-rules/#R70295c

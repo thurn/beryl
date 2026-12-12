@@ -24,9 +24,10 @@ impl Ctx {
             // and "you may pair that creature with this creature".
             KeywordEffect::Pair { with } => {
                 let this = self.objects(Objects::This);
-                let with = match with {
-                    Objects::TriggeredOn => "that creature".to_owned(),
-                    with => self.one_of(with),
+                let with = if matches!(with, Objects::TriggeredOn) {
+                    "that creature".to_owned()
+                } else {
+                    self.one_of(with)
                 };
                 vec![format!("you may pair {this} with {with}")]
             }
