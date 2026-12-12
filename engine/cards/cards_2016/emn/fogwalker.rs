@@ -11,10 +11,15 @@ use crate::prelude::*;
 
 pub static CARD: CardDef = Printed::Fogwalker
     .keywords(Keywords::SKULK)
-    .abilities(&[when_enters(&skip_next_untap(target())).target(&TargetSpec::one(
-        TargetKind::Permanent,
-        Filter::All(&[Filter::Types(Types::CREATURE), Filter::Whose(&Players::EachOpponent)]),
-    ))])
+    .abilities(&[
+        when_enters(&skip_next_untap(target())).target(&TargetSpec::one(
+            TargetKind::Permanent,
+            Filter::All(&[
+                Filter::Types(Types::CREATURE),
+                Filter::Whose(&Players::EachOpponent),
+            ]),
+        )),
+    ])
     .card();
 
 #[cfg(feature = "scenarios")]
