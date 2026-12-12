@@ -132,6 +132,7 @@ class Exporter:
         self.hidden_picks = 0
         # After a yes to a `Cards.may_choose` ability's question: the command for the card chosen.
         self.may_choose: str | None = None
+        self.clashing = False  # the last answer was a clash's top-or-bottom choice
         # A scry in progress: who scries, the cards for the bottom, and those ordered on top.
         self.scry: tuple[str, list[str], list[str]] | None = None
         self.surveil: xmage_answer.Surveil | None = None

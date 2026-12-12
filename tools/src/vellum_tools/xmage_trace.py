@@ -383,6 +383,19 @@ def resolution_skips(
         not following or following[0].purpose != "wish"
     ):
         yield f'setOptionalChoice({player(top["controller"])}, {at}, "No");'
+    # XMage's learn asks whether to reveal a Lesson and then whether to discard a card to draw
+    # one, where Vellum asks nothing when it has neither to offer.
+    # The spell of a permanent resolves without it; its triggered ability is what learns.
+    learns = any(
+        (a["kind"] == "Spell") == cast(bool, top["spell"])
+        and any(
+            i["kind"] == "Learn" for i in cast(list[Json], a.get("instructions", []))
+        )
+        for a in cards.abilities(name)
+    )
+    if learns and (not following or following[0].purpose != "learn"):
+        for _ in range(2):
+            yield f'setOptionalChoice({player(top["controller"])}, {at}, "No");'
     # XMage asks whether to pay the mana a "you may pay" offers even of a player who cannot
     # pay it (`DoIfCostPaid`), where Vellum asks nothing (CR 118.3).
     may_pay = cards.instruction(name, "MayPay")

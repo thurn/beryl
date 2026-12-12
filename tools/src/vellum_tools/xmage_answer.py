@@ -172,6 +172,15 @@ def queue_answer(
             dungeon_choice(who, cast(str, pick["name"]), room=purpose == "room")
         )
         return
+    if kind == "Mode" and purpose == "learn" and what == "Number":
+        # XMage's `LearnEffect` asks whether to reveal a Lesson (`WishEffect`, whose Lesson pick
+        # follows as Vellum's own pick), and if not, whether to discard a card to draw one
+        # (`DoIfCostPaid`, then the discard, which Vellum's pick of the card answers).
+        learn = cast(int, pick["n"])
+        if learn != 0:
+            exporter.emit(f"setChoice({who}, false);")
+            exporter.emit(f"setChoice({who}, {'true' if learn == 1 else 'false'});")
+        return
     mode = printed_mode(action)
     if mode is not None:
         exporter.modes.append((who, mode))
@@ -303,6 +312,20 @@ def queue_answer(
         return
     resolving = source or ""
     purpose = action.get("purpose", p.purpose)
+    clashing, exporter.clashing = exporter.clashing, purpose == "top-or-bottom"
+    if kind == "YesNo" and purpose == "top-or-bottom":
+        if not clashing and p.stack:
+            # XMage's `ClashEffect` first has the controller choose an opponent, by name,
+            # from the choice queue, though it has only one.
+            variable = exporter.opponent(cast(int, p.stack[-1]["controller"]))
+            name = variable[0].upper() + variable[1:]
+            exporter.emit(
+                f"setChoice({exporter.player(p.stack[-1]['controller'])}, {java_string(name)});"
+            )
+        # A clash: XMage asks each clashing player "Put the card back on top of your library?"
+        # in turn order, a yes for the top as Vellum's prompt is.
+        exporter.emit(f"setChoice({who}, {'true' if what == 'Yes' else 'false'});")
+        return
     if kind == "YesNo" and (
         (purpose == "unless-pays" and exporter.cards.unless_sacrifices(resolving))
         or (

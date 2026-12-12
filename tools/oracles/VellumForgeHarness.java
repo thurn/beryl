@@ -221,7 +221,7 @@ public final class VellumForgeHarness {
         private static final Set<String> UNASKED_PURPOSES = Set.of(
                 "attack", "block", "replace", "look", "unless-pays", "may-pay", "color", "choose", "trigger-order",
                 "arrange", "may", "fight", "sacrifice", "surveil", "retarget", "change-target", "target", "scry", "fateseal",
-                "search", "miracle", "pile-order", "explore", "resolving-mana-color", "combat-damage");
+                "learn", "search", "miracle", "pile-order", "explore", "resolving-mana-color", "combat-damage");
 
         // A scenario that has not finished after this many steps of Forge's game loop is stuck.
         private static final int MAX_LOOP_STEPS = 20000;
@@ -2474,6 +2474,12 @@ public final class VellumForgeHarness {
         }
 
         @Override
+        public boolean willPutCardOnTop(Card c) {
+            // A clash: each clashing player's top or bottom, a yes for the top as Vellum's prompt is.
+            return yes(YES_NO, "put " + c + " on top of the library", true);
+        }
+
+        @Override
         public boolean confirmTrigger(WrappedAbility wrapper) {
             if (wrapper.isMandatory()) {
                 return true;
@@ -3501,6 +3507,15 @@ public final class VellumForgeHarness {
 
         @Override
         public Card chooseSingleCardForZoneChange(ZoneType destination, List<ZoneType> origin, SpellAbility sa, CardCollection fetchList, DelayedReveal delayedReveal, String selectPrompt, boolean isOptional, Player decider) {
+            // Learn: Forge asks for one card, a Lesson from the sideboard or a card of the hand to
+            // discard, or none. Vellum asks for the mode first (0 a Lesson, 1 a discard, 2 nothing)
+            // and then for the card, so the mode picks which answer is the card.
+            if (sa != null && sa.getApi() == ApiType.Learn) {
+                JsonObject mode = run.take(player, Set.of("Mode"), "learn");
+                if (mode != null && mode.has("n") && mode.get("n").getAsInt() == 2) {
+                    return null;
+                }
+            }
             List<Card> picked = pickMany(List.copyOf(fetchList), isOptional ? 0 : 1, 1, "move " + selectPrompt);
             if (picked == null) {
                 return super.chooseSingleCardForZoneChange(destination, origin, sa, fetchList, delayedReveal, selectPrompt, isOptional, decider);

@@ -126,6 +126,17 @@ pub(super) fn joined_by_and(before: &Effect, after: &Effect) -> bool {
     {
         return first == second;
     }
+    // "Put a +1/+1 counter on target attacking creature and untap it."
+    if let (
+        Effect::AddCounters {
+            objects: Objects::Target(counted),
+            ..
+        },
+        Effect::Untap(Objects::Target(untapped)),
+    ) = (before, after)
+    {
+        return counted == untapped;
+    }
     matches!(
         (before, after),
         (

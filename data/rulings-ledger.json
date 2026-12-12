@@ -8488,6 +8488,30 @@
       ]
     }
   ],
+  "Sparring Regimen": [
+    {
+      "published_at": "2021-04-16",
+      "hash": "4848ed0373aa",
+      "covered": "KeywordEffect::Learn"
+    },
+    {
+      "published_at": "2021-04-16",
+      "hash": "3b878ca276b7",
+      "untestable": "Vellum plays only Constructed games, where the cards from outside the game are the sideboard; no Sealed Deck or Booster Draft event exists to build a card pool from."
+    },
+    {
+      "published_at": "2021-04-16",
+      "hash": "396c5e06902a",
+      "scenario": [
+        "Sparring Regimen: learn reveals a Lesson from the sideboard"
+      ]
+    },
+    {
+      "published_at": "2021-04-16",
+      "hash": "ed3844dc418d",
+      "untestable": "A card brought in from outside the game is an ordinary card of the game from then on, and no scenario can leave the game to check what happens to it afterwards."
+    }
+  ],
   "Spell Snare": [],
   "Springleaf Drum": [
     {
@@ -10597,6 +10621,31 @@
       "published_at": "2013-04-15",
       "hash": "937eecf8e93b",
       "untestable": "Wear and Tear are both monocolored. This ruling describes split cards such as Catch // Release with two multicolored halves."
+    }
+  ],
+  "Whirlpool Whelm": [
+    {
+      "published_at": "2007-10-01",
+      "hash": "219690e3be9b",
+      "scenario": [
+        "Whirlpool Whelm: a won clash puts the creature on top of its library"
+      ]
+    },
+    {
+      "published_at": "2007-10-01",
+      "hash": "6b24bd08906a",
+      "scenario": [
+        "Whirlpool Whelm: an illegal target means no clash"
+      ]
+    },
+    {
+      "published_at": "2007-10-01",
+      "hash": "edd4b65612bd",
+      "scenario": [
+        "Whirlpool Whelm: a won clash puts the creature on top of its library",
+        "Whirlpool Whelm: declining after a won clash returns the creature to hand",
+        "Whirlpool Whelm: a lost clash returns the creature to hand"
+      ]
     }
   ],
   "Wild Growth": [

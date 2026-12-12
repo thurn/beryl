@@ -67,6 +67,10 @@ def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | 
     resolution killed to the command zone (CR 903.9a)."""
     if before.get("purpose") == "pay-any-counters":
         return None
+    if before.get("purpose") == "learn":
+        # Forge asks learn's one card inside the Resolve that resolves the trigger, so nothing
+        # is left on its stack after Vellum's mode.
+        return None
     same_step = (before.get("turn"), before.get("step")) == (
         after.get("turn"),
         after.get("step"),
