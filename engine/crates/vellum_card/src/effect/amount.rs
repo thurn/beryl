@@ -206,6 +206,13 @@ pub enum Amount {
     /// Bloodghast's "as long as an opponent has 10 or less life" holds the lowest life total
     /// among its controller's opponents against ten. Zero with no such player.
     Fewest(Players, &'static Amount),
+    /// "Your speed" ([CR 702.179f]): "If that player has no speed, their speed is 0 for the
+    /// purpose of an effect that refers to speed." Of several players, their total. Walking
+    /// Sarcophagus's max speed compares it with 4, and Point the Way and Samut, the Driving
+    /// Force read it.
+    ///
+    /// [CR 702.179f]: https://yawgatog.com/resources/magic-rules/#R702179f
+    Speed(Players),
 }
 
 impl Amount {
@@ -254,6 +261,7 @@ impl Amount {
             | Amount::Devotion { players, .. }
             | Amount::SpellsCast(players)
             | Amount::SpellsCastThisGame(players)
+            | Amount::Speed(players)
             | Amount::CardsDrawn(players)
             | Amount::Party(players) => players.needs_a_resolution(),
             Amount::Most(players, amount) | Amount::Fewest(players, amount) => {
@@ -306,6 +314,7 @@ impl Amount {
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
             | Amount::SpellsCastThisGame(players)
+            | Amount::Speed(players)
             | Amount::CardsDrawn(players)
             | Amount::Party(players) => players.names_paid(),
             Amount::Most(players, amount) | Amount::Fewest(players, amount) => {

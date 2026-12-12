@@ -71,7 +71,8 @@ pub fn lose<L: Layout>(game: &mut Game<'_, L>, player: Seat, amount: L::Life) ->
 }
 
 /// Adds `amount` to the life `player` lost this turn, in a game with a card that reads it
-/// (`vellum_kernel`'s `Capability::LifeLost`): life lost to an effect, to damage
+/// (`vellum_kernel`'s `Capability::LifeLost`), and in a game with speed lets it raise the
+/// active player's ([`super::speed::lost_life`]): life lost to an effect, to damage
 /// (see [CR 120.3a]): "Damage dealt to a player by a source without infect causes that player
 /// to lose that much life." and by paying it ([CR 119.4]) all count. Every game without such a
 /// card pays one test of its capabilities.
@@ -85,14 +86,14 @@ pub(crate) fn note_life_lost<L: Layout>(
     player: Seat,
     amount: impl vellum_kernel::Number,
 ) -> Result<(), Full> {
-    if t.can(Capability::LifeLost) {
+    if t.can_either(Capability::LifeLost, Capability::Speed) {
         note_life_lost_cold(s, t, player, amount.to_i64())?;
     }
     Ok(())
 }
 
 /// [`note_life_lost`] for damage dealt to `player`, in a game whose table has
-/// `Capability::LifeLost`: adds the life lost, and returns whether a "whenever a player loses
+/// `Capability::LifeLost` or `Capability::Speed`: adds the life lost, and returns whether a "whenever a player loses
 /// life" trigger must now be matched for it, once the damage event has settled ([`lost`]).
 /// Combat damage is not: all the combat damage of a step is one life loss for each player, which
 /// the combat damage step matches after it is dealt (see CR 510.2).
@@ -135,6 +136,9 @@ fn note_life_lost_cold<L: Layout>(
     if amount > 0 {
         let by = L::Count::try_from_i64(amount).ok_or(Full::here())?;
         s.count_by(t, Count::LifeLost, player, by)?;
+        if t.can(Capability::Speed) {
+            super::speed::lost_life(s, t, player)?;
+        }
     }
     Ok(())
 }

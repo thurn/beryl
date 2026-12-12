@@ -19,6 +19,7 @@ impl Ctx {
             Designation::Coven => format!("Coven — {text}"),
             Designation::Undergrowth => format!("Undergrowth — {text}"),
             Designation::Magecraft => format!("Magecraft — {text}"),
+            Designation::MaxSpeed => format!("Max speed — {text}"),
             Designation::Revolt => self
                 .revolt_alternative(ability)
                 .unwrap_or_else(|| format!("Revolt — {text}")),
@@ -98,7 +99,8 @@ impl Ctx {
             | Designation::Inspired
             | Designation::Coven
             | Designation::Undergrowth
-            | Designation::Magecraft => None,
+            | Designation::Magecraft
+            | Designation::MaxSpeed => None,
         }
     }
 
@@ -244,4 +246,17 @@ pub(super) fn roman(number: u8) -> String {
         }
     }
     text
+}
+
+impl Ctx {
+    /// [`Effect::ChangeSpeed`]: "your speed increases by 1", or "reduce that opponent's speed
+    /// by 1".
+    pub(super) fn speed_change(&mut self, player: Players, by: i8) -> String {
+        let speed = self.possessive(player);
+        if by < 0 {
+            format!("reduce {speed} speed by {}", by.unsigned_abs())
+        } else {
+            format!("{speed} speed increases by {by}")
+        }
+    }
 }

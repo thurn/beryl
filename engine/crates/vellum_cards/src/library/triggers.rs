@@ -343,3 +343,52 @@ pub const SACRIFICES: &[Scenario] = &[Scenario::new(
     advance_to(2, TurnStep::Upkeep),
     ME.pt(names::FLESHTAKER, 2, 2),
 ])];
+
+/// Speed's inherent ability ([CR 702.179d]): "Whenever one or more opponents lose life during
+/// your turn, if your speed is less than 4, your speed increases by 1. This ability triggers
+/// only once each turn." Walking Sarcophagus gives its controller speed 1 as it enters. The
+/// first Lightning Bolt to the opponent raises it to 2, the second in the same turn does not,
+/// and a third in the opponent's turn raises nothing.
+///
+/// [CR 702.179d]: https://yawgatog.com/resources/magic-rules/#R702179d
+pub const SPEED_RISES_ONCE_A_TURN: &[Scenario] =
+    &[
+        Scenario::new("speed rises once a turn, only in its player's turn")
+            .interaction(&[names::LIGHTNING_BOLT])
+            .battlefield(P0, &[names::MOUNTAIN; 5])
+            .hand(
+                P0,
+                &[
+                    names::WALKING_SARCOPHAGUS,
+                    names::LIGHTNING_BOLT,
+                    names::LIGHTNING_BOLT,
+                    names::LIGHTNING_BOLT,
+                ],
+            )
+            .library(P0, &[names::ISLAND, names::ISLAND])
+            .library(P1, &[names::ISLAND, names::ISLAND])
+            .actions(&[
+                ME.speed(0),
+                ME.casts(names::WALKING_SARCOPHAGUS),
+                Resolve,
+                ME.speed(1),
+                ME.casts(names::LIGHTNING_BOLT),
+                ME.targets_player(THEM),
+                Resolve,
+                Resolve,
+                ME.speed(2),
+                ME.casts(names::LIGHTNING_BOLT),
+                ME.targets_player(THEM),
+                Resolve,
+                stack(0),
+                ME.speed(2),
+                advance_to(2, TurnStep::Upkeep),
+                THEM.passes(),
+                ME.casts(names::LIGHTNING_BOLT),
+                ME.targets_player(THEM),
+                stack(0),
+                THEM.life(11),
+                ME.speed(2),
+                THEM.speed(0),
+            ]),
+    ];

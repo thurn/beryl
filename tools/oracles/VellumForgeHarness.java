@@ -1634,6 +1634,10 @@ public final class VellumForgeHarness {
                             default -> throw new IllegalArgumentException("unknown designation " + a);
                         };
                     }
+                    case "Speed" -> {
+                        expected = a.get("speed").getAsInt();
+                        actual = player(a).getSpeed();
+                    }
                     case "DayNight" -> {
                         expected = a.get("time").getAsString();
                         actual = game.isDay() ? "day" : game.isNight() ? "night" : "neither";

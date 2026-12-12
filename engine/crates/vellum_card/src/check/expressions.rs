@@ -120,6 +120,7 @@ impl Scope<'_> {
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
             | Amount::SpellsCastThisGame(players)
+            | Amount::Speed(players)
             | Amount::CardsDrawn(players)
             | Amount::Party(players) => self.players(players),
             Amount::Most(players, amount) | Amount::Fewest(players, amount) => {

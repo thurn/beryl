@@ -122,6 +122,8 @@ pub(super) enum OfKind {
     Nightbound,
     /// Activated abilities: craft ([`Ability::craft`]).
     Craft,
+    /// Static abilities: start your engines! ([`Ability::start_your_engines`]).
+    StartYourEngines,
 }
 
 impl OfKind {
@@ -147,6 +149,7 @@ impl OfKind {
             | OfKind::Daybound
             | OfKind::Nightbound
             | OfKind::Craft
+            | OfKind::StartYourEngines
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -209,6 +212,7 @@ impl Ability {
             | OfKind::Daybound
             | OfKind::Nightbound
             | OfKind::Craft
+            | OfKind::StartYourEngines
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -275,6 +279,7 @@ impl Ability {
             | OfKind::Daybound
             | OfKind::Nightbound
             | OfKind::Craft
+            | OfKind::StartYourEngines
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -348,6 +353,7 @@ impl Ability {
             | OfKind::Daybound
             | OfKind::Nightbound
             | OfKind::Craft
+            | OfKind::StartYourEngines
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
             | OfKind::SpecialAction
@@ -426,6 +432,7 @@ impl Ability {
             | OfKind::Daybound
             | OfKind::Nightbound
             | OfKind::Craft
+            | OfKind::StartYourEngines
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -478,6 +485,7 @@ impl Ability {
             | OfKind::Daybound
             | OfKind::Nightbound
             | OfKind::Craft
+            | OfKind::StartYourEngines
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -538,6 +546,7 @@ impl Ability {
             | OfKind::Daybound
             | OfKind::Nightbound
             | OfKind::Craft
+            | OfKind::StartYourEngines
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -635,6 +644,7 @@ impl Ability {
             | OfKind::Daybound
             | OfKind::Nightbound
             | OfKind::Craft
+            | OfKind::StartYourEngines
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -670,6 +680,7 @@ impl Ability {
             | OfKind::Daybound
             | OfKind::Nightbound
             | OfKind::Craft
+            | OfKind::StartYourEngines
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -708,6 +719,7 @@ impl Ability {
             | OfKind::Daybound
             | OfKind::Nightbound
             | OfKind::Craft
+            | OfKind::StartYourEngines
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -746,6 +758,7 @@ impl Ability {
             | OfKind::Daybound
             | OfKind::Nightbound
             | OfKind::Craft
+            | OfKind::StartYourEngines
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure

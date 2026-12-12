@@ -666,6 +666,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::PutBack { player, .. }
         | Effect::PutAnyOnBottom { player }
         | Effect::Shuffle { player }
+        | Effect::ChangeSpeed { player, .. }
         | Effect::ShuffleInto { player, .. }
         | Effect::Dig { player, .. }
         | Effect::ExileUntil { player, .. }

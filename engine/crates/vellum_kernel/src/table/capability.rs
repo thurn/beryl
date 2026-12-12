@@ -407,8 +407,8 @@ pub enum Capability {
     /// An activated ability can require sacrificing a chosen permanent after mana payment.
     ActivationSacrifice,
     /// State triggers, Ascend, static control changes, completed dungeons, effects that end
-    /// on a change of control, or day and night must be checked before the usual state-based
-    /// actions.
+    /// on a change of control, day and night, or a player's first speed must be checked before
+    /// the usual state-based actions.
     BeforeStateActions,
     /// Gaining life may be prevented by a player rule or tracked for a condition.
     LifeGainRules,
@@ -484,7 +484,8 @@ pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens)
         | Capability::CounterAnnihilation.bit()
         | Capability::EndsOnLostControl.bit()
         | Capability::Soulbond.bit()
-        | Capability::DayNight.bit();
+        | Capability::DayNight.bit()
+        | Capability::Speed.bit();
     Capabilities::when(
         listens.hears(EventKind::State) || capabilities.intersects(special),
         Capability::BeforeStateActions,

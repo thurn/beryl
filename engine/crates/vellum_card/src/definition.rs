@@ -51,13 +51,23 @@ pub enum Shape {
     ///
     /// [CR 726.2]: https://yawgatog.com/resources/magic-rules/#R7262
     Designation(crate::PlayerDesignation),
+    /// The rules of an inherent triggered ability a player has, as one face of abilities that
+    /// only rules code makes trigger: the ability of speed ([CR 702.179d]): "This ability has no
+    /// source and is controlled by that player." It is never a card in a deck or in any zone.
+    ///
+    /// [CR 702.179d]: https://yawgatog.com/resources/magic-rules/#R702179d
+    Inherent,
 }
 
 impl Shape {
     /// The number of printed faces or sets of alternative characteristics in the definition.
     pub const fn face_count(self) -> usize {
         match self {
-            Self::Single | Self::Meld { .. } | Self::Melded | Self::Designation(_) => 1,
+            Self::Single
+            | Self::Meld { .. }
+            | Self::Melded
+            | Self::Designation(_)
+            | Self::Inherent => 1,
             Self::Transforming
             | Self::Modal
             | Self::Split { .. }
@@ -107,7 +117,8 @@ impl Shape {
             | Self::Prepared
             | Self::Flip
             | Self::Melded
-            | Self::Designation(_) => None,
+            | Self::Designation(_)
+            | Self::Inherent => None,
         }
     }
 }

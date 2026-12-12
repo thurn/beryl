@@ -57,6 +57,7 @@ impl Ctx {
             .or_else(|| self.hideaway_line(ability, reminder))
             .or_else(|| self.ward(ability))
             .or_else(|| day_night(ability, reminder))
+            .or_else(|| start_your_engines(ability, reminder))
         {
             return Some(line);
         }
@@ -387,4 +388,18 @@ fn toxic(n: u8, reminder: bool) -> String {
     } else {
         format!("Toxic {n}")
     }
+}
+
+/// Start your engines! (CR 702.179a), with Oracle's reminder text.
+fn start_your_engines(ability: &Ability, reminder: bool) -> Option<String> {
+    if !ability.is_start_your_engines() {
+        return None;
+    }
+    Some(if reminder {
+        "Start your engines! (If you have no speed, it starts at 1. It increases once on each of \
+         your turns when an opponent loses life. Max speed is 4.)"
+            .to_owned()
+    } else {
+        "Start your engines!".to_owned()
+    })
 }

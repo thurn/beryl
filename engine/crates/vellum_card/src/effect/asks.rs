@@ -133,6 +133,7 @@ impl Effect {
             | Effect::GainFlashback(_)
             | Effect::PermitCast { .. }
             | Effect::Shuffle { .. }
+            | Effect::ChangeSpeed { .. }
             | Effect::ShuffleInto { .. }
             | Effect::Draw { .. }
             | Effect::Mill { .. }
@@ -263,6 +264,7 @@ impl Effect {
             | Effect::PutBack { .. }
             | Effect::PutAnyOnBottom { .. }
             | Effect::Shuffle { .. }
+            | Effect::ChangeSpeed { .. }
             | Effect::ShuffleInto { .. }
             | Effect::Dig { .. }
             | Effect::ExileUntil { .. }

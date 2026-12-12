@@ -290,6 +290,14 @@ impl Player {
     }
 
     /// Their life total is `life`.
+    /// This player's speed is `speed`, 0 for none (CR 702.179).
+    pub const fn speed(self, speed: u8) -> Action {
+        Action::assert(Assertion::Speed {
+            player: self.0,
+            speed,
+        })
+    }
+
     pub const fn life(self, life: i16) -> Action {
         Action::assert(Assertion::Life {
             player: self.0,

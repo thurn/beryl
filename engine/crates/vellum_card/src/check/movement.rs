@@ -139,6 +139,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::AdditionalStep(_)
         | Effect::AdditionalPhases { .. }
         | Effect::Shuffle { .. }
+        | Effect::ChangeSpeed { .. }
         | Effect::ExtraTurn(..) => None,
     }
 }

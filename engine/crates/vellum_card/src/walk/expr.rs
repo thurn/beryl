@@ -138,6 +138,7 @@ impl Amount {
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
             | Amount::SpellsCastThisGame(players)
+            | Amount::Speed(players)
             | Amount::CardsDrawn(players)
             | Amount::Party(players) => players.walk(visit),
             Amount::Most(players, amount) | Amount::Fewest(players, amount) => {

@@ -1,0 +1,5 @@
+# Speed: a start your engines! card, which gives its controller speed 1, raises it as opponents
+# lose life during that player's turns, and has its max speed ability only at speed 4.
+cards = [
+    "Walking Sarcophagus",
+]

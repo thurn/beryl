@@ -311,6 +311,7 @@ impl Scope<'_> {
                 | Amount::If { .. }
                 | Amount::SpellsCast(_)
                 | Amount::SpellsCastThisGame(_)
+                | Amount::Speed(_)
                 | Amount::CardsDrawn(_)
                 | Amount::SpellsCastBefore
                 | Amount::TimesReplicated
@@ -446,6 +447,7 @@ impl Scope<'_> {
             | Effect::PutBack { .. }
             | Effect::PutAnyOnBottom { .. }
             | Effect::Shuffle { .. }
+            | Effect::ChangeSpeed { .. }
             | Effect::ShuffleInto { .. }
             | Effect::Dig { .. }
             | Effect::ExileUntil { .. }

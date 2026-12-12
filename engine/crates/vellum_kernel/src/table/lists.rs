@@ -297,7 +297,8 @@ pub(super) fn gather_extra(
             | Shape::Prepared
             | Shape::Flip
             | Shape::Melded
-            | Shape::Designation(_) => None,
+            | Shape::Designation(_)
+            | Shape::Inherent => None,
         };
         for &made in defs[i].tokens.iter().chain(melded.as_ref()) {
             if !defs.iter().any(|d| std::ptr::eq(*d, made)) {

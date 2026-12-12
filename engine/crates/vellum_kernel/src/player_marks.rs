@@ -205,10 +205,6 @@ impl<L: Layout> PlayerMarks<L> {
     }
 
     /// Sets `player`'s speed, from 0 to 4.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "no rule of speed is implemented yet")
-    )]
     pub(crate) fn set_speed(&mut self, player: Seat, speed: u8) {
         debug_assert!(speed <= 4, "a speed is at most 4");
         let shift = Self::speed_shift(player);
@@ -338,6 +334,25 @@ impl<L: Layout> State<L> {
     pub fn set_day_night(&mut self, t: &GameTable, day_night: DayNight) {
         if t.can(Capability::DayNight) {
             self.player_marks.set_day_night(day_night);
+        }
+    }
+
+    /// `player`'s speed, from 0 (they have none; see CR 702.179b) to 4. Always 0 in a game with no
+    /// card that gives a player speed.
+    #[inline]
+    pub fn speed(&self, player: Seat) -> u8 {
+        self.player_marks.speed(player)
+    }
+
+    /// Sets `player`'s speed, from 0 to 4 (see CR 702.179). Nothing is written in a game whose
+    /// table lacks [`Capability::Speed`], so every player there keeps none. A max speed
+    /// ability and a static ability that reads a speed depend on it, so the layers read again.
+    #[cold]
+    #[inline(never)]
+    pub fn set_speed(&mut self, t: &GameTable, player: Seat, speed: u8) {
+        if t.can(Capability::Speed) && self.player_marks.speed(player) != speed {
+            self.player_marks.set_speed(player, speed);
+            self.flags.derived_dirty = true;
         }
     }
 

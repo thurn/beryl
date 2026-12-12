@@ -108,6 +108,7 @@ fn facts_read_by_node(node: Node<'_>, works_on_stack: bool) -> Capabilities {
         }
         Node::Condition(Condition::GainedLifeThisTurn(_)) => Capability::LifeGained.bit(),
         Node::Condition(Condition::DealtDamageThisTurn(_)) => Capability::DealtDamageThisTurn.bit(),
+        Node::Amount(Amount::Speed(_)) => Capability::Speed.bit() | Capability::PlayerMarks.bit(),
         Node::Condition(Condition::ItIs(_)) => {
             Capability::DayNight.bit() | Capability::PlayerMarks.bit()
         }

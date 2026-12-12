@@ -161,6 +161,12 @@ impl Capability {
             }
             // Day and night change as each turn begins by the spells its previous active
             // player cast (see CR 502.2), and the designation is kept among the player marks.
+            // A player's speed is kept among the player marks, and a permanent with start
+            // your engines! gives its controller one (see CR 702.179a). A max speed ability is
+            // there only at speed 4 (see CR 702.178a).
+            if a.is_start_your_engines() || a.designation() == Designation::MaxSpeed {
+                found |= Capability::Speed.bit() | Capability::PlayerMarks.bit();
+            }
             if a.is_daybound() || a.is_nightbound() {
                 found |= Capability::DayNight.bit()
                     | Capability::SpellsCast.bit()
@@ -256,6 +262,7 @@ impl Capability {
                     | Designation::AtLevel(_)
                     | Designation::ToSolve
                     | Designation::Solved
+                    | Designation::MaxSpeed
             ) {
                 found |= Capability::DesignatedAbilities.bit();
             }

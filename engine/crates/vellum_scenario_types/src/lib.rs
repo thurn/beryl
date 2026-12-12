@@ -129,6 +129,9 @@ pub struct SharedSetup {
 #[derive(Clone, Copy, Debug)]
 pub struct PlayerSetup {
     pub life: i16,
+    /// The player's speed, 0 for none (CR 702.179b). A game with a speed must have a card
+    /// that gives one.
+    pub speed: u8,
     /// Starting counters on this player, one entry per kind.
     pub counters: &'static [Counters],
     pub hand: &'static [&'static str],
@@ -234,6 +237,11 @@ pub enum Assertion {
     /// Whether it is day or night, or neither.
     DayNight {
         time: TimeOfDay,
+    },
+    /// A player's speed, 0 for none (CR 702.179).
+    Speed {
+        player: Seat,
+        speed: u8,
     },
     /// Whether this player has a designation.
     Designation {
@@ -428,6 +436,7 @@ impl PlayerSetup {
     /// [`Scenario::new`] starts each one: `PlayerSetup { hand, ..PlayerSetup::NEW }`.
     pub const NEW: PlayerSetup = PlayerSetup {
         life: 20,
+        speed: 0,
         counters: &[],
         hand: &[],
         battlefield: &[],
@@ -583,6 +592,15 @@ impl Scenario {
     #[must_use]
     pub const fn life(mut self, player: Seat, life: i16) -> Scenario {
         self.setup.players[self.seat(player)].life = life;
+        self
+    }
+
+    /// Starts `player` with this speed, from 1 to 4 (CR 702.179). The game must have a card
+    /// that gives a player speed.
+    #[must_use]
+    pub const fn speed(mut self, player: Seat, speed: u8) -> Scenario {
+        assert!(speed <= 4, "a speed is at most 4");
+        self.setup.players[self.seat(player)].speed = speed;
         self
     }
 

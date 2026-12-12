@@ -205,6 +205,12 @@ impl<L: Layout> Scene<'_, L> {
                 self.players(players).in_seat_order().map(life).sum()
             }
             Amount::SpellsCastThisGame(players) => self.spells_cast_this_game(players),
+            // No speed is 0 (see CR 702.179f).
+            Amount::Speed(players) => self
+                .players(players)
+                .in_seat_order()
+                .map(|player| i64::from(self.s.speed(player)))
+                .sum(),
             // Counted for each player this turn, in a game with a card that reads the count
             // (`vellum_kernel`'s `Capability::SpellsCast` and `Capability::CardsDrawn`).
             Amount::SpellsCast(players) => self.counted(players, Count::SpellsCast),

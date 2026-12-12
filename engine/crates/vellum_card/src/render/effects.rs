@@ -37,6 +37,7 @@ impl Ctx {
             }
             Effect::Proliferate => vec!["proliferate".to_owned()],
             Effect::ItBecomes(time) => vec![format!("it becomes {}", time_of_day(time))],
+            Effect::ChangeSpeed { player, by } => vec![self.speed_change(player, by)],
             // Instructions that hold others.
             Effect::Sequence(effects) => self.sequence(effects),
             Effect::If {

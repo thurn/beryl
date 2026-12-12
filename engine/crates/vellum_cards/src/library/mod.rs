@@ -671,6 +671,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         names::SEASONED_CRYOMANCER,
         triggers::REFLEXIVE_COUNT,
     ),
+    (
+        "triggers",
+        names::WALKING_SARCOPHAGUS,
+        triggers::SPEED_RISES_ONCE_A_TURN,
+    ),
     ("turn", names::MINDSLAVER, turn::CONTROLLED_TURN),
     ("turn", names::ISLAND, turn::FIRST_DRAW),
     ("turn", names::ISLAND, turn::LAND_PLAY),

@@ -251,7 +251,9 @@ fn apply<L: Layout, const GAIN: bool>(
             let loses_life = !keywords.contains(Keywords::INFECT)
                 && rule_change::life_can_change(game.state, game.table, p);
             if loses_life
-                && game.table.can(Capability::LifeLost)
+                && game
+                    .table
+                    .can_either(Capability::LifeLost, Capability::Speed)
                 && life::lost_to_damage(game.state, game.table, p, amount, combat)?
             {
                 lost_life = Some(p);

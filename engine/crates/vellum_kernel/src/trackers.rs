@@ -166,7 +166,7 @@ pub enum TurnFlag {
     /// in a game with [`Capability::DealtDamageThisTurn`].
     DealtDamage,
     /// The player's speed increased this turn: start your engines raises it at most once
-    /// each turn. Kept only in a game with [`Capability::Speed`]. No rule sets it yet.
+    /// each turn. Kept only in a game with [`Capability::Speed`].
     SpeedIncreased,
 }
 

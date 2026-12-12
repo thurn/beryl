@@ -179,6 +179,7 @@ pub(super) fn instruction<L: Layout>(
         | Effect::Adapt(_)
         | Effect::MarkAbilityUsed
         | Effect::ItBecomes(_)
+        | Effect::ChangeSpeed { .. }
         | Effect::Proliferate
         | Effect::AddMana { .. }
         | Effect::AddManaOfKind { .. }

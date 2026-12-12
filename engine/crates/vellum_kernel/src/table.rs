@@ -221,6 +221,9 @@ pub struct GameTable {
     /// designation's abilities ([`vellum_card::Shape::Designation`]), in the width of each
     /// layout, if the game has it.
     designations: [Option<(CardIx, LargeCardIx)>; PlayerDesignation::ALL.len()],
+    /// The game index of the definition that holds the inherent ability of speed
+    /// ([`vellum_card::designations::SPEED`]), in the width of each layout, if the game has it.
+    speed: Option<(CardIx, LargeCardIx)>,
     /// [`GameTable::batches`].
     batches: bool,
 }
@@ -321,6 +324,15 @@ impl GameTable {
                 .any(|def| def.shape == Shape::Designation(PlayerDesignation::CitysBlessing))
         {
             defs.push(&vellum_card::designations::CITYS_BLESSING);
+        }
+        // A player with speed has its inherent triggered ability (see CR 702.179d), whichever
+        // card gave them speed.
+        if capabilities.contains(Capability::Speed)
+            && !defs
+                .iter()
+                .any(|def| std::ptr::eq(*def, &raw const vellum_card::designations::SPEED))
+        {
+            defs.push(&vellum_card::designations::SPEED);
         }
         let face_down_copy = (
             CardIx::try_from_index(last).unwrap_or_default(),
@@ -430,6 +442,15 @@ impl GameTable {
                 LargeCardIx::try_from_index(at).unwrap_or_default(),
             ))
         });
+        let speed = defs
+            .iter()
+            .position(|d| std::ptr::eq(*d, &raw const vellum_card::designations::SPEED))
+            .map(|at| {
+                (
+                    CardIx::try_from_index(at).unwrap_or_default(),
+                    LargeCardIx::try_from_index(at).unwrap_or_default(),
+                )
+            });
         Ok(Self {
             format,
             cards,
@@ -464,6 +485,7 @@ impl GameTable {
             face_subtypes,
             designated,
             designations,
+            speed,
             names,
             additional_face_names,
             batches: true,
@@ -518,6 +540,15 @@ impl GameTable {
     #[inline]
     pub fn designation_card<L: Layout>(&self, designation: PlayerDesignation) -> Option<L::Card> {
         self.designations[designation.index()]
+            .map(|(small, large)| L::of::<GameIndex>(small, large))
+    }
+
+    /// The game index of the definition that holds the inherent triggered ability of speed
+    /// ([`vellum_card::designations::SPEED`]), as a state of layout `L` stores it, if the game
+    /// has it: every game with a card that gives a player speed.
+    #[inline]
+    pub fn speed_card<L: Layout>(&self) -> Option<L::Card> {
+        self.speed
             .map(|(small, large)| L::of::<GameIndex>(small, large))
     }
 

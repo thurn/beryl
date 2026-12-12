@@ -26,6 +26,7 @@ pub(crate) fn available<L: Layout>(s: &State<L>, slot: L::Slot, ability: &Abilit
     match ability.designation() {
         Designation::AtLevel(level) => s.class_level(slot) >= level,
         Designation::Solved => s.is_solved(slot),
+        Designation::MaxSpeed => crate::game::speed::at_max(s, slot),
         Designation::None
         | Designation::Landfall
         | Designation::Enrage
@@ -127,6 +128,7 @@ pub fn resolve<L: Layout>(
         | Designation::Undergrowth
         | Designation::Magecraft
         | Designation::Imprint
-        | Designation::Revolt => Ok(()),
+        | Designation::Revolt
+        | Designation::MaxSpeed => Ok(()),
     }
 }

@@ -726,6 +726,11 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         Effect::AdditionalPhases { after, phases } => phases::neighbours(after, phases, &mut add),
         Effect::ExtraTurn(player, ability) => turn::extra_turn(player, ability, &mut add),
         Effect::ItBecomes(time) => turn::other_time(time, &mut add),
+        Effect::ChangeSpeed { player, by } => {
+            for (name, player) in players(player) {
+                add(Kind::EffectPlayers, name, Effect::ChangeSpeed { player, by });
+            }
+        }
         Effect::ChangeRule { rule, duration } => {
             for (kind, name, rule) in rules(rule) {
                 add(

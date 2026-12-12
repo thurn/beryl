@@ -194,6 +194,8 @@ struct SharedSetupDef {
 #[serde(remote = "PlayerSetup")]
 struct PlayerSetupDef {
     life: i16,
+    #[serde(skip_serializing_if = "is_zero")]
+    speed: u8,
     #[serde(skip_serializing_if = "slice_is_empty", serialize_with = "list")]
     counters: &'static [Counters],
     hand: &'static [&'static str],
@@ -444,6 +446,11 @@ enum AssertionDef {
         #[serde(serialize_with = "seat")]
         player: Seat,
         life: i16,
+    },
+    Speed {
+        #[serde(serialize_with = "seat")]
+        player: Seat,
+        speed: u8,
     },
     Count {
         #[serde(serialize_with = "seat")]

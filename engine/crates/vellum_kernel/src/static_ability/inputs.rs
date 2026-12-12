@@ -170,6 +170,7 @@ fn counts_own_counters(spec: &vellum_card::LayerSpec, kind: Option<CounterKind>)
             | Amount::Most(..)
             | Amount::SpellsCast(_)
             | Amount::SpellsCastThisGame(_)
+            | Amount::Speed(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::PlayerCounters(..)
@@ -221,6 +222,7 @@ fn reads_graveyards(amount: &Amount) -> bool {
         | Amount::If { .. }
         | Amount::SpellsCast(_)
         | Amount::SpellsCastThisGame(_)
+        | Amount::Speed(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
         | Amount::TimesReplicated

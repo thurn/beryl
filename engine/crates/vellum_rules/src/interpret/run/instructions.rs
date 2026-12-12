@@ -354,6 +354,7 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::Adapt(n) => crate::actions::adapt::instruction(self, n)?,
             Effect::MarkAbilityUsed => self.mark_ability_used()?,
             Effect::ItBecomes(time) => crate::turn::day_night::instruction(self, time)?,
+            Effect::ChangeSpeed { player, by } => crate::game::speed::instruction(self, player, by),
             Effect::AddMana { player, mana } => mana::add_instruction(self, player, mana)?,
             Effect::AddProduct { player } => mana::add_product_instruction(self, player)?,
             Effect::AddManaOfKind {
@@ -525,6 +526,7 @@ pub(super) fn at_once(effect: &Effect) -> bool {
             | Effect::DoubleCounters { .. }
             | Effect::MarkAbilityUsed
             | Effect::ItBecomes(_)
+            | Effect::ChangeSpeed { .. }
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
             | Effect::AddManaInAnyCombination { .. }

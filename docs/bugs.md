@@ -84,6 +84,19 @@ fixed in the same session. Newest first.
   (`a_family_tying_ordinary_inputs_to_one_system_fails_the_lint`). Fixed in
   `e65b84e042`.
 
+- **A permanent with start your engines! crashed the state-based actions.**
+  While speed was being built, a game in which Walking Sarcophagus was on the
+  battlefield panicked with "derived read while dirty" in debug builds. The
+  state-based action of CR 704.5aa (`game::speed::starts`) set the player's
+  speed, which marks the layer results stale because a max speed ability and a
+  static ability that reads a speed depend on it, and the next state-based
+  action read the stale results. `starts` now refreshes the layers after it sets
+  a speed. The guard is the kernel's debug assertion that no read sees stale
+  layer results, which every scenario of Walking Sarcophagus and
+  `vellum_rules/tests/all/speed.rs` runs through. An action performed before the
+  other state-based actions must leave the layer results fresh, as the other
+  such actions in `sba.rs` do.
+
 - **Necrotic Ooze entering with other permanents ended the game with a panic.**
   A four-seat Commander game aborted with "the layers read the amounts of a part
   that has some" when an effect returned several permanents of one player to the

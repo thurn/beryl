@@ -274,6 +274,7 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
         | Amount::If { .. }
         | Amount::SpellsCast(_)
         | Amount::SpellsCastThisGame(_)
+        | Amount::Speed(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
         | Amount::TimesReplicated

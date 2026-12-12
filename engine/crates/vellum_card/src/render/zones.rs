@@ -451,6 +451,7 @@ impl Ctx {
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::SpellsCastThisGame(_)
+            | Amount::Speed(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated

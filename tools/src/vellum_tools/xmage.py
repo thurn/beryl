@@ -399,7 +399,7 @@ class Exporter:
                 "(info, player, game) -> game.getState().getTurnMods()"
                 ".useNextSkipStep(player.getId(), PhaseStep.DRAW));"
             )
-        self.lines.extend(xmage_java.day_night_setup(self.setup, self.first_turn))
+        self.lines.extend(xmage_java.at_start(self.setup, self.first_turn, self.player))
         self.cards.refuse_identical_damage_replacements(self.setup)
         for seat, setup in enumerate(cast(list[Json], self.setup["players"])):
             who = self.player(seat)

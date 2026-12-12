@@ -790,4 +790,7 @@ pub enum Effect {
     /// "It becomes night", "it becomes day" (see CR 732.2): the game gets that designation.
     /// The Celestus and Brimstone Vandal.
     ItBecomes(super::TimeOfDay),
+    /// "[Player's] speed increases by [n]" or, with a negative `by`, "reduce [player's] speed
+    /// by [n]" (see CR 702.179): the inherent ability of speed and Spikeshell Harrier.
+    ChangeSpeed { player: Players, by: i8 },
 }

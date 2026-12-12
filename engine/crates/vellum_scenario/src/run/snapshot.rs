@@ -122,7 +122,7 @@ impl<L: Layout> Runner<L> {
                 player,
                 life: vellum_engine::SignedNumber::to_i16_saturating(s.player(player).life()),
             });
-            out.extend(self.blessing(player));
+            out.extend(self.marks(player));
             out.extend(
                 s.player_counters(player)
                     .map(|(kind, count)| Assertion::PlayerCounters {
@@ -203,6 +203,20 @@ impl<L: Layout> Runner<L> {
             }));
         }
         Ok(out)
+    }
+
+    /// `player`'s speed and city's blessing, in a game with a card that can give them.
+    fn marks(&self, player: Seat) -> impl Iterator<Item = Assertion> {
+        self.speed(player).into_iter().chain(self.blessing(player))
+    }
+
+    fn speed(&self, player: Seat) -> Option<Assertion> {
+        self.t
+            .can(vellum_engine::table::Capability::Speed)
+            .then(|| Assertion::Speed {
+                player,
+                speed: self.s.speed(player),
+            })
     }
 
     fn blessing(&self, player: Seat) -> Option<Assertion> {

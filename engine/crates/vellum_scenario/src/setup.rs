@@ -282,6 +282,7 @@ fn arrange<L: Layout>(
     for (p, player) in setup.seated() {
         leave_command_zone(&mut s, t, scenario, p, player)?;
         s.board().set_life(p, L::Life::from(player.life));
+        set_speed(&mut s, t, scenario, p, player.speed)?;
         for counter in player.counters {
             s.add_player_counters(p, counter.kind, L::Count::from(counter.count))
                 .map_err(|_| {
@@ -367,6 +368,27 @@ fn arrange<L: Layout>(
         apply(&mut s, t, &mut x, &mut Replay, play);
     }
     Ok(s)
+}
+
+/// Gives `player` the speed the setup names, which only a game with a card that gives speed
+/// (`Capability::Speed`) can hold.
+fn set_speed<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    scenario: &Scenario,
+    player: Seat,
+    speed: u8,
+) -> Result<(), Failure> {
+    if speed != 0 {
+        if !t.can(Capability::Speed) {
+            return Err(setup_failure(
+                scenario,
+                "a speed in a game with no card that gives one".to_owned(),
+            ));
+        }
+        s.set_speed(t, player, speed);
+    }
+    Ok(())
 }
 
 /// A commander the setup names outside the command zone moves out of it, into its owner's

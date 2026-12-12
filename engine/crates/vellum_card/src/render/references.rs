@@ -595,6 +595,7 @@ impl Ctx {
                     self.player(players)
                 )
             }
+            Amount::Speed(players) => format!("{} speed", self.possessive(players)),
             Amount::CardsDrawn(players) => {
                 format!(
                     "the number of cards {} drew this turn",
@@ -689,6 +690,7 @@ impl Ctx {
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::SpellsCastThisGame(_)
+            | Amount::Speed(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
@@ -744,6 +746,7 @@ impl Ctx {
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::SpellsCastThisGame(_)
+            | Amount::Speed(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated

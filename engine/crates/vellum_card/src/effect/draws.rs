@@ -168,6 +168,7 @@ impl Effect {
             | Effect::Sequence(_)
             | Effect::SetPrepared { .. }
             | Effect::Shuffle { .. }
+            | Effect::ChangeSpeed { .. }
             | Effect::ShuffleInto { .. }
             | Effect::Surveil { .. }
             | Effect::TakeDesignation { .. }

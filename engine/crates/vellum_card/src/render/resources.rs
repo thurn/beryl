@@ -237,6 +237,7 @@ impl Ctx {
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::SpellsCastThisGame(_)
+            | Amount::Speed(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
@@ -284,6 +285,7 @@ impl Ctx {
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::SpellsCastThisGame(_)
+            | Amount::Speed(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
@@ -341,6 +343,7 @@ impl Ctx {
                         | Amount::Fewest(..)
                         | Amount::SpellsCast(_)
                         | Amount::SpellsCastThisGame(_)
+                        | Amount::Speed(_)
                         | Amount::CardsDrawn(_)
                         | Amount::SpellsCastBefore
                         | Amount::TimesReplicated
@@ -537,6 +540,7 @@ impl Ctx {
                 | Amount::If { .. }
                 | Amount::SpellsCast(_)
                 | Amount::SpellsCastThisGame(_)
+                | Amount::Speed(_)
                 | Amount::CardsDrawn(_)
                 | Amount::SpellsCastBefore
                 | Amount::TimesReplicated
@@ -698,6 +702,7 @@ fn instead_condition(terms: &[Term]) -> Option<crate::Condition> {
             | Amount::Fewest(..)
             | Amount::SpellsCast(_)
             | Amount::SpellsCastThisGame(_)
+            | Amount::Speed(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated

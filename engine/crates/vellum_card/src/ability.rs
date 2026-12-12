@@ -21,6 +21,7 @@ mod leveler;
 mod limit;
 mod modal;
 mod of_kind;
+mod speed;
 mod then;
 mod zones;
 

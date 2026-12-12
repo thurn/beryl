@@ -10601,6 +10601,46 @@
       ]
     }
   ],
+  "Walking Sarcophagus": [
+    {
+      "published_at": "2025-02-07",
+      "hash": "f59411b53006",
+      "scenario": [
+        "Its controller's speed becomes 1 as it enters"
+      ]
+    },
+    {
+      "published_at": "2025-02-07",
+      "hash": "a85545cd9970",
+      "scenario": [
+        "It gets +1/+2 only at max speed"
+      ]
+    },
+    {
+      "published_at": "2025-02-07",
+      "hash": "161d1a6af563",
+      "covered": "Amount::Speed"
+    },
+    {
+      "published_at": "2025-02-07",
+      "hash": "5e7ff7c03a40",
+      "scenario": [
+        "A player losing life in an opponent's turn raises only that opponent's speed"
+      ]
+    },
+    {
+      "published_at": "2025-02-07",
+      "hash": "5460060465d6",
+      "scenario": [
+        "Its controller keeps their speed after it leaves the battlefield"
+      ]
+    },
+    {
+      "published_at": "2025-02-07",
+      "hash": "e0562f50f010",
+      "covered": "Ability::max_speed"
+    }
+  ],
   "Wasteland": [],
   "Wastescape Battlemage": [
     {

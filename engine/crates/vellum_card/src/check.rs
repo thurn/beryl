@@ -88,7 +88,7 @@ impl CardDef {
             }
             // A designation's and a dungeon's own abilities have no source object (CR 309.4c);
             // abilities in `face.grants` are granted to permanents, which do have a source.
-            let has_source = !matches!(self.shape, Shape::Designation(_))
+            let has_source = !matches!(self.shape, Shape::Designation(_) | Shape::Inherent)
                 && face.types.0 & crate::Types::DUNGEON.0 == 0;
             if let Err(malformed) = both(
                 both(

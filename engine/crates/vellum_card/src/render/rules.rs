@@ -556,6 +556,7 @@ impl Ctx {
             | Amount::Fewest(..)
             | Amount::SpellsCast(_)
             | Amount::SpellsCastThisGame(_)
+            | Amount::Speed(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated

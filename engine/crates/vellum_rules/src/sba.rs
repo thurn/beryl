@@ -74,8 +74,8 @@ pub fn check<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> 
 /// Makes it day or night and transforms the permanents whose face does not match it, which is
 /// no state-based action but happens at once (see CR 702.145c). Checks Ascend before state
 /// triggers and state-based actions read the battlefield, and performs the actions that change
-/// no object's place: removing +1/+1 and -1/-1 counters in pairs and a finished dungeon leaving
-/// the game. Returns whether either of those was performed.
+/// no object's place: removing +1/+1 and -1/-1 counters in pairs, a finished dungeon leaving
+/// the game, and a player's first speed. Returns whether any of those was performed.
 #[cold]
 #[inline(never)]
 fn before_state_actions<L: Layout>(
@@ -103,11 +103,14 @@ fn before_state_actions<L: Layout>(
     // See CR 603.8: "Note that state triggers aren't the same as state-based actions."
     crate::stack::trigger::match_states(s, t)?;
     let annihilated = t.can(Capability::CounterAnnihilation) && annihilate_counters(s, t, sink)?;
+    // See CR 704.5aa: a speed changes no object, so it is set as it is found.
+    let started = t.can(Capability::Speed) && crate::game::speed::starts(s, t, sink)?;
     // See CR 309.6: a finished dungeon leaves the game. It changes no object, so it is
     // performed as it is found, in the same check as the actions below.
     Ok(
         (t.can(Capability::Dungeons) && crate::game::dungeon::complete_finished(s, t)?)
-            || annihilated,
+            || annihilated
+            || started,
     )
 }
 

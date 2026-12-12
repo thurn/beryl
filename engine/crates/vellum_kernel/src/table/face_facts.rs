@@ -23,6 +23,8 @@ const NIGHTBOUND: u8 = 128;
 /// The bits of `FaceFacts::mana_flags`.
 const COSTLY_MANA: u8 = 1;
 const MANA_BEYOND_TAP: u8 = 2;
+/// A face flag kept in `FaceFacts::mana_flags`, whose byte has room that `flags` lacks.
+const STARTS_ENGINES: u8 = 4;
 
 /// What the engine's scans over every permanent read of a face, found once per game rather
 /// than from its abilities each time.
@@ -39,7 +41,8 @@ pub struct FaceFacts {
     flags: u8,
     /// The face's mana flags, sharing a byte for the same reason: whether it has a mana ability
     /// that does more than add its mana ([`FaceFacts::has_costly_mana`]), and one whose cost is
-    /// more than {T} ([`FaceFacts::has_mana_beyond_tap`]).
+    /// more than {T} ([`FaceFacts::has_mana_beyond_tap`]). It also holds start your engines!
+    /// ([`FaceFacts::starts_engines`]), for which `flags` has no bit left.
     mana_flags: u8,
     /// What its static abilities read as the layers apply that no layer writes.
     pub inputs: Inputs,
@@ -105,6 +108,14 @@ impl FaceFacts {
     #[inline]
     pub fn nightbound(self) -> bool {
         self.flags & NIGHTBOUND != 0
+    }
+
+    /// Whether the face has start your engines! (`vellum_card`'s
+    /// `Ability::start_your_engines`), which the state-based actions read of every permanent
+    /// while a player has no speed.
+    #[inline]
+    pub fn starts_engines(self) -> bool {
+        self.mana_flags & STARTS_ENGINES != 0
     }
 
     /// Whether a printed tap ability can produce more than one mana before replacements.
@@ -193,6 +204,9 @@ impl FaceFacts {
             if a.is_nightbound() {
                 facts.flags |= NIGHTBOUND;
             }
+            if a.is_start_your_engines() {
+                facts.mana_flags |= STARTS_ENGINES;
+            }
             if a.kind() == AbilityKind::Mana && a.cost().parts() != [vellum_card::CostPart::TAP] {
                 facts.mana_flags |= MANA_BEYOND_TAP;
             }
@@ -241,7 +255,7 @@ fn designated(face: &Face) -> u64 {
     face.abilities.iter().enumerate().fold(0, |mask, (i, a)| {
         if matches!(
             a.designation(),
-            Designation::AtLevel(_) | Designation::Solved
+            Designation::AtLevel(_) | Designation::Solved | Designation::MaxSpeed
         ) {
             mask | (1 << i)
         } else {
@@ -251,7 +265,8 @@ fn designated(face: &Face) -> u64 {
 }
 
 impl GameTable {
-    /// The abilities whose presence depends on a Class level or solved Case, in face order.
+    /// The abilities whose presence depends on a Class level, a solved Case or max speed, in
+    /// face order.
     #[inline]
     pub fn designated_abilities(
         &self,

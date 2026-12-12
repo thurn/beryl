@@ -357,6 +357,11 @@ def assertion_code(a: Json, player: Callable[[object], str], cards: Cards) -> st
         return commander
     if what == "Life":
         return f"assertLife({who}, {a['life']})"
+    if what == "Speed":
+        return (
+            f'org.junit.Assert.assertEquals("speed of " + {who}.getName(), {a["speed"]}, '
+            f"game.getPlayer({who}.getId()).getSpeed())"
+        )
     if what == "DayNight":
         time = cast(str, a["time"])
         if time == "neither":
@@ -737,6 +742,13 @@ def divided_damage(
     return [f"addTargetAmount({who}, {java_string(name)}, {share});" for name in names]
 
 
+def at_start(setup: Json, first_turn: int, player: Callable[[int], str]) -> list[str]:
+    """The lines that set what the setup gives the table as its start step begins: the day or
+    night ([`day_night_setup`]) and each player's speed ([`speed_setup`]).
+    """
+    return day_night_setup(setup, first_turn) + speed_setup(setup, first_turn, player)
+
+
 def day_night_setup(setup: Json, first_turn: int) -> list[str]:
     """The line that gives XMage the setup's day or night, if it has one. XMage plays the turns
     before the start, which may change day and night, so it is set as the start step begins.
@@ -750,3 +762,27 @@ def day_night_setup(setup: Json, first_turn: int) -> list[str]:
         f'runCode("make it {day_night}", {turn}, PhaseStep.{STEPS[cast(str, setup["step"])]}, '
         f"playerA, (info, player, game) -> game.setDaytime({daytime}));"
     ]
+
+
+def speed_setup(
+    setup: Json, first_turn: int, player: Callable[[int], str]
+) -> list[str]:
+    """The lines that give each player of the setup their speed, if one has any. XMage has no
+    way to set a speed: a player's first speed is 1 (`initSpeed`) and each increase adds one.
+    XMage plays the turns before the start, in which a start your engines! permanent may
+    already have given its controller speed 1, so it is set as the start step begins.
+    """
+    lines = []
+    turn = cast(int, setup["turn"]) - first_turn + 1
+    step = STEPS[cast(str, setup["step"])]
+    for seat, each in enumerate(cast(list[Json], setup["players"])):
+        speed = cast(int, each.get("speed", 0))
+        if speed == 0:
+            continue
+        who = player(seat)
+        lines.append(
+            f'runCode("{who} has speed {speed}", {turn}, PhaseStep.{step}, playerA, '
+            f"(info, player, game) -> {{ mage.players.Player p = game.getPlayer({who}.getId()); "
+            f"p.initSpeed(game); while (p.getSpeed() < {speed}) {{ p.increaseSpeed(game); }} }});"
+        )
+    return lines

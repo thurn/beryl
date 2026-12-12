@@ -551,6 +551,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::PutBack { .. }
         | Effect::PutAnyOnBottom { .. }
         | Effect::Shuffle { .. }
+        | Effect::ChangeSpeed { .. }
         | Effect::ShuffleInto { .. }
         | Effect::Dig { .. }
         | Effect::ExileUntil { .. }

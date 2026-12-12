@@ -326,9 +326,8 @@ impl<L: Layout> Runner<L> {
     pub(super) fn check(&mut self, position: &Step<L>, assertion: Assertion) -> Result<(), String> {
         let s = &self.s;
         let (actual, expected) = match assertion {
-            Assertion::Life { player, life } => {
-                (s.player(player).life().to_string(), life.to_string())
-            }
+            Assertion::Life { player, life } => shown(&s.player(player).life(), &life),
+            Assertion::Speed { player, speed } => shown(&s.speed(player), &speed),
             Assertion::DayNight { time } => (
                 format!("{:?}", s.day_night()),
                 format!("{:?}", crate::setup::day_night(time)),
@@ -427,4 +426,9 @@ impl<L: Layout> Runner<L> {
             "{assertion:?}: expected {expected}, found {actual}"
         ))
     }
+}
+
+/// What an assertion found and what it expected, as the failure message prints them.
+fn shown(actual: &impl ToString, expected: &impl ToString) -> (String, String) {
+    (actual.to_string(), expected.to_string())
 }

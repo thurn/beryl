@@ -166,6 +166,9 @@ def state_text(
     ]
     for seat, player in enumerate(players):
         lines.append(f"p{seat}life={player['life']}")
+        if player.get("speed"):
+            # GameState gives a player with speed the speed's inherent ability as it loads.
+            lines.append(f"p{seat}speed={player['speed']}")
         counters = []
         for entry in cast(list[JsonObject], player.get("counters", [])):
             kind = COUNTERS.get(cast(str, entry["kind"]))
