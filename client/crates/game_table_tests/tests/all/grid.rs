@@ -13,8 +13,8 @@ use vellum_protocol::protocol::Side;
 fn four_players_sit_in_a_grid_clockwise_from_the_viewer() {
     let data = crate::test_data::data();
     let profiles = &data.profiles;
-    let desktop = profiles.for_size_class(SizeClass::Regular);
-    let window = desktop.usual_window();
+    let regular = profiles.for_size_class(SizeClass::Regular);
+    let window = regular.usual_window();
     let layout = Profile::for_window(profiles, window).seated_layout(4, Side::OPPONENT);
     let regions = &layout.regions;
     assert_eq!(regions.len(), 4);
