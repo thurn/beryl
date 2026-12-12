@@ -424,6 +424,36 @@ fn match_started_sends_built_in_decks_or_custom_effort_and_game_id_and_skips_res
     assert!(!started[1].contains_key("game"));
 }
 
+/// The start screen's default, the adaptive opponent, reports its effort as the slider level
+/// the session plays it at, at the default work and at the slider's least.
+#[test]
+fn match_started_reports_the_adaptive_opponents_effort() {
+    let data = data_dir("match-started-adaptive");
+    let settings = logs_on();
+    let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    for (session, work) in [(1, vellum_search::DEEP_WORK), (2, 2_000_000)] {
+        hooks.command(&SessionCommand::Start(StartRequest {
+            format: None,
+            opponents: None,
+            agent: vellum_search::ADAPTIVE.to_owned(),
+            seed: Some(session),
+            fair: false,
+            deck: "forgetful-fish".to_owned(),
+            opponent_deck: None,
+            work: Some(work),
+        }));
+        hooks.input(&Input::GameStarted {
+            session: SessionId(session),
+            game: None,
+            resumed: false,
+        });
+    }
+    let started = events_named(&hooks, "match_started");
+    assert_eq!(started.len(), 2);
+    assert_eq!(started[0]["effort"], "75");
+    assert_eq!(started[1]["effort"], "5");
+}
+
 #[test]
 fn game_finished_sends_measures_errors_and_game_id() {
     let data = data_dir("game-finished");

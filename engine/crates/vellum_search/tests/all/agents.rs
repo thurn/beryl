@@ -9,8 +9,9 @@ use vellum_engine::{
     apply, next, observe,
 };
 use vellum_search::{
-    AGENTS, APP_OPPONENT, AgentDecision, CHAMPION, CardValues, DEEP_SEARCHER, DEEP_WORK, Family,
-    GameAgent, Knowledge, RETIRED, agent_at_work, champion_at, deep_family,
+    ADAPTIVE, AGENTS, APP_OPPONENT, AgentDecision, CHAMPION, CardValues, DEEP_SEARCHER, DEEP_WORK,
+    Family, GameAgent, Knowledge, RETIRED, adaptive_work, agent, agent_at_work, at_work,
+    champion_at, deep_family, named_work,
 };
 
 use crate::common::{SMALL_WORK, cheap};
@@ -149,19 +150,29 @@ fn play_seeded(
     }
 }
 
-/// The start screen offers the champion alone. At its usual work it keeps its registry name;
-/// at another, its name carries the family and work, which builds a searching agent.
+/// The start screen offers the adaptive opponent first, which new duels play against, and the
+/// original opponent after it. At the usual work each keeps its registry name; at another, the
+/// name carries the work, which builds a searching agent. Every old name stays buildable.
 #[test]
-fn the_champion_is_offered_alone_and_named_with_its_work() {
+fn the_adaptive_opponent_is_offered_first_and_named_with_its_work() {
     assert_eq!(
         AGENTS.iter().map(|a| a.name).collect::<Vec<_>>(),
-        [CHAMPION]
+        [ADAPTIVE, CHAMPION]
     );
+    assert_eq!(at_work(ADAPTIVE, DEEP_WORK), ADAPTIVE);
+    assert_eq!(at_work(ADAPTIVE, 2_000_000), "adaptive-v1@2M");
+    assert_eq!(at_work(CHAMPION, 20_000_000), champion_at(20_000_000));
+    assert_eq!(at_work("greedy", 20_000_000), "greedy");
+    assert_eq!(adaptive_work("adaptive-v1@40M"), Some(40_000_000));
+    assert_eq!(named_work(ADAPTIVE), Some(DEEP_WORK));
+    assert_eq!(adaptive_work("adaptive-v1@0"), None);
+    assert!(agent(CHAMPION).is_some() && agent(ADAPTIVE).is_some());
     assert_eq!(champion_at(DEEP_WORK), CHAMPION);
     let name = champion_at(20_000_000);
     assert_eq!(name, format!("{APP_OPPONENT}@20M"));
     let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [VANILLA, VANILLA]).unwrap();
     assert!(agent_at_work(&name, &t, 1).is_some());
     assert!(agent_at_work(CHAMPION, &t, 1).is_none());
+    assert!(agent_at_work("adaptive-v1@2M", &t, 1).is_some());
     assert!(agent_at_work(&format!("{DEEP_SEARCHER}@0"), &t, 1).is_none());
 }

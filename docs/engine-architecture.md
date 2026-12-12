@@ -1,8 +1,8 @@
 # Engine Architecture
 
-*How Vellum's rules engine is built for search. Decided 2026-11-04 on the
+_How Vellum's rules engine is built for search. Decided 2026-11-04 on the
 evidence in [rules-engine-research.md](rules-engine-research.md); measured the
-way [benchmarking.md](benchmarking.md) describes.*
+way [benchmarking.md](benchmarking.md) describes._
 
 This is the design of the Rust rules engine and of the boundaries that search
 and the desktop UI build on. It is not an implementation plan: milestone plans
@@ -39,36 +39,35 @@ appendix, with the keystone cards and the measurements behind them.
   single-threaded on a Super core, with caches hot, measured on the rollout
   benchmark (§18, **D16**):
 
-  | Metric                                                    | Target                                 |
-  | --------------------------------------------------------- | -------------------------------------- |
-  | `size_of::<State>()`                                      | about 20 KiB, asserted at compile time |
-  | Copy a state                                              | 170 ns or less                         |
-  | One decision: `next` plus `apply`, averaged over rollouts | 1.5 µs or less                         |
-  | The rollout policy's choice, per decision                 | 300 ns or less (**D21**)               |
-  | Heap allocations on the hot path                          | 0                                      |
-  | Decisions per turn under the search profile               | reported; about 8 expected (**D18**)   |
-  | Games ending in `Stalled` under random play               | below 0.5%                             |
+    | Metric                                                    | Target                                 |
+    | --------------------------------------------------------- | -------------------------------------- |
+    | `size_of::<State>()`                                      | about 20 KiB, asserted at compile time |
+    | Copy a state                                              | 170 ns or less                         |
+    | One decision: `next` plus `apply`, averaged over rollouts | 1.5 µs or less                         |
+    | The rollout policy's choice, per decision                 | 300 ns or less (**D21**)               |
+    | Heap allocations on the hot path                          | 0                                      |
+    | Decisions per turn under the search profile               | reported; about 8 expected (**D18**)   |
+    | Games ending in `Stalled` under random play               | below 0.5%                             |
 
-  Where the numbers come from:
-
-  - **The workload** is rollouts as MCTS runs them: from mid-game positions
-    between real cube decks, under the rollout policy (§19.1) and the search
-    profile (§15). Random games stay for fuzzing and stall rates, but they
-    undercount the decisions search pays for, because a random agent spends its
-    fetchlands and instants at once.
-  - **Per decision**, dirac costs 4.54 µs in its random games (its 2.7 µs figure
-    is a single-transition microbenchmark), so 1.5 µs is about a third of dirac
-    in play. The layout in §4 is designed around this budget.
-  - **Decisions per turn** multiply it. Under exact stops, a policy that holds a
-    fetchland or an instant faces 16 to 20 empty-stack priority passes a turn on
-    top of about 5 real decisions. Smart stops (§15) bring a turn to about 8
-    decisions, an estimate. At 1.8 µs per decision with the policy, a 24-turn
-    game then costs about 350 µs, about 2,900 games per core-second; the
-    machine-wide figure that follows is a consequence, not a target.
-  - **The copy** target is what the hardware does: a hot 20 KiB copy measured
-    167 ns on an M5 Max Super core, store-bandwidth bound at about 120 bytes per
-    ns, and 12 KiB measured 110 ns. Rollouts copy once each, so the copy matters
-    for tree nodes (§19.1), not for rollouts.
+    Where the numbers come from:
+    - **The workload** is rollouts as MCTS runs them: from mid-game positions
+      between real cube decks, under the rollout policy (§19.1) and the search
+      profile (§15). Random games stay for fuzzing and stall rates, but they
+      undercount the decisions search pays for, because a random agent spends
+      its fetchlands and instants at once.
+    - **Per decision**, dirac costs 4.54 µs in its random games (its 2.7 µs
+      figure is a single-transition microbenchmark), so 1.5 µs is about a third
+      of dirac in play. The layout in §4 is designed around this budget.
+    - **Decisions per turn** multiply it. Under exact stops, a policy that holds
+      a fetchland or an instant faces 16 to 20 empty-stack priority passes a
+      turn on top of about 5 real decisions. Smart stops (§15) bring a turn to
+      about 8 decisions, an estimate. At 1.8 µs per decision with the policy, a
+      24-turn game then costs about 350 µs, about 2,900 games per core-second;
+      the machine-wide figure that follows is a consequence, not a target.
+    - **The copy** target is what the hardware does: a hot 20 KiB copy measured
+      167 ns on an M5 Max Super core, store-bandwidth bound at about 120 bytes
+      per ns, and 12 KiB measured 110 ns. Rollouts copy once each, so the copy
+      matters for tree nodes (§19.1), not for rollouts.
 
 - **Hardware.** Apple M5 Max: 6 Super cores with 128 KiB of L1 data cache each,
   12 Performance cores with 64 KiB, 128-byte cache lines, 64 GiB of memory. A 20
@@ -103,30 +102,30 @@ cards (third appendix).
 
 ## 2. Principles
 
-01. **One exact engine** (**D2**). Speed comes from the representation and from
+1.  **One exact engine** (**D2**). Speed comes from the representation and from
     restriction profiles (§15), smart stops above all, that offer fewer
     decisions during search. Every transition is rules-exact, so any line search
     finds is a legal line.
-02. **The engine never calls the AI.** It is a state machine: `next` advances
+2.  **The engine never calls the AI.** It is a state machine: `next` advances
     until it needs a choice or the game ends, `apply` consumes one choice, and
     the pending decision lives inside the state.
-03. **The state is a flat `Copy` value** with fixed capacities and no heap
+3.  **The state is a flat `Copy` value** with fixed capacities and no heap
     (**D3**, **D4**). Everything static lives in shared read-only tables: one
     for the cube, and one built per game from the two decklists (**D20**).
-04. **Data for interfaces and for behavior** (**D1**, **K1**). What the engine
+4.  **Data for interfaces and for behavior** (**D1**, **K1**). What the engine
     must inspect about an ability, and what the ability does, are typed effect
     data that one interpreter runs. A Rust function is the escape hatch for what
     the vocabulary cannot say.
-05. **Decisions at the granularity of distinct consequences** (**D6**).
+5.  **Decisions at the granularity of distinct consequences** (**D6**).
     Candidates that lead to the same game state are one candidate.
-06. **Determinism.** A game is a pure function of the decks, the seed and the
+6.  **Determinism.** A game is a pure function of the decks, the seed and the
     sequence of choices. No clocks, no global state, no randomly seeded hashing.
-07. **The engine tracks who knows what** (**D9**). Agents, rollout policies and
+7.  **The engine tracks who knows what** (**D9**). Agents, rollout policies and
     the UI see an Observation, a borrowed view that masks what the viewer does
     not know, never the state.
-08. **Budgets with an honest outcome** (**D11**). Magic is Turing complete, so
+8.  **Budgets with an honest outcome** (**D11**). Magic is Turing complete, so
     every loop has a bound, and running out is a distinct terminal.
-09. **Correctness by black-box scenarios**, checked against XMage and Forge
+9.  **Correctness by black-box scenarios**, checked against XMage and Forge
     (**D13**).
 10. **No `unsafe`.** The workspace denies it, and nothing here needs it: u8
     indices into fixed arrays bounds-check in a cycle the predictor hides.
@@ -304,41 +303,40 @@ object in a slot:
   `zones/tokens/stack.rs`, `stack/batch/mod.rs`). In `Large`, identical tokens
   and repeated triggers or spell copies collapse onto single slots and entries
   instead of allocating one slot per object:
-
-  - `Layout::Multiplicity` (`StackCount(NonZeroU64)`, capped at `i64::MAX`)
-    records how many identical tokens a slot represents, and
-    `Layout::StackedMask` (`Bitboard<LargeSlot>`) tracks which slots have
-    multiplicity above 1 so `count_objects` and `sum_objects` short-circuit to
-    bitboard population counts when `(bits & stacked).is_empty()`.
-  - The `can_stack` predicate (`zones/tokens/stack.rs`) is always `false` in
-    `Small`. In `Large`, plain, keyword, activated, triggered, and self-only
-    static (`Objects::This`) tokens stack; tokens with non-self layer static
-    abilities, replacement effects, rule changes, mana-change abilities, or
-    Auras (`Subtype::Aura` / `Capability::ChoosesAsEnters`) allocate individual
-    slots.
-  - `split_token_stack` peels `take` tokens into a fresh pool slot whenever an
-    individual token is mutated, targeted, attached to, or named, cloning its
-    object fields, derived state, knowledge, trackers, memos, counters,
-    locked-in effect sets, and object-targeted continuous effects.
-    `coalesce_token_stacks` merges un-named, face-up battlefield token stacks
-    that share a `signature()` and timestamp.
-  - `Layout::Batch` (`Batch { count: NonZeroU64, per_member: bool }`) batches
-    identical `PendingTrigger`s and `StackEntry` items in `Large`. Identical
-    pending triggers coalesce on insertion into `State::triggers` (with
-    deduplicated `State::captured_words`), targetless triggers transfer their
-    full batch onto one `StackEntry`, and Storm or `CopySpell` allocates one
-    pool slot and pushes one `StackEntry` with `per_member: false`. Targeting,
-    countering, or choosing new targets for a copy peels one copy off
-    (`count -= 1`).
-  - `stack/batch/mod.rs` (`try_resolve`) resolves batched entries in `O(1)` when
-    no player responds: `per_member` self-mutating triggers (such as Prowess)
-    apply once to an intact stack or split when peeled; linear effects
-    (`GainLife`, `LoseLife`, `DealDamage`, non-Lore `AddCounters`,
-    `CreateTokens`, `CreateCopies(Objects::This)`, `Mill`, `Draw`, and invariant
-    `If` conditions) execute in closed form with state-based-action
-    short-circuiting (`CR 704.5a`, `CR 704.5b`, lethal creature damage); and
-    non-batchable choice-bearing effects peel one copy at a time. A batched
-    resolution counts as one step against `Budgets::decisions_per_turn`.
+    - `Layout::Multiplicity` (`StackCount(NonZeroU64)`, capped at `i64::MAX`)
+      records how many identical tokens a slot represents, and
+      `Layout::StackedMask` (`Bitboard<LargeSlot>`) tracks which slots have
+      multiplicity above 1 so `count_objects` and `sum_objects` short-circuit to
+      bitboard population counts when `(bits & stacked).is_empty()`.
+    - The `can_stack` predicate (`zones/tokens/stack.rs`) is always `false` in
+      `Small`. In `Large`, plain, keyword, activated, triggered, and self-only
+      static (`Objects::This`) tokens stack; tokens with non-self layer static
+      abilities, replacement effects, rule changes, mana-change abilities, or
+      Auras (`Subtype::Aura` / `Capability::ChoosesAsEnters`) allocate
+      individual slots.
+    - `split_token_stack` peels `take` tokens into a fresh pool slot whenever an
+      individual token is mutated, targeted, attached to, or named, cloning its
+      object fields, derived state, knowledge, trackers, memos, counters,
+      locked-in effect sets, and object-targeted continuous effects.
+      `coalesce_token_stacks` merges un-named, face-up battlefield token stacks
+      that share a `signature()` and timestamp.
+    - `Layout::Batch` (`Batch { count: NonZeroU64, per_member: bool }`) batches
+      identical `PendingTrigger`s and `StackEntry` items in `Large`. Identical
+      pending triggers coalesce on insertion into `State::triggers` (with
+      deduplicated `State::captured_words`), targetless triggers transfer their
+      full batch onto one `StackEntry`, and Storm or `CopySpell` allocates one
+      pool slot and pushes one `StackEntry` with `per_member: false`. Targeting,
+      countering, or choosing new targets for a copy peels one copy off
+      (`count -= 1`).
+    - `stack/batch/mod.rs` (`try_resolve`) resolves batched entries in `O(1)`
+      when no player responds: `per_member` self-mutating triggers (such as
+      Prowess) apply once to an intact stack or split when peeled; linear
+      effects (`GainLife`, `LoseLife`, `DealDamage`, non-Lore `AddCounters`,
+      `CreateTokens`, `CreateCopies(Objects::This)`, `Mill`, `Draw`, and
+      invariant `If` conditions) execute in closed form with state-based-action
+      short-circuiting (`CR 704.5a`, `CR 704.5b`, lethal creature damage); and
+      non-batchable choice-bearing effects peel one copy at a time. A batched
+      resolution counts as one step against `Budgets::decisions_per_turn`.
 
 - **Emblems** are not objects: each player holds up to four, as game-table
   indices of their definitions. The continuous-effect machinery treats an emblem
@@ -346,37 +344,37 @@ object in a slot:
 
 - **Capacities** of `Small`, each a stall when exceeded (§4.1):
 
-  | Quantity                                 | Capacity |
-  | ---------------------------------------- | -------- |
-  | Players                                  | 2        |
-  | Object slots                             | 255      |
-  | Cards per deck                           | 60       |
-  | Permanents on the battlefield            | 128      |
-  | Stack entries                            | 64       |
-  | Pending triggers                         | 64       |
-  | Delayed triggers                         | 32       |
-  | Continuous effects                       | 64       |
-  | Locked-in sets of an effect              | 4        |
-  | Memos                                    | 32       |
-  | Rows of counters                         | 32       |
-  | Rows of ability grants                   | 16       |
-  | Targets per stack entry                  | 8        |
-  | Choice record per process                | 32       |
-  | Source classes per payment               | 16       |
-  | Payment plans offered                    | 64       |
-  | Rows of last-known information           | 16       |
-  | Spells kept after leaving the stack      | 2        |
-  | Copy exceptions per copiable value       | 3        |
-  | Effects that reach other zones           | 4        |
-  | Text-change sets kept by stack abilities | 4        |
-  | Entries of mana that remembers, per pool | 4        |
-  | Steps left in a turn plan                | 24       |
-  | Abilities a permanent can lose, by index | 16       |
+    | Quantity                                 | Capacity |
+    | ---------------------------------------- | -------- |
+    | Players                                  | 2        |
+    | Object slots                             | 255      |
+    | Cards per deck                           | 60       |
+    | Permanents on the battlefield            | 128      |
+    | Stack entries                            | 64       |
+    | Pending triggers                         | 64       |
+    | Delayed triggers                         | 32       |
+    | Continuous effects                       | 64       |
+    | Locked-in sets of an effect              | 4        |
+    | Memos                                    | 32       |
+    | Rows of counters                         | 32       |
+    | Rows of ability grants                   | 16       |
+    | Targets per stack entry                  | 8        |
+    | Choice record per process                | 32       |
+    | Source classes per payment               | 16       |
+    | Payment plans offered                    | 64       |
+    | Rows of last-known information           | 16       |
+    | Spells kept after leaving the stack      | 2        |
+    | Copy exceptions per copiable value       | 3        |
+    | Effects that reach other zones           | 4        |
+    | Text-change sets kept by stack abilities | 4        |
+    | Entries of mana that remembers, per pool | 4        |
+    | Steps left in a turn plan                | 24       |
+    | Abilities a permanent can lose, by index | 16       |
 
-  The heaviest known users: Brain Freeze and Tendrils of Agony at storm 10 to 20
-  for the stack, Sheoldred, the Apocalypse against a Wheel of Fortune for
-  triggers, and Myr Battlesphere, Lingering Souls and Elspeth, Storm Slayer's
-  doubling for tokens.
+    The heaviest known users: Brain Freeze and Tendrils of Agony at storm 10 to
+    20 for the stack, Sheoldred, the Apocalypse against a Wheel of Fortune for
+    triggers, and Myr Battlesphere, Lingering Souls and Elspeth, Storm Slayer's
+    doubling for tokens.
 
 ### 4.3 Zones
 
@@ -1388,18 +1386,20 @@ What becomes a decision:
 - Among plans that differ only in which lands or rocks are tapped, the solver
   picks one and offers nothing. It picks by one of two heuristics, the only ones
   inside the exact surface, named as such (**D7**):
-  - **Wherever search or a player pays**, at tree nodes, in rollouts and in the
-    exact profile alike, the plan that leaves the largest set of still-payable
-    costs. That is a search over distinct plans. On a mid-game cube mana base,
-    say five lands, a Mox and Sol Ring, a three-mana spell has 10 to 20, and
-    testing the other costs against each is an estimated 0.5 to 1.5 µs per cast,
-    growing combinatorially with Moxen, Signets, Talismans and dual lands.
-  - **Under `Payment::Greedy`**, greedily. Each mana source carries a
-    flexibility rank in the per-game table (§6.4): fewest colors first, then no
-    other ability, then no restriction. Payment taps the least flexible sources
-    that cover the colors, in tens of nanoseconds. It always pays legally and
-    occasionally taps a source wanted later in the turn. No profile selects it,
-    rollouts included: only tests and the reference check run it.
+    - **Wherever search or a player pays**, at tree nodes, in rollouts and in
+      the exact profile alike, the plan that leaves the largest set of
+      still-payable costs. That is a search over distinct plans. On a mid-game
+      cube mana base, say five lands, a Mox and Sol Ring, a three-mana spell has
+      10 to 20, and testing the other costs against each is an estimated 0.5 to
+      1.5 µs per cast, growing combinatorially with Moxen, Signets, Talismans
+      and dual lands.
+    - **Under `Payment::Greedy`**, greedily. Each mana source carries a
+      flexibility rank in the per-game table (§6.4): fewest colors first, then
+      no other ability, then no restriction. Payment taps the least flexible
+      sources that cover the colors, in tens of nanoseconds. It always pays
+      legally and occasionally taps a source wanted later in the turn. No
+      profile selects it, rollouts included: only tests and the reference check
+      run it.
 - **Large floating mana pools** (`mana/big_pool.rs`): when a player's floating
   mana pool holds more than 64 total mana in `Large`, the solver pays exact
   colored, colorless, and hybrid symbols from matching floating mana first and
@@ -1693,7 +1693,7 @@ below say how the engine carries it.
   "whenever a player discards a card" trigger (`TriggerEvent::Discards`) takes
   the discarder from the event, not from the card.
 - **The taker.** The player who takes a card out of a shared zone is the
-  *taker*: the player an instruction names as doing it, otherwise the controller
+  _taker_: the player an instruction names as doing it, otherwise the controller
   of the spell or ability; the payer for a cost; the caster or player for a cast
   or land play. The zone-change pipeline (`move_ordered` in
   `vellum_rules/src/replacement/event.rs`, in a `SHARED` instance that only a
@@ -1967,10 +1967,19 @@ numbers its cards from its decklists, and everything else looks a card up by
 name. Exporters that turn dumped scenarios into XMage and Forge inputs are
 Python in `tools/`, per AGENTS.md.
 
-Every app plays the ladder's champion (`vellum_search::CHAMPION`), at the engine
-steps a decision that the start screen's effort slider sets: 2M to 40M, 30M by
-default. A game at any work but 30M records its opponent as the family and work
-in the ladder's form (`family@20M`), so its replay reproduces it.
+A new duel in every app plays the adaptive opponent (`vellum_search::ADAPTIVE`,
+`adaptive-v1`), the first agent `vellum_session::agents()` offers. It searches
+with the ladder champion's family (`APP_OPPONENT`), and the start screen's
+effort slider sets its work `W`, 2M to 40M engine steps and 30M by default. It
+plans the first main phase of its own turn with all of `W`, and answers
+responses within a per-turn credit of work and time (`docs/ai-plan.md` §3.1).
+The original opponent (`vellum_search::CHAMPION`, `pimc72-hidden-30m-anchor`),
+which searches every decision with all of `W`, stays in the registry, and a
+request that names it plays it. A game of more than two players gives each AI
+seat a time limit instead, so a request for the default there plays the original
+opponent (`vellum_session::ai::opponent`). A game at any work but 30M records
+its opponent with the work, as `adaptive-v1@20M` or in the ladder's form
+(`family@20M`), so its replay reproduces it.
 
 ### 16.1 Modules by rule
 

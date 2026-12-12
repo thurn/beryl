@@ -282,18 +282,23 @@ impl Adaptive {
             _ if follow_up => DecisionClass::Response,
             _ => DecisionClass::Hard,
         };
+        self.account.allow(class, w, clocked)
+    }
+}
+
+impl Account {
+    /// The allowance of a decision of `class` with what is left of the turn's budgets, `w`
+    /// being the slider's work; with time limits only when `clocked`.
+    fn allow(&self, class: DecisionClass, w: u64, clocked: bool) -> Allowance {
         let floor = (w / FLOOR_SHARE).max(1);
         let hard = (w / HARD_SHARE)
             .max(1)
-            .min(floor.saturating_add(self.account.work));
-        let hard_time = HARD_TIME.min(FLOOR_TIME + self.account.time);
+            .min(floor.saturating_add(self.work));
+        let hard_time = HARD_TIME.min(FLOOR_TIME + self.time);
         let timed = |t: Duration| clocked.then_some(t);
         let (work, time) = match class {
             DecisionClass::Mulligan | DecisionClass::Plan => (w.max(1), None),
-            DecisionClass::Replan => (
-                (w / PLAN_SHARE).min(self.account.plans).max(1),
-                timed(PLAN_TIME),
-            ),
+            DecisionClass::Replan => ((w / PLAN_SHARE).min(self.plans).max(1), timed(PLAN_TIME)),
             DecisionClass::Hard | DecisionClass::Response => (hard, timed(hard_time)),
         };
         let (pilot, pilot_time) = if class == DecisionClass::Response {
@@ -318,18 +323,13 @@ impl Adaptive {
     fn charge(&mut self, allowance: Allowance, work: u64, elapsed: Option<Duration>, w: u64) {
         match allowance.class {
             DecisionClass::Mulligan => {}
-            DecisionClass::Plan => self.account.planned = true,
-            DecisionClass::Replan => {
-                self.account.plans = self.account.plans.saturating_sub(work);
-            }
+            DecisionClass::Plan => self.planned = true,
+            DecisionClass::Replan => self.plans = self.plans.saturating_sub(work),
             DecisionClass::Hard | DecisionClass::Response => {
                 let floor = (w / FLOOR_SHARE).max(1);
-                self.account.work = self.account.work.saturating_sub(work.saturating_sub(floor));
+                self.work = self.work.saturating_sub(work.saturating_sub(floor));
                 if let Some(elapsed) = elapsed {
-                    self.account.time = self
-                        .account
-                        .time
-                        .saturating_sub(elapsed.saturating_sub(FLOOR_TIME));
+                    self.time = self.time.saturating_sub(elapsed.saturating_sub(FLOOR_TIME));
                 }
             }
         }
@@ -376,7 +376,7 @@ impl<L: Layout> LongSearch<L> {
         adaptive.current = None;
         let pilot = adaptive.pilot.take();
         if let Some(search) = self.last.as_mut() {
-            adaptive.charge(allowance, search.work, elapsed, w);
+            adaptive.account.charge(allowance, search.work, elapsed, w);
             let stop = match pilot {
                 _ if expired => Ending::Deadline,
                 Some((None, _)) => Ending::Pilot,
@@ -441,5 +441,85 @@ impl<L: Layout> LongSearch<L> {
         }
         let (more, spent, checked) = self.grow_with(allowance.work, trees, anchor, &guards);
         (iterations + more, work + spent, checked, (why, true))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const W: u64 = 30_000_000;
+    const MS: Duration = Duration::from_millis(1);
+
+    fn turn() -> Account {
+        Account::fresh(Some((9, Seat::P1)), W)
+    }
+
+    /// A response starts with a pilot of `W / 50` and 150 ms and may escalate to `W / 10` and
+    /// 850 ms; a hard choice gets the escalated allowance at once; plans get all of `W`, and
+    /// later ones `W / 5` and 1.5 s. Without a clock no allowance has a time limit.
+    #[test]
+    fn each_class_gets_its_allowance() {
+        let a = turn().allow(DecisionClass::Response, W, true);
+        assert_eq!((a.pilot, a.pilot_time), (600_000, Some(150 * MS)));
+        assert_eq!((a.work, a.time), (3_000_000, Some(850 * MS)));
+        let a = turn().allow(DecisionClass::Hard, W, true);
+        assert_eq!((a.pilot, a.work, a.time), (3_000_000, 3_000_000, Some(850 * MS)));
+        let a = turn().allow(DecisionClass::Plan, W, true);
+        assert_eq!((a.work, a.time), (W, None));
+        let a = turn().allow(DecisionClass::Replan, W, true);
+        assert_eq!((a.work, a.time), (6_000_000, Some(1_500 * MS)));
+        let a = turn().allow(DecisionClass::Response, W, false);
+        assert_eq!((a.pilot_time, a.time), (None, None));
+    }
+
+    /// Responses share `W / 4` and 2 s a turn above a floor of `W / 100` and 80 ms each. Once
+    /// the credit is spent every response still gets the floor, which a late answer is
+    /// searched with, and the work and the time are charged each on its own.
+    #[test]
+    fn responses_share_a_credit_above_their_floor() {
+        let mut account = turn();
+        let full = account.allow(DecisionClass::Response, W, true);
+        let mut charged = 0;
+        for _ in 0..9 {
+            let a = account.allow(DecisionClass::Response, W, true);
+            assert!(a.work <= full.work && a.work >= W / 100, "{a:?}");
+            assert!(a.pilot <= a.work && a.time.is_some_and(|t| t <= 850 * MS));
+            account.charge(a, a.work, Some(400 * MS), W);
+            charged += a.work - W / 100;
+        }
+        assert_eq!(charged, W / 4, "the credit bounds what nine responses spend");
+        assert_eq!((account.work, account.time), (0, Duration::ZERO));
+        let late = account.allow(DecisionClass::Response, W, true);
+        assert_eq!((late.pilot, late.work), (W / 100, W / 100));
+        assert_eq!(late.time, Some(80 * MS));
+        // A cheap answer charges nothing below its floor.
+        let mut account = turn();
+        account.charge(full, W / 200, Some(10 * MS), W);
+        assert_eq!((account.work, account.time), (W / 4, 2_000 * MS));
+    }
+
+    /// The first plan spends the turn's full search; later plans share `W / 2`, and once that
+    /// is spent the turn's own priority is searched as a response. A new turn starts again.
+    #[test]
+    fn plans_share_half_the_work_after_the_first() {
+        let mut account = turn();
+        let plan = account.allow(DecisionClass::Plan, W, true);
+        account.charge(plan, W, None, W);
+        assert!(account.planned);
+        let mut spent = 0;
+        while account.plans >= W / 100 {
+            let a = account.allow(DecisionClass::Replan, W, true);
+            assert!(a.work <= W / 5);
+            account.charge(a, a.work, Some(1_500 * MS), W);
+            spent += a.work;
+        }
+        assert!(spent <= W / 2);
+        assert_eq!(account.work, W / 4, "plans do not touch the response credit");
+        assert_eq!(Account::fresh(Some((10, Seat::P0)), W), {
+            let mut next = Account::fresh(None, W);
+            next.key = Some((10, Seat::P0));
+            next
+        });
     }
 }

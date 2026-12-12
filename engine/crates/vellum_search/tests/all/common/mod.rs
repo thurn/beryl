@@ -168,6 +168,9 @@ pub fn cheap(
         "pimc18-omniscient-30m" => Some(DEEP_SEER_UNANCHORED),
         _ => None,
     };
+    if name == vellum_search::ADAPTIVE {
+        return vellum_search::adaptive(t, seed, SMALL_WORK, 1, None);
+    }
     match family {
         Some(family) => deep_family(t, seed, family, SMALL_WORK),
         None => new(

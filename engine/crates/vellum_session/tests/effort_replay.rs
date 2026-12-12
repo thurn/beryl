@@ -25,6 +25,20 @@ fn next_view(views: &Receiver<GameUpdate>, done: impl Fn(&Status) -> bool) -> Ga
 
 #[test]
 fn a_game_at_effort_15_names_its_opponent_with_6m_and_resumes_at_6m() {
+    plays_and_resumes_at(vellum_search::CHAMPION, LEVEL_15, &vellum_search::champion_at(LEVEL_15));
+}
+
+/// The start screen's default opponent at the slider's least work, 5 levels of 400k steps:
+/// the replay records the adaptive opponent with that work, and resumes it from the name.
+#[test]
+fn the_adaptive_opponent_at_the_least_effort_is_recorded_and_resumed() {
+    let least = vellum_search::SLIDER_WORK[0];
+    plays_and_resumes_at(vellum_search::ADAPTIVE, least, "adaptive-v1@2M");
+}
+
+/// Starts a game against `agent` at `work` from the start screen, concedes it, checks that its
+/// replay records the opponent as `recorded`, and resumes the replay.
+fn plays_and_resumes_at(agent: &str, work: u64, recorded: &str) {
     let directory = tempfile::tempdir().unwrap();
     let (send, views) = channel();
     let (started, paths) = channel();
@@ -42,12 +56,12 @@ fn a_game_at_effort_15_names_its_opponent_with_6m_and_resumes_at_6m() {
         .start(&StartRequest {
             format: None,
             opponents: None,
-            agent: vellum_search::CHAMPION.to_owned(),
+            agent: agent.to_owned(),
             seed: Some(11),
             fair: false,
             deck: vellum_protocol::RANDOM_DECK.to_owned(),
             opponent_deck: None,
-            work: Some(LEVEL_15),
+            work: Some(work),
         })
         .unwrap();
     next_view(&views, |status| matches!(status, Status::Deciding { .. }));
@@ -57,9 +71,8 @@ fn a_game_at_effort_15_names_its_opponent_with_6m_and_resumes_at_6m() {
     let path = paths.try_recv().unwrap().expect("the game has a replay");
 
     let file = ReplayFile::load(&path, &vellum_cards::CARDS).unwrap();
-    assert_eq!(file.agent(), vellum_search::champion_at(LEVEL_15));
-    let work = file.agent().rsplit_once('@').map(|(_, work)| work);
-    assert_eq!(work.and_then(vellum_search::parse_work), Some(LEVEL_15));
+    assert_eq!(file.agent(), recorded);
+    assert_eq!(vellum_search::named_work(file.agent()), Some(work));
 
     sessions.resume_replay(&path).unwrap();
     next_view(&views, |status| matches!(status, Status::Over { .. }));

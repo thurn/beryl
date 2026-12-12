@@ -212,15 +212,23 @@ fn small(challenger: &str, champion: &str, cap: u32, out: PathBuf) -> Match {
     }
 }
 
-/// The two matchups a continued match is tested with: fixed agents, and a search whose
-/// trees carry from one decision to the next.
-const MATCHUPS: [(&str, &str); 2] = [
-    ("greedy", "greedy+hold"),
-    (
-        "pimc2/hidden/rollout/tuned@300",
-        "pimc2/hidden/rollout/tuned@300",
-    ),
-];
+/// The matchups a continued match is tested with: fixed agents, a search whose trees carry
+/// from one decision to the next, and the adaptive opponent against the original one's family
+/// at the same work, the paired comparison `docs/ai-plan.md` describes. The adaptive entrant
+/// keeps a turn's credit from one decision to the next, so a resumed game must rebuild it.
+fn matchups() -> [(String, String); 3] {
+    [
+        ("greedy".to_owned(), "greedy+hold".to_owned()),
+        (
+            "pimc2/hidden/rollout/tuned@300".to_owned(),
+            "pimc2/hidden/rollout/tuned@300".to_owned(),
+        ),
+        (
+            "adaptive-v1@300".to_owned(),
+            format!("{}@300", vellum_search::APP_OPPONENT),
+        ),
+    ]
+}
 
 /// The lines of `games.jsonl` in `out`, as a set: games finish in any order.
 fn games_in(out: &Path) -> BTreeSet<String> {
@@ -244,7 +252,7 @@ fn result_in(out: &Path) -> serde_json::Value {
 /// A match played to cap 2 and run again at cap 4 is the match played to cap 4 at once.
 #[test]
 fn a_match_extended_to_a_higher_cap_equals_one_played_at_once() {
-    for (i, (challenger, champion)) in MATCHUPS.into_iter().enumerate() {
+    for (i, (challenger, champion)) in matchups().iter().enumerate() {
         let whole = small(challenger, champion, 4, scratch(&format!("whole{i}")));
         run(&TEST, &whole, |_, _| {}).unwrap();
         let part = small(challenger, champion, 2, scratch(&format!("part{i}")));
@@ -296,7 +304,7 @@ fn drop_game(out: &Path, file: &str, game: &str) {
 /// record without writing its decisions twice.
 #[test]
 fn a_half_logged_game_finishes_to_the_same_record() {
-    for (i, (challenger, champion)) in MATCHUPS.into_iter().enumerate() {
+    for (i, (challenger, champion)) in matchups().iter().enumerate() {
         let m = small(challenger, champion, 2, scratch(&format!("half{i}")));
         run(&TEST, &m, |_, _| {}).unwrap();
         let finished = games_in(&m.out);

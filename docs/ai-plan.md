@@ -200,6 +200,62 @@ That deck has no tuned overlay, so its card values come from
 and blunder-suite figures in this document were measured on a deck since removed
 (the WU Control mirror).
 
+### 3.1 The adaptive opponent
+
+A new duel in the desktop and phone apps plays the adaptive opponent,
+`vellum_search::ADAPTIVE` (`adaptive-v1`, or `adaptive-v1@20M` at another work).
+It is `APP_OPPONENT` with the same trees, anchor, paired check, guard and combat
+planner, but it does not give every searched decision the slider's whole work
+`W`. A recorded game showed why: nine routine priority decisions in one main
+phase each took 5.7 to 9.2 seconds, and eight of them ended in a pass.
+`long/adaptive.rs` divides each turn as follows.
+
+- The first empty-stack priority search of its own turn from the precombat main
+  phase on gets all of `W` through the turn search. Later plans in that turn get
+  up to `W / 5` and 1.5 s each, out of `W / 2` for the turn. A decision answered
+  without a search does not use up the full plan. An upkeep or draw-step
+  priority is searched as a response.
+- A mulligan gets all of `W`.
+- A response (priority with something on the stack or in the other player's
+  turn, or a follow-up choice of its own action) starts with a pilot search of
+  up to `W / 50` and 150 ms. It stops there when the default answer and a
+  settled leader agree, or when the default passes and nothing challenges it. It
+  escalates on the same trees when the leader differs from the default, a play
+  other than passing leads without being settled, or a challenger overtook the
+  leader between the pilot's last two rounds. The escalated search ends at
+  `W / 10` and 850 ms in all, the paired check included.
+- A combat declaration, or another substantive choice that is not priority, gets
+  the escalated allowance at once.
+- Responses and hard choices share `W / 4` and 2 s a turn above a floor of
+  `W / 100` and 80 ms each, so a late answer is always searched.
+
+The time limits count from when the agent is asked, on a clock that includes the
+stage's animations (`stop::Elapsed`), so a slower machine samples less instead
+of making the player wait longer. Each searched decision's record
+(`searches.json`, `SearchView::adaptive`) gives its class, the reason it
+escalated, its allowance of steps and time, the credit left and what ended it.
+These are proposed defaults, not tuned values.
+
+**Comparing it with the original opponent.** The ladder plays the adaptive
+entrant with step limits only: the same classes, allowances and escalation, and
+no clock. A seed therefore reproduces its games, and a resumed game replays the
+entrant's decisions from the start of the game, which rebuilds its turn credit.
+This is a work-based proxy. It can overstate strength on a slow machine, where
+the app's time limits end searches before their step limits do. A comparison
+plays the adaptive opponent against the original one's family at the same work,
+with the seats swapped on each deal:
+
+```sh
+just ladder adaptive-v1 --vs 'turnbudget72/hidden/rollout/tuned/anchor+guard+hold+waste+combat+sure+paired+walker+bonus+cede+scale-worlds' \
+  --work 30M --bar plausible --positions <held-out set> --out <dir>
+```
+
+The held-out positions should cover combo, control, aggro and midrange pairings.
+Report the paired score with its interval, the score by matchup, the engine
+steps each side spent, and the response times the app records, each separately.
+The aim is 50%; a loss of more than 3 percentage points is worth investigating.
+Agreement with a sampled move alone cannot establish strength.
+
 ## 4. How a rung is run
 
 The ladder records a candidate's family, opponent, work budget, game count,
