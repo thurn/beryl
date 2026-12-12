@@ -63,6 +63,9 @@ GRAVEYARD_KEYWORDS: frozenset[str] = frozenset(
     {"Escape", "Flashback", "Disturb", "Retrace", "Aftermath"}
 )
 
+# The options that cast a card face down, each turned face up for its cost.
+FACE_DOWN_KEYWORDS = ("Morph", "Megamorph", "Disguise")
+
 # The options paid any number of times, whose count the cast asks after choosing them.
 REPEATED_KEYWORDS: frozenset[str] = frozenset({"Replicate", "Multikicker"})
 
@@ -104,3 +107,11 @@ def casting_bit(options: list[Json], keyword: str) -> int | None:
         (cast(int, o["bit"]) for o in options if o["keyword"] == keyword),
         None,
     )
+
+
+def face_down_keyword(options: list[Json]) -> str:
+    """The keyword of `options` that casts the card face down: morph, megamorph or disguise."""
+    for option in options:
+        if option["keyword"] in FACE_DOWN_KEYWORDS:
+            return cast(str, option["keyword"])
+    return "Morph"
