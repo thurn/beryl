@@ -45,9 +45,15 @@ fn only_whole_refusals_are_refused_by_the_executable() {
         refused(&["ticket", "close", "TX1"]),
         Some("ignite ticket close".to_owned())
     );
-    assert_eq!(refused(&["fleet", "cloud", "on"]), Some("ignite fleet".to_owned()));
+    assert_eq!(
+        refused(&["fleet", "cloud", "on"]),
+        Some("ignite fleet".to_owned())
+    );
     // The session may update its own ticket's notes and file tickets in a batch.
-    assert_eq!(refused(&["ticket", "update", "TX1", "--estimate", "30"]), None);
+    assert_eq!(
+        refused(&["ticket", "update", "TX1", "--estimate", "30"]),
+        None
+    );
     assert_eq!(refused(&["ticket", "batch"]), None);
     assert_eq!(refused(&["ticket", "show", "TX1"]), None);
     assert_eq!(refused(&["close", "-m", "done"]), None);

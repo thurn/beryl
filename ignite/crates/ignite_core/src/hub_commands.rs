@@ -84,9 +84,9 @@ pub fn refused_whole<S: AsRef<str>>(args: &[S]) -> Option<&'static HubCommand> {
         .map(AsRef::as_ref)
         .skip_while(|arg| arg.starts_with('-'))
         .collect();
-    HUB_COMMANDS.iter().find(|command| {
-        command.refusal == Refusal::Whole && words.starts_with(command.words)
-    })
+    HUB_COMMANDS
+        .iter()
+        .find(|command| command.refusal == Refusal::Whole && words.starts_with(command.words))
 }
 
 /// The first command in [`HUB_COMMANDS`] that `text` names in a code span, such as
