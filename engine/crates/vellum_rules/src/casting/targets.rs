@@ -20,9 +20,11 @@ use crate::state::{
 use crate::table::{Capability, GameTable};
 
 mod change;
+mod face_down;
 mod protected;
 
 pub(crate) use change::{changed_targets, new_targets};
+use face_down::{face_down_targets, ordered_face_down_targets};
 
 use protected::{player_targetable, targetable_objects, targetable_players};
 
@@ -764,38 +766,4 @@ pub(super) fn target_candidates<L: Layout>(
         ordered_face_down_targets(s, down, &mut list)?;
     }
     Ok(Candidates::Options(list))
-}
-
-/// See [CR 708.6]: players distinguish face-down objects by "the order spells were cast"
-/// and "the order that face-down permanents entered the battlefield". Keep those orders
-/// in the targets so a slot's position never depends on the name on its hidden face.
-///
-/// [CR 708.6]: https://yawgatog.com/resources/magic-rules/#R7086
-fn face_down_targets<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    objects: Bitboard<L::Slot>,
-) -> Bitboard<L::Slot> {
-    if t.can(Capability::Morph) {
-        objects.filter(|slot| s.object(slot).face() == FaceIx::DOWN)
-    } else {
-        Bitboard::EMPTY
-    }
-}
-
-#[cold]
-fn ordered_face_down_targets<L: Layout>(
-    s: &State<L>,
-    down: Bitboard<L::Slot>,
-    list: &mut L::Queue<Opt<L>, OPTIONS>,
-) -> Result<(), Full> {
-    for &slot in s.battlefield().iter().filter(|&&slot| down.contains(slot)) {
-        list.push(Opt::Object(slot))?;
-    }
-    for spell in s.stack().iter().filter_map(StackEntry::spell) {
-        if down.contains(spell.slot) {
-            list.push(Opt::Object(spell.slot))?;
-        }
-    }
-    Ok(())
 }

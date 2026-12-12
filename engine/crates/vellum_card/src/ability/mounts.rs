@@ -15,6 +15,9 @@ pub(super) enum ActivatedKeyword {
     Station,
 }
 
+/// Station's counters, the kind its symbol counts (see CR 702.184a).
+const CHARGE: CounterKind = CounterKind::Charge;
+
 /// Saddle's effect (CR 702.171a): "This permanent becomes saddled until end of turn."
 static BECOME_SADDLED: Effect = Effect::Keyword(&KeywordEffect::BecomeSaddled(Objects::This));
 
@@ -22,7 +25,7 @@ static BECOME_SADDLED: Effect = Effect::Keyword(&KeywordEffect::BecomeSaddled(Ob
 /// the tapped creature's power."
 static STATION_COUNTERS: Effect = Effect::AddCounters {
     objects: Objects::This,
-    kind: CounterKind::Charge,
+    kind: CHARGE,
     count: Amount::Power(Objects::Paid(CostAction::Tap)),
 };
 
@@ -85,10 +88,10 @@ impl Ability {
 
 impl LayerSpec {
     /// A station symbol "N+" followed by its abilities and its power and toughness
-    /// ([CR 722.2a]): "'{N+}[abilities][P/T]' means 'As long as this permanent has N or more
-    /// charge counters on it, it has [abilities] and is a creature with base power and
-    /// toughness [P/T] in addition to its other types.'" A symbol with no P/T ([CR 722.2b])
-    /// only grants its abilities. The modifications are the ones it gives:
+    /// ([CR 722.2a]): as long as the permanent has N or more charge counters on it, it has
+    /// those abilities and is a creature with that base power and toughness in addition to its
+    /// other types. A symbol with no P/T ([CR 722.2b]) only grants its abilities. The
+    /// modifications are the ones it gives:
     /// [`Modification::AddTypes`] of creature and [`Modification::SetBasePt`] of fixed
     /// amounts where it has a P/T, then the keywords it adds and the abilities it grants.
     ///
@@ -98,7 +101,7 @@ impl LayerSpec {
         LayerSpec {
             affected: Objects::This,
             condition: Some(Condition::Compare(
-                Amount::Counters(Objects::This, CounterKind::Charge),
+                Amount::Counters(Objects::This, CHARGE),
                 Comparison::AtLeast,
                 Amount::Fixed(N),
             )),
@@ -111,7 +114,7 @@ impl LayerSpec {
         if let (
             Objects::This,
             Some(Condition::Compare(
-                Amount::Counters(Objects::This, CounterKind::Charge),
+                Amount::Counters(Objects::This, CHARGE),
                 Comparison::AtLeast,
                 Amount::Fixed(n),
             )),

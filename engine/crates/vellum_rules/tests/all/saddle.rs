@@ -194,7 +194,7 @@ fn attacks_while_saddled_triggers_only_if_saddled_as_it_attacks() {
     let (mut g, mount) = game();
     let me = g.me;
     attack(&mut g, mount, |g| {
-        g.s.mark(mount, ObjectMarks::SADDLED).unwrap()
+        g.s.mark(mount, ObjectMarks::SADDLED).unwrap();
     });
     assert_eq!(g.s.player(me).life(), 20);
 }

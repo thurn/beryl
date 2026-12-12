@@ -344,7 +344,7 @@ impl<L: Layout> Board<'_, L> {
         n: L::Count,
     ) -> Result<(), Full> {
         debug_assert_eq!(self.0.object(slot).zone, Zone::Battlefield);
-        // +1/+1 and -1/-1 counters change the layers' power and toughness (CR 613.4c).
+        // +1/+1 and -1/-1 counters change the layers' power and toughness (see CR 613.4c).
         self.0.flags.derived_dirty = true;
         self.0.set_counters(slot, kind, n)
     }
