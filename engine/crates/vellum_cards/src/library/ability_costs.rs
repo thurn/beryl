@@ -8,12 +8,13 @@ use vellum_engine::{TurnStep, Zone};
 use vellum_scenario::{P0, P1, Scenario};
 use vellum_scenario_types::{ME, Resolve, THEM, advance_to};
 
-use crate::names;
+use crate::{names, props};
 
 const POWER: &str = names::POWER_ARTIFACT;
 const TOME: &str = names::JAYEMDAE_TOME;
 const MILLSTONE: &str = names::MILLSTONE;
 const PRISM: &str = names::CELESTIAL_PRISM;
+const BEARS: &str = props::GREEN_CREATURE.card;
 
 /// Power Artifact's reduction of what the enchanted artifact's activated abilities cost, its
 /// floor of one mana, and its reduction of a mana ability's cost.
@@ -66,19 +67,29 @@ pub const SCENARIOS: &[Scenario] = &[
             ME.tapped(names::ISLAND, 1),
         ]),
     // A mana ability costs less too: Celestial Prism's "{2}, {T}: Add one mana of any color."
-    // costs {1} under Power Artifact, so P0's third Island pays for the {G} that casts Llanowar
-    // Elves. Without the reduction, one Island can't pay the Prism's {2}.
+    // costs {1} under Power Artifact, so P0's last two Islands pay for the Prism's {G} and the
+    // {1} of a green creature's {1}{G}. Without the reduction, the Prism's {2} would take both.
     Scenario::new("Power Artifact makes the enchanted artifact's mana ability cost less")
         .interaction(&[PRISM])
-        .battlefield(P0, &[names::ISLAND, names::ISLAND, names::ISLAND, PRISM])
-        .hand(P0, &[POWER, names::LLANOWAR_ELVES])
+        .battlefield(
+            P0,
+            &[
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+                PRISM,
+            ],
+        )
+        .hand(P0, &[POWER, BEARS])
         .library(P0, &[names::ISLAND, names::ISLAND])
         .actions(&[
             ME.casts(POWER),
             Resolve,
-            ME.casts(names::LLANOWAR_ELVES),
+            ME.casts(BEARS),
             Resolve,
-            ME.has(Zone::Battlefield, names::LLANOWAR_ELVES, 1),
-            ME.tapped(names::ISLAND, 3),
+            ME.has(Zone::Battlefield, BEARS, 1),
+            ME.tapped(names::ISLAND, 4),
+            ME.tapped(PRISM, 1),
         ]),
 ];
