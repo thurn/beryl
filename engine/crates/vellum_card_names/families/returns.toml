@@ -1,0 +1,10 @@
+# Cards that come back: a creature unearthed or eternalized from the graveyard, a creature
+# flickered off the battlefield, and a spell that rebounds from exile at the next upkeep.
+cards = [
+    "Scrapwork Mutt",
+    "Timeless Witness",
+    "Ephemerate",
+    "Llanowar Elves",
+    "Lightning Bolt",
+    "Grizzly Bears",
+]

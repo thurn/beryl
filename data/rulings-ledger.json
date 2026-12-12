@@ -3204,6 +3204,34 @@
     }
   ],
   "Entomb": [],
+  "Ephemerate": [
+    {
+      "published_at": "2019-06-14",
+      "hash": "3beb5b34ca5f",
+      "scenario": [
+        "A flickered unearthed creature is a new object and is not exiled at end of turn"
+      ]
+    },
+    {
+      "published_at": "2019-06-14",
+      "hash": "5ff4b622f4c2",
+      "scenario": [
+        "A rebounded Ephemerate stays in exile when no creature can be targeted"
+      ]
+    },
+    {
+      "published_at": "2019-06-14",
+      "hash": "c6fed29ffa80",
+      "covered": "Effect::Exile"
+    },
+    {
+      "published_at": "2019-06-14",
+      "hash": "bc6aed2952bf",
+      "scenario": [
+        "A countered Ephemerate goes to the graveyard and does not rebound"
+      ]
+    }
+  ],
   "Erayo, Soratami Ascendant // Erayo's Essence": [
     {
       "published_at": "2005-06-01",
@@ -8565,6 +8593,39 @@
       "published_at": "2024-07-26",
       "hash": "78709fb74231",
       "untestable": "Scrapshooter's gift is given by its enters trigger, so a countered Scrapshooter never enters. The vellum_rules test gift::a_countered_promised_spell_gives_no_gift counters a promised instant."
+    }
+  ],
+  "Scrapwork Mutt": [
+    {
+      "published_at": "2022-10-14",
+      "hash": "5d3090459a80",
+      "covered": "Ability::unearth_exile"
+    },
+    {
+      "published_at": "2022-10-14",
+      "hash": "df9d30c507f7",
+      "scenario": [
+        "Exiling the graveyard in response to unearth leaves the unearth with nothing to return"
+      ]
+    },
+    {
+      "published_at": "2022-10-14",
+      "hash": "a433f1b3c89c",
+      "covered": "Ability::unearth"
+    },
+    {
+      "published_at": "2022-10-14",
+      "hash": "60ea416b21a7",
+      "scenario": [
+        "A countered delayed exile leaves an unearthed Scrapwork Mutt on the battlefield"
+      ]
+    },
+    {
+      "published_at": "2022-10-14",
+      "hash": "a1e79306f10c",
+      "scenario": [
+        "An unearthed Scrapwork Mutt that is bounced is exiled"
+      ]
     }
   ],
   "Screaming Nemesis": [
