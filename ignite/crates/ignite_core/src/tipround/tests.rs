@@ -349,8 +349,12 @@ fn leaving_out_checks_that_cannot_be_chosen_keeps_the_split() {
             seconds: f64::from(round) * 25.0,
             rate: 1.0,
         };
-        let whole = select::select_with(&to_run, &recheck, &areas, &scored, &budget, start, false);
-        let narrow = select::select_with(&to_run, &recheck, &areas, &scored, &budget, start, true);
+        let whole = select::select_with(
+            &to_run, &recheck, &areas, &scored, &budget, start, STALE_S, false,
+        );
+        let narrow = select::select_with(
+            &to_run, &recheck, &areas, &scored, &budget, start, STALE_S, true,
+        );
         assert_eq!(narrow.after, whole.after, "round {round}");
         assert_eq!(narrow.budget.within, whole.budget.within);
         assert_eq!(narrow.budget.stale, whole.budget.stale);

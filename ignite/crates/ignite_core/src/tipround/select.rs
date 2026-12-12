@@ -65,11 +65,12 @@ pub fn select(
     start: Timestamp,
     stale_s: f64,
 ) -> Selection {
-    select_with(to_run, recheck, areas, scored, budget, start, true)
+    select_with(to_run, recheck, areas, scored, budget, start, stale_s, true)
 }
 
 /// [`select`], with `narrow` saying whether to leave out of [`gate::plan`] the candidates it
 /// cannot choose ([`could_matter`]). The tests compare the two.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn select_with(
     to_run: &[ToRun<'_>],
     recheck: &[&CheckName],
@@ -77,6 +78,7 @@ pub(super) fn select_with(
     scored: &[GateCheck],
     budget: &Budget,
     start: Timestamp,
+    stale_s: f64,
     narrow: bool,
 ) -> Selection {
     let record: HashMap<&CheckName, &GateCheck> = scored.iter().map(|c| (&c.check, c)).collect();
@@ -117,7 +119,7 @@ pub(super) fn select_with(
     let input = |checks| plan_input(areas, checks, &empty);
     // The candidates `plan` could choose; the others are past the budget whatever it decides.
     let (kept, past) = if narrow {
-        split_out(&input(&[]), eligible, budget, start)
+        split_out(&input(&[]), eligible, budget, start, stale_s)
     } else {
         (eligible, Vec::new())
     };
@@ -205,8 +207,9 @@ fn split_out<'c>(
     eligible: Vec<&'c GateCheck>,
     budget: &Budget,
     start: Timestamp,
+    stale_s: f64,
 ) -> (Vec<&'c GateCheck>, Vec<&'c GateCheck>) {
-    let keep = could_matter(input, &eligible, budget, start);
+    let keep = could_matter(input, &eligible, budget, start, stale_s);
     let (kept, past): (Vec<_>, Vec<_>) = eligible.into_iter().zip(keep).partition(|(_, k)| *k);
     (
         kept.into_iter().map(|(c, _)| c).collect(),
@@ -232,6 +235,7 @@ fn could_matter(
     eligible: &[&GateCheck],
     budget: &Budget,
     start: Timestamp,
+    stale_s: f64,
 ) -> Vec<bool> {
     let mut keep = vec![false; eligible.len()];
     let mut order: Vec<(f64, f64, usize)> = Vec::new();
@@ -267,7 +271,7 @@ fn could_matter(
                 && !check.held
                 && check
                     .last_result
-                    .is_none_or(|at| start.seconds_since(at) > STALE_S)
+                    .is_none_or(|at| start.seconds_since(at) > stale_s)
         })
         .map(|(index, check)| (check.last_result, index))
         .collect();
