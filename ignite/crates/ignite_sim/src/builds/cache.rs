@@ -26,9 +26,17 @@
 //!   counts cover the same whole days: `check_days` rows carry a `day` that is a UTC date, so
 //!   the window is widened inward to whole UTC days, from the UTC day of its start through the
 //!   day before the UTC day of its end, and commands are counted by the UTC day they started
-//!   on. The window's Pacific boundaries differ from those by 7 or 8 hours. `failures` adds nothing to this count: a failed check also has its
-//!   run in `check_days`. A family with no such round or no checks has probability 1, so its
-//!   checks never keep a result across a landing that touches the family.
+//!   on. The window's Pacific boundaries differ from those by 7 or 8 hours. `failures` adds
+//!   nothing to this count: a failed check also has its run in `check_days`.
+//!   Only the days that `check_days` holds count, for the runs and for the `land` and `tip`
+//!   commands alike. The hub's `check_run_days` began on 2026-12-10, so in the
+//!   2026-11-26 to 2026-12-10 snapshot `check_days` holds that single day (276,923 rows) and no
+//!   day of the default fit window (to 2026-12-08). Counting commands over the whole window
+//!   against runs from one day gave every family 0 (it had commands) or 1 (it had none).
+//!   A family with no such round, no checks, or no held day in the window has probability 1, so
+//!   its checks never keep a result across a landing that touches the family. A fit window with
+//!   no held day therefore gives every family 1: the snapshot says nothing about cache hits
+//!   before 2026-12-10, and reading later days would leak the held-out window into the fit.
 //! - A check's inputs are its family's: per-check inputs are not in the snapshot.
 //! - **Results at the start.** A check with a recorded median cost (`checks.median_cost`, the
 //!   median of its last runs) has a cached result when the run starts, which any landing of the
@@ -59,10 +67,14 @@ pub fn measure_probability(
     window: (SimTime, SimTime),
 ) -> BTreeMap<String, f64> {
     let (first_day, last_day) = (window.0.timestamp().day(), window.1.timestamp().day());
-    let in_window = |t: SimTime| {
-        let day = t.timestamp().day();
-        day.as_str() >= first_day.as_str() && day.as_str() < last_day.as_str()
-    };
+    // Only the days of the window that `check_days` holds count, for runs and for rounds alike.
+    let held: BTreeSet<&str> = snapshot
+        .check_days
+        .iter()
+        .map(|d| d.day.as_str())
+        .filter(|d| *d >= first_day.as_str() && *d < last_day.as_str())
+        .collect();
+    let in_window = |t: SimTime| held.contains(t.timestamp().day().as_str());
     let mut rounds: BTreeMap<&str, u64> = BTreeMap::new();
     for c in &snapshot.commands {
         if (c.verb == "land" || c.verb == "tip")
@@ -85,8 +97,7 @@ pub fn measure_probability(
     for d in &snapshot.check_days {
         let stage = d.stage.as_str();
         if (stage.starts_with("gate") || stage.starts_with("tip"))
-            && d.day.as_str() >= first_day.as_str()
-            && d.day.as_str() < last_day.as_str()
+            && held.contains(d.day.as_str())
             && let Some(f) = family.get(d.check_name.as_str())
         {
             *runs.entry(f).or_default() += u64::from(d.runs);

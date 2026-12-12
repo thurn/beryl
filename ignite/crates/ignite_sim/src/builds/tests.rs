@@ -310,7 +310,7 @@ fn the_probability_is_checks_run_per_round_and_check() {
     }
     let snap = fixture.snapshot_mut();
     snap.check_days.push(CheckDay {
-        day: "2026-12-04".to_owned(),
+        day: "2026-12-03".to_owned(),
         check_name: "f:a".to_owned(),
         stage: "gate".to_owned(),
         runs: 2,
@@ -324,6 +324,41 @@ fn the_probability_is_checks_run_per_round_and_check() {
     );
     // Two runs over four rounds of two checks.
     assert_eq!(measure_probability(&snapshot, window)["f"], 0.25);
+}
+
+#[test]
+fn the_probability_counts_rounds_only_on_days_that_check_days_holds() {
+    // Two rounds on the warm-up's first day and two a day later; `check_days` holds only the
+    // later day, where one check of two ran in the two rounds: 2 / (2 * 2) = 0.5, not 2 / (4 * 2).
+    let mut fixture = FixtureBuilder::new()
+        .machine("m", 8, 2)
+        .check("f:a", "f", 1.0)
+        .check("f:b", "f", 1.0);
+    for hour in [2.0, 3.0, 26.0, 27.0] {
+        fixture = fixture.command("m", "t", "s", "land", "land", Some("f"), hour, (10.0, 10.0));
+    }
+    let held_day = SimTime::from_timestamp(fixture.at(26.0)).timestamp().day();
+    let snap = fixture.snapshot_mut();
+    snap.check_days.push(CheckDay {
+        day: held_day,
+        check_name: "f:a".to_owned(),
+        stage: "gate".to_owned(),
+        runs: 2,
+        failures: 0,
+        cpu_s: 1.0,
+    });
+    let snapshot = fixture.build();
+    let window = (
+        SimTime::from_timestamp(snapshot.meta.warmup_from),
+        SimTime::from_timestamp(snapshot.meta.window_to),
+    );
+    assert_eq!(measure_probability(&snapshot, window)["f"], 0.5);
+    // A window that holds no day of `check_days` leaves every family at 1.
+    let early = (
+        window.0,
+        SimTime::from_timestamp(snapshot.meta.warmup_from.plus_seconds(20.0 * 3600.0)),
+    );
+    assert_eq!(measure_probability(&snapshot, early)["f"], 1.0);
 }
 
 #[test]
@@ -395,7 +430,7 @@ fn two_halves() -> crate::snapshot::Snapshot {
             });
         }
     }
-    for (day, runs) in [("2026-12-04", 2), ("2026-12-09", 8)] {
+    for (day, runs) in [("2026-12-01", 2), ("2026-12-09", 8)] {
         snap.check_days.push(CheckDay {
             day: day.to_owned(),
             check_name: "f:a".to_owned(),
