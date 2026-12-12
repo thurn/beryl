@@ -1,5 +1,6 @@
 //! Keyword actions ([CR 701](https://yawgatog.com/resources/magic-rules/#R701)).
 
+pub mod blight;
 pub mod bolster;
 pub mod connive;
 pub mod counter;
