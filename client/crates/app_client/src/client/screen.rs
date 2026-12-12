@@ -431,6 +431,7 @@ impl Client {
             settings: self.screen_settings(),
             data: self.show.table().data(),
             start: None,
+            has_recordings: false,
             link_error: None,
         };
         build(&mut self.features, feature_inputs, menu_face)

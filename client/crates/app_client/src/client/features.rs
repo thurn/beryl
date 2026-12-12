@@ -149,7 +149,10 @@ pub(super) struct ViewInputs<'a> {
     /// Whether the viewer has an open decision at a table with an engine (not a manual table).
     pub can_delegate: bool,
     pub settings: ScreenSettings,
-    pub start: Option<(bool, &'a TableEntries)>,
+    /// The start screen's table entries, once its feature mounts.
+    pub start: Option<&'a TableEntries>,
+    /// Whether the start screen has recordings to list, read with `start`.
+    pub has_recordings: bool,
     pub link_error: Option<&'a str>,
     pub explaining: bool,
     pub mac: bool,
@@ -434,7 +437,8 @@ impl Features {
                 entries = self.lobby().entries.clone();
                 let has_recordings = !self.state_of::<TestingScreen>().recordings.is_empty();
                 ViewInputs {
-                    start: Some((has_recordings, &entries)),
+                    start: Some(&entries),
+                    has_recordings,
                     ..inputs
                 }
             }

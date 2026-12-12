@@ -126,10 +126,11 @@ impl Table {
 }
 
 /// Where each player's life total and pool stand, and their region's edges on the screen, on a
-/// table of more than two players; none for two, whose places the profile's numbers give.
+/// table of more than two players; none for two, whose places the profile's numbers give, and
+/// none for the phone pager, whose opponents share one region.
 fn seats_of(layout: &Layout, camera: &Camera) -> Option<crate::table::PerSide<Seat>> {
     let regions = &layout.regions;
-    (regions.len() > 2).then(|| {
+    (regions.len() > 2 && layout.pager.is_none()).then(|| {
         crate::table::PerSide::from_fn(regions.len(), |side| {
             let region = &regions[side];
             Seat {

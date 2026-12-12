@@ -39,7 +39,7 @@ impl Features {
 
 impl Mounted for StartScreen {
     fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
-        let (has_recordings, entries) = inputs.start?;
+        let (has_recordings, entries) = (inputs.has_recordings, inputs.start?);
         let in_progress = start::in_progress(inputs.view);
         let page = features.menu.as_ref().map(|menu| menu.page);
         Some(features.slot::<Self>().view(start::Inputs {
