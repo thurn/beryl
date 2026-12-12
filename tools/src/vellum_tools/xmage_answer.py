@@ -379,6 +379,14 @@ def queue_answer(
         elif not asks:
             skip = "CHOICE_SKIP" if command == "setChoice" else "TARGET_SKIP"
             exporter.emit(f"{command}({who}, TestPlayer.{skip});")
+    elif (
+        action.get("purpose", p.purpose) == "exile-cost"
+        and card is not None
+        and exporter.cards.crafts(source or "")
+    ):
+        # XMage's craft cost chooses its materials as a target among the permanents its
+        # controller controls and the cards in their graveyard (`CraftCost`).
+        exporter.emit(f"addTarget({who}, {java_string(p.object_name(card))});")
     elif action.get("purpose", p.purpose) == "return-to-hand-cost" and card is not None:
         exporter.emit(return_cost_choice(who, p.object_name(card)))
     elif kind == "Target" and action.get("purpose") == "retarget":

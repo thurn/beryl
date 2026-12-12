@@ -92,22 +92,34 @@ pub const SACRIFICE_TO_CAST: &[Scenario] =
             ]),
     ];
 
-/// [CR 702.29a] “Cycling [cost]” means “[Cost], Discard this card: Draw a card.”
+/// Craft ([CR 702.167a]): "It means “[Cost], Exile this permanent, Exile [materials] from among
+/// permanents you control and/or cards in your graveyard: Return this card to the battlefield
+/// transformed under its owner’s control. Activate only as a sorcery.”" Tithing Blade exiles a
+/// creature card from its controller's graveyard and returns as Consuming Sepulcher.
 ///
-/// [CR 702.29a]: https://yawgatog.com/resources/magic-rules/#R70229a
-pub const CYCLING: &[Scenario] = &[Scenario::new("Cycling Spara's Headquarters")
-    .at(1, P0, TurnStep::Upkeep)
-    .battlefield(P0, &[names::PLAINS; 3])
-    .hand(P0, &[names::SPARAS_HEADQUARTERS])
-    .actions(&[
-        ME.activates(names::SPARAS_HEADQUARTERS, 4),
-        stack(1),
-        ME.has_cards(Zone::Hand, 0),
-        ME.has(Zone::Graveyard, names::SPARAS_HEADQUARTERS, 1),
-        ME.tapped(names::PLAINS, 3),
-        Resolve,
-        ME.has(Zone::Hand, names::ISLAND, 1),
-    ])];
+/// [CR 702.167a]: https://yawgatog.com/resources/magic-rules/#R702167a
+pub const CRAFT: &[Scenario] =
+    &[
+        Scenario::new("Tithing Blade crafts with a creature card from the graveyard")
+            .at(1, P0, TurnStep::PrecombatMain)
+            .battlefield(
+                P0,
+                &[names::TITHING_BLADE, SWAMP, SWAMP, SWAMP, SWAMP, SWAMP],
+            )
+            .graveyard(P0, &[CREATURE])
+            .actions(&[
+                ME.activates(names::TITHING_BLADE, 1),
+                stack(1),
+                ME.has(Zone::Exile, CREATURE, 1),
+                ME.has(Zone::Exile, names::TITHING_BLADE, 1),
+                Resolve,
+                ME.controls(SEPULCHER, 1),
+                ME.has(Zone::Exile, CREATURE, 1),
+            ]),
+    ];
+
+const SEPULCHER: &str = "Consuming Sepulcher";
+const SWAMP: &str = names::SWAMP;
 
 const RANGER: &str = names::QUIRION_RANGER;
 const CREATURE: &str = props::VANILLA.card;

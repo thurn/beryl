@@ -306,7 +306,12 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         costs::DISCARD_TO_CAST,
     ),
     ("costs", names::VILLAGE_RITES, costs::SACRIFICE_TO_CAST),
-    ("costs", names::SPARAS_HEADQUARTERS, costs::CYCLING),
+    (
+        "ability_costs",
+        names::SPARAS_HEADQUARTERS,
+        ability_costs::CYCLING,
+    ),
+    ("costs", names::TITHING_BLADE, costs::CRAFT),
     (
         "costs",
         names::OTAWARA_SOARING_CITY,

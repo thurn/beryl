@@ -273,6 +273,8 @@ fn craft_is_offered_only_as_a_sorcery() {
     assert!(offers_activation(&mut g, crafter));
     g.at(g.me, TurnStep::BeginningOfCombat);
     assert!(!offers_activation(&mut g, crafter));
+    g.at(g.me, TurnStep::Upkeep);
+    assert!(!offers_activation(&mut g, crafter));
     let them = g.them;
     g.at(them, TurnStep::PrecombatMain);
     let d = g.current();

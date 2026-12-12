@@ -1,0 +1,4 @@
+# Craft: Tithing Blade, which exiles itself and a creature from the battlefield or a creature card
+# from the graveyard to return as Consuming Sepulcher, and an enters trigger that makes each
+# opponent sacrifice a creature, which feeds the graveyard it crafts from.
+cards = ["Tithing Blade"]
