@@ -184,7 +184,7 @@ impl Chosen {
     /// among the permanents the player controls and the cards in their graveyard, never the
     /// object the cost is on. Materials named by a card type or subtype alone may be either
     /// (see [CR 702.167b](https://yawgatog.com/resources/magic-rules/#R702167b)): "If an object
-    /// in the materials list is described using only a card type or subtype without the word
+    /// in the [materials] of a craft ability is described using only a card type or subtype without the word
     /// “card,” it refers to either a permanent on the battlefield that is that type or subtype
     /// or a card in a graveyard that is that type or subtype." `zone` is the graveyard, whose
     /// cards are offered first; the part says the battlefield too.

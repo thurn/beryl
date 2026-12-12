@@ -336,7 +336,7 @@ impl Ctx {
         })
     }
 
-    /// Craft's materials as its reminder text says them (CR 702.167a): "exile a creature you
+    /// Craft's materials as its reminder text says them: "exile a creature you
     /// control or a creature card from your graveyard", "exile three creatures you control
     /// and/or creature cards from your graveyard".
     fn materials(&mut self, chosen: Chosen) -> Option<String> {
