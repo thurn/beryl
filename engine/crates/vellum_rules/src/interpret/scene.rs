@@ -362,10 +362,14 @@ impl<L: Layout> Scene<'_, L> {
 
     /// The abilities on the stack `objects` names, a bit for each place counted from the
     /// bottom: the targets of an ability target that were legal as the resolution began and
-    /// are still on the stack. Nothing names an ability but a target.
+    /// are still on the stack. Nothing names an ability but a target. A place past the 64
+    /// bits, which only the unbounded stack of `Large` can reach, is left out rather than
+    /// wrapped onto a lower place, so an effect does nothing to it instead of acting on the
+    /// wrong ability.
     pub(crate) fn abilities(&self, objects: Objects) -> u64 {
+        let bit = |place: usize| u32::try_from(place).ok().and_then(|p| 1u64.checked_shl(p));
         if objects == Objects::TriggeredOn {
-            return self.triggered_on_ability().map_or(0, |place| 1 << place);
+            return self.triggered_on_ability().and_then(bit).unwrap_or(0);
         }
         let Objects::Target(spec) = objects else {
             return 0;
@@ -373,7 +377,7 @@ impl<L: Layout> Scene<'_, L> {
         let mut places = 0;
         for (_, target) in self.targets(spec) {
             if let Some(AbilityTarget::At(place)) = target.as_ability() {
-                places |= 1 << place;
+                places |= bit(place).unwrap_or(0);
             }
         }
         places

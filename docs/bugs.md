@@ -52,6 +52,16 @@ fixed in the same session. Newest first.
   opponent a gift was promised to. Prevention:
   `gift::a_copy_of_a_promised_spell_gives_the_gift_again`, which copies with new
   targets.
+- **Ward could counter the wrong ability on a tall stack.** In the `Large`
+  state representation the stack has no fixed size. When a ward trigger named
+  an activated or triggered ability at place 64 or higher on the stack,
+  `Scene::abilities` in `vellum_rules/src/interpret/scene.rs` built its 64-bit
+  mask with `1 << place`. That panicked in debug builds, and in release builds
+  the shift wrapped onto a lower place, so ward countered a different ability.
+  An ability target at such a place had the same fault. Both now use a checked
+  shift and leave out a place the mask can't hold, so the effect does nothing
+  to that ability. Prevention: the checked shift. No test builds a stack of 65
+  entries, because only a `Large` game can hold one and no deck produces it.
 
 - **Necrotic Ooze entering with other permanents ended the game with a panic.**
   A four-seat Commander game aborted with "the layers read the amounts of a part
