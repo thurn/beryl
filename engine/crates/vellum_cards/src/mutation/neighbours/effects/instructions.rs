@@ -386,15 +386,8 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         }
         Effect::Manifest(m) => {
             // Manifest and cloak differ by ward {2} on the face-down permanent.
-            let way = match m.way {
-                vellum_card::FaceDownWay::Manifest => vellum_card::FaceDownWay::Cloak,
-                vellum_card::FaceDownWay::Cloak => vellum_card::FaceDownWay::Manifest,
-            };
-            add(
-                Kind::Keyword,
-                format!("{way:?}"),
-                Effect::Manifest(vellum_card::Manifest { way, ..m }),
-            );
+            let other = vellum_card::Manifest { way: m.way.other(), ..m };
+            add(Kind::Keyword, format!("{:?}", other.way), Effect::Manifest(other));
             for (name, player) in players(m.player) {
                 add(
                     Kind::EffectPlayers,

@@ -18,9 +18,8 @@ from typing import cast
 
 from .casting_facts import ESCAPE as ESCAPE
 from .casting_facts import FACE_DOWN as FACE_DOWN
-from .casting_facts import FACE_DOWN_WARD as FACE_DOWN_WARD
 from .casting_facts import FREE as FREE
-from .casting_facts import casting_bit, casting_options
+from .casting_facts import FACE_DOWN_WARD, casting_bit, casting_options
 from .mana_symbols import (
     SELF_REFERENCE,
     SYMBOLS,

@@ -14,11 +14,15 @@ from typing import cast
 
 from . import xmage_classes, xmage_commander
 from .cards import listed
-from .casting_facts import FACE_DOWN_KEYWORDS, GRANTED_RETRACE, face_down_keyword
+from .casting_facts import (
+    FACE_DOWN_KEYWORDS,
+    FACE_DOWN_WARD,
+    GRANTED_RETRACE,
+    face_down_keyword,
+)
 from .card_facts import (
     DESIGNATIONS,
     FACE_DOWN,
-    FACE_DOWN_WARD,
     FREE,
     Cards,
     Json,
