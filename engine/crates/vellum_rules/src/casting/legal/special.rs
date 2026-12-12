@@ -117,9 +117,9 @@ pub(super) fn casts<L: Layout>(
 }
 
 /// The face a card with morph, megamorph or disguise is cast face down with, if it has one.
-/// [CR 702.37a]: "Morph is a static ability that functions in any zone from which you could
-/// play the card it’s on", and disguise is cast the same way ([CR 702.168a]): "You may cast
-/// this card as a 2/2 face-down creature with ward {2}".
+/// As [CR 702.37a] says, "Morph is a static ability that functions in any zone from which you
+/// could play the card it’s on", and disguise is cast the same way ([CR 702.168a]): "You may
+/// cast this card as a 2/2 face-down creature with ward {2}".
 ///
 /// [CR 702.37a]: https://yawgatog.com/resources/magic-rules/#R70237a
 /// [CR 702.168a]: https://yawgatog.com/resources/magic-rules/#R702168a
