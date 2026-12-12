@@ -39,7 +39,7 @@ fn layout_contract() {
     assert!(size_of::<Remembered<Small>>() <= 4);
     assert_eq!(size_of::<Event<Small>>(), 56);
     assert_eq!(size_of::<TriggerInfo<Small>>(), 6);
-    assert_eq!(size_of::<State<Small>>(), 20_632);
+    assert_eq!(size_of::<State<Small>>(), 20_640);
     seats();
 }
 
@@ -90,13 +90,14 @@ fn numbers() {
         (EventKind::Tapped, 25),
         (EventKind::Untapped, 26),
         (EventKind::LifeGained, 27),
-        (EventKind::Sacrificed, 28),
-        (EventKind::Cycled, 29),
-        (EventKind::CountersPut, 30),
-        (EventKind::Crime, 31),
-        (EventKind::SpellCopied, 32),
-        (EventKind::Transformed, 33),
-        (EventKind::RingTempted, 34),
+        (EventKind::LifeLost, 28),
+        (EventKind::Sacrificed, 29),
+        (EventKind::Cycled, 30),
+        (EventKind::CountersPut, 31),
+        (EventKind::Crime, 32),
+        (EventKind::SpellCopied, 33),
+        (EventKind::Transformed, 34),
+        (EventKind::RingTempted, 35),
     ];
     for (kind, bit) in kinds {
         assert_eq!(kind as u8, bit, "{kind:?}");
