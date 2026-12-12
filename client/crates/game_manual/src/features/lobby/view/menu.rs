@@ -7,7 +7,7 @@ use crate::manual::lobby::{
     toggled, unreadable,
 };
 use kit_base::tokens::{color, size, space, type_style};
-use kit_ui::element::{Align, Element, row, text};
+use kit_ui::element::{Align, Element, column, row, text};
 use kit_ui::widgets::amethyst::{self, Card};
 use kit_ui::widgets::icons;
 use vellum_messages::Msg;
@@ -27,7 +27,10 @@ fn action(card: Card, name: &str) -> Element {
         .style(type_style::AMETHYST_LABEL)
 }
 
-fn pair(left: Element, right: Element) -> Element {
+fn pair(card: Card, left: Element, right: Element) -> Element {
+    if card.stacked() {
+        return column().gap(space::S).shrink(0.0).children([left, right]);
+    }
     row()
         .gap(space::M)
         .shrink(0.0)
@@ -117,22 +120,18 @@ fn overview_body(card: Card, input: &LobbyIn, view: &LobbyView) -> Element {
         let mut seats =
             amethyst::section(icons::CHAIN, &label(Msg::screen_lobby_match())).gap(space::S);
         if let Some(invite) = &view.invite {
-            seats = seats.child(
+            let code = line(&label(Msg::screen_lobby_invite_code(invite.as_str()))).ellipsis();
+            let copy = button(Msg::screen_lobby_copy(), Message::CopyInvite);
+            let invitation = if card.stacked() {
+                column().gap(space::S).child(code).child(copy)
+            } else {
                 row()
                     .align_items(Align::Center)
                     .gap(space::M)
-                    .child(
-                        line(&label(Msg::screen_lobby_invite_code(invite.as_str())))
-                            .ellipsis()
-                            .grow(1.0)
-                            .basis(0.0),
-                    )
-                    .child(
-                        button(Msg::screen_lobby_copy(), Message::CopyInvite)
-                            .min_width(size::AMETHYST_TARGET)
-                            .padding(space::S),
-                    ),
-            );
+                    .child(code.grow(1.0).basis(0.0))
+                    .child(copy.min_width(size::AMETHYST_TARGET).padding(space::S))
+            };
+            seats = seats.child(invitation);
         }
         for msg in summary::seats(view, words) {
             seats = seats.child(line(&label(msg)));
@@ -166,6 +165,7 @@ fn overview_body(card: Card, input: &LobbyIn, view: &LobbyView) -> Element {
         deck = deck.child(line(&label(counts(seat.main_count, seat.side_count))));
     }
     deck = deck.child(pair(
+        card,
         button(Msg::screen_lobby_change(), Message::Change),
         button(Msg::screen_lobby_sideboard(), Message::Sideboard).enabled(loaded.is_some()),
     ));
@@ -180,6 +180,7 @@ fn overview_body(card: Card, input: &LobbyIn, view: &LobbyView) -> Element {
         }
     }
     body.child(deck).child(pair(
+        card,
         button(Msg::screen_lobby_assists(), Message::Assists),
         button(Msg::screen_lobby_game(), Message::Game),
     ))

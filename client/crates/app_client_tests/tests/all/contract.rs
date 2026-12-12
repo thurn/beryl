@@ -319,6 +319,7 @@ mod milestone_three {
                 Screen::Lobby => game_manual::features::lobby::LobbyScreen::view(
                     &game_manual::features::lobby::State::default(),
                     game_manual::features::lobby::Inputs {
+                        menu: false,
                         window: input.window,
                         column: input.profile.screen_column(),
                         fields: &FIELDS,

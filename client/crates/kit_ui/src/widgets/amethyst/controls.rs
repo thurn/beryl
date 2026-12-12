@@ -235,7 +235,9 @@ impl Card {
         }
     }
 
-    fn stacked(self) -> bool {
+    /// Whether two controls would be too narrow side by side in the body.
+    #[must_use]
+    pub fn stacked(self) -> bool {
         let room = self.width - 2.0 * (self.inset() + size::AMETHYST_HAIRLINE);
         room * ratio::AMETHYST_FIELD_SHARE < size::SLIDER_WIDTH
     }

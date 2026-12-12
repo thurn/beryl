@@ -146,27 +146,11 @@ impl Feature for LobbyScreen {
                 };
             }
             Message::ChangeLobby(change) => send(lobby, effects, change.clone()),
-            Message::Unload => {
-                lobby.deck_name = None;
-                lobby.page = Page::Overview;
-                send(
-                    lobby,
-                    effects,
-                    LobbyChange::LoadDeck {
-                        main: Vec::new(),
-                        side: Vec::new(),
-                    },
-                );
-            }
+            Message::Unload => unload(lobby, effects),
             Message::SaveSettings(Some(settings)) => {
                 clear_settings(effects);
-                send(
-                    lobby,
-                    effects,
-                    LobbyChange::Settings {
-                        settings: *settings,
-                    },
-                );
+                let settings = *settings;
+                send(lobby, effects, LobbyChange::Settings { settings });
             }
             Message::CopyInvite => {
                 effects.request(Request::CopyInvite);
@@ -230,6 +214,16 @@ fn clear_settings(effects: &mut Effects<'_>) {
 fn send(lobby: &mut Lobby, effects: &mut Effects<'_>, change: LobbyChange) {
     lobby.error = None;
     effects.command(Command::Change(change));
+}
+
+fn unload(lobby: &mut Lobby, effects: &mut Effects<'_>) {
+    lobby.deck_name = None;
+    lobby.page = Page::Overview;
+    let empty = LobbyChange::LoadDeck {
+        main: Vec::new(),
+        side: Vec::new(),
+    };
+    send(lobby, effects, empty);
 }
 
 fn pick_deck(lobby: &mut Lobby, effects: &mut Effects<'_>, at: u16) -> bool {
