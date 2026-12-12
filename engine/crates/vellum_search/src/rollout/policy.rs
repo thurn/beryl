@@ -447,11 +447,7 @@ impl<L: Layout> Policy<'_, L> {
             return 0;
         }
         if o.face() == FaceIx::FRONT && info.empties(i) {
-            return if self.obs.library(self.me).len() <= 7 {
-                1000
-            } else {
-                0
-            };
+            return i32::from(self.obs.library(self.me).len() <= 7) * 1000;
         }
         if o.face() == FaceIx::FRONT
             && info.scored_apart(i)
