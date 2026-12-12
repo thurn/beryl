@@ -358,13 +358,14 @@ fn within_prompt(frame: &Frame, index: u32) -> bool {
     within(frame, index, &PROMPT_PARTS)
 }
 
-/// Whether the settings sheet or the game log covers the prompt: one of the frame's pressable
-/// targets is drawn inside the sheet, or the log's hide button is pressable. A completer can
-/// press nothing of the prompt's until the random policy closes it.
+/// Whether the settings sheet, the game log or a pile viewer (the overlay that lists a
+/// library or graveyard) covers the prompt: one of the frame's pressable targets is drawn
+/// inside the sheet or viewer, or the log's hide button is pressable. A completer can press
+/// nothing of the prompt's until the overlay is closed.
 pub(super) fn covered(tick: &Tick<'_>) -> bool {
     (tick.pressable.iter()).any(|target| {
         target.locator.starts_with("button \"Hide log\"")
-            || within(tick.frame, target.index, &["settings"])
+            || within(tick.frame, target.index, &["settings", "viewer"])
     })
 }
 
@@ -476,18 +477,21 @@ impl Handing {
             return Ok(Action::Wait);
         };
         if covered(tick) && self.closed < CLOSES {
-            // The sheet or log covers the prompt, as when the random policy's last key opened
-            // it: close it as a player does, which takes no part of the decision's actions.
+            // A sheet, the log or a pile viewer covers the prompt, as when the random policy's
+            // last click or key opened it: close it as a player does (the log's hide button,
+            // the viewer's close button, else Escape), which takes no part of the decision's
+            // actions.
             if self
                 .closed_at
                 .is_none_or(|at| tick.number >= at + CLOSE_WAIT)
             {
                 self.closed += 1;
                 self.closed_at = Some(tick.number);
-                let hide = tick
-                    .pressable
-                    .iter()
-                    .find(|t| t.locator.starts_with("button \"Hide log\""));
+                let hide = tick.pressable.iter().find(|t| {
+                    t.locator.starts_with("button \"Hide log\"")
+                        || (t.locator.starts_with("button \"close\"")
+                            && within(tick.frame, t.index, &["viewer"]))
+                });
                 return Ok(hide.map_or(Action::Key(KeyCode::Escape), |t| Action::Press(t.clone())));
             }
             return Ok(Action::Wait);
