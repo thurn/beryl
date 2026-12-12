@@ -130,8 +130,6 @@ fn badge(
         .width(area.width)
         .justify_content(kit_ui::element::Justify::SpaceBetween)
         .padding(BADGE_PADDING)
-        .position(Position::Absolute)
-        .inset([None, Some(0.0), Some(0.0), Some(0.0)])
         .child(small(player.hand_count.to_string(), color::TEXT_DIM))
         .children((damage > 0).then(|| small(damage.to_string(), color::STAT_DOWN)));
     // The total stands in the badge, over its middle, rather than as a float over an orb: the
@@ -149,10 +147,12 @@ fn badge(
     } else {
         (color::METAL, size::MENU_BORDER)
     };
+    // The total stands over the counts along the foot. The badge is as tall as the strip, or
+    // taller when a larger text size needs more room for both lines.
     let mut element = Element::new(kit_frame::frame::Role::Region)
         .name(badge_name(side))
         .width(area.width)
-        .height(area.height)
+        .min_height(area.height)
         .radius(size::TIP_RADIUS)
         .background(if focused { color::SURFACE } else { color::TIP })
         .border((ring, width))
@@ -162,15 +162,10 @@ fn badge(
         .on_press(PagerMessage::Focus(side))
         .child(life)
         .children((!target).then_some(corner));
-    if !target {
-        // Top, right, bottom and left: the total stands over the counts along the foot.
-        let foot = input.profile.data().badges.map_or(0.0, |strip| strip.foot);
-        element.style.padding = [0.0, 0.0, foot, 0.0];
-    }
-    element.anchor = Some(Anchor::Object(
-        anchor_target(Subject::Player { player: side }),
-        Vec2::new(0.5, 0.5),
-    ));
+    element.style.direction = kit_ui::element::Direction::Column;
+    // Placed by its top edge, so that a badge taller than the strip grows down, away from the
+    // top of the safe area.
+    element.anchor = Some(Anchor::Point(Vec2::new(area.x, area.y), Vec2::ZERO));
     element
 }
 

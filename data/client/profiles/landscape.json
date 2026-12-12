@@ -4,7 +4,7 @@
   "orientation": "landscape",
   "size_class": "compact",
   "seats": 6,
-  "badges": { "left": 98, "right": 52, "width": 44, "height": 44, "gap": 2, "foot": 18 },
+  "badges": { "left": 98, "right": 52, "width": 44, "height": 44, "gap": 2 },
   "gallery_arrangement": "side_by_side",
   "table": {
     "camera": {
