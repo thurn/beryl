@@ -31,6 +31,12 @@
 //!   `CARGO_HOME`. When that symlink cannot be placed (for example on Windows or when the path is
 //!   already a real directory), unpacking falls back to rewriting `CARGO_HOME` in dependency
 //!   files and build script outputs.
+//! - A path compiled into a binary or rlib that Cargo keeps as fresh (`env!("CARGO_MANIFEST_DIR")`,
+//!   `env!("OUT_DIR")`, `file!()`) still names the machine's checkout, and no rewrite reaches it:
+//!   a build script's generated list of data files, or a test that loads a fixture by it, read
+//!   paths that do not exist here. So when the pack's `root` is missing here, unpacking places it
+//!   as a symlink to this checkout in the same way, and records it beside the checkout. A `root`
+//!   that is a real directory is left alone, and only the rewrite applies.
 //!
 //! The manifest may also list folders that go outside the checkout (`outside`), each at a path
 //! under the home directory: a build that a tool keeps there, such as one in a target directory
@@ -286,11 +292,23 @@ pub(crate) fn pack_cargo_home(checkout: &Path) -> Option<PathBuf> {
     (!path.as_os_str().is_empty() && path.exists()).then_some(path)
 }
 
-/// Points `alias` (the pack's `CARGO_HOME`) at `local` (this machine's `CARGO_HOME`) so Cargo
-/// hashes the exact same registry source paths as the machine that built the pack. Returns `true`
-/// when `alias` now resolves to `local`, or `false` when the alias cannot be placed (for example
-/// when `alias` is already a real directory belonging to something else, or on non-Unix systems).
-fn alias_cargo_home(alias: &Path, local: &Path) -> bool {
+/// The file beside `checkout` that names the pack's `root` when unpacking placed it as a symlink
+/// to `checkout`.
+fn root_file(checkout: &Path) -> PathBuf {
+    let name = checkout
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    checkout.with_file_name(format!(".{name}.cloud-pack-root"))
+}
+
+/// Points `alias` at `local`, creating `local` and the parents of `alias` as needed: the pack's
+/// `CARGO_HOME` at this machine's, so Cargo hashes the exact same registry source paths as the
+/// machine that built the pack, or the pack's `root` at this checkout, so paths compiled into
+/// its binaries resolve. A symlink already at `alias` is replaced by an atomic rename. Returns
+/// `true` when `alias` now resolves to `local`, or `false` when the alias cannot be placed (for
+/// example when `alias` is already a real directory belonging to something else, or on non-Unix
+/// systems).
+fn alias_path(alias: &Path, local: &Path) -> bool {
     if alias.as_os_str().is_empty() {
         return false;
     }
@@ -385,11 +403,17 @@ fn unpack_in(
         return Err("the pack holds none of the checkout's target directories".to_owned());
     }
     let manifest_cargo_home = Path::new(manifest.cargo_home.trim_end_matches('/'));
-    let aliased_cargo_home = alias_cargo_home(manifest_cargo_home, pack.cargo_home);
-    let mut pairs = vec![path_pair(
-        Path::new(manifest.root.trim_end_matches('/')),
-        checkout,
-    )];
+    let aliased_cargo_home = alias_path(manifest_cargo_home, pack.cargo_home);
+    let manifest_root = Path::new(manifest.root.trim_end_matches('/'));
+    // Only a missing `root`, or a symlink an earlier unpack placed, is pointed here: a real
+    // directory belongs to something else (`alias_path` would accept one that resolves here).
+    let aliased_root = manifest_root != checkout
+        && match fs::symlink_metadata(manifest_root) {
+            Ok(meta) => meta.file_type().is_symlink(),
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+        }
+        && alias_path(manifest_root, checkout);
+    let mut pairs = vec![path_pair(manifest_root, checkout)];
     if !aliased_cargo_home {
         pairs.push(path_pair(manifest_cargo_home, pack.cargo_home));
     }
@@ -431,6 +455,13 @@ fn unpack_in(
         .map_err(|e| format!("{}: {e}", cargo_home_record.display()))?;
     } else {
         let _ = fs::remove_file(&cargo_home_record);
+    }
+    let root_record = root_file(checkout);
+    if aliased_root {
+        fs::write(&root_record, format!("{}\n", manifest_root.display()))
+            .map_err(|e| format!("{}: {e}", root_record.display()))?;
+    } else {
+        let _ = fs::remove_file(&root_record);
     }
     outside::save_deferred(checkout, &found.commit, &deferred)?;
     Ok(Outcome::Unpacked {
