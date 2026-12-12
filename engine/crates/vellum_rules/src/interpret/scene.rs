@@ -586,6 +586,13 @@ impl<L: Layout> Scene<'_, L> {
             // card table accepts it only in a trigger on the creature's attack, which recorded
             // that player as it triggered.
             Players::DefendingPlayer => PlayerSet::only(self.subject.info.player()),
+            // See CR 702.174d: "The chosen player", the opponent the spell, or the permanent it
+            // became, remembers being promised the gift. Nobody where none was promised.
+            Players::GiftRecipient => self
+                .source()
+                .filter(|&source| self.s.is_current(source))
+                .and_then(|source| self.s.gift_to(source.slot))
+                .map_or(PlayerSet::NOBODY, PlayerSet::only),
             Players::Enchanted => self
                 .source()
                 .and_then(|source| self.s.object(source.slot).enchanted_player())

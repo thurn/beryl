@@ -104,5 +104,6 @@ const fn keyword(option: OptionKind) -> &'static str {
         OptionKind::Entwine => "entwine",
         OptionKind::Multikicker => "multikicker",
         OptionKind::Aftermath => "aftermath",
+        OptionKind::Gift => "gift",
     }
 }

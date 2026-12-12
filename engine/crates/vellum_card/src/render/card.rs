@@ -194,6 +194,8 @@ fn opening_paragraphs(
     if face.keywords.contains(Keywords::DEVOID) {
         lines.push("Devoid (This card has no color.)".to_owned());
     }
+    // Gift is the first line, before an additional cost (Sazacap's Brew).
+    lines.extend(ctx.gift_line(face));
     if !face.additional_cost.is_empty() {
         let actions = ctx.cost_actions(Cost::of_parts(face.additional_cost));
         lines.push(format!(
@@ -715,6 +717,9 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
         ),
         CastingOption::Multikicker(cost) => (true, format!("Multikicker {}", mana_text(cost))),
         CastingOption::Aftermath => (true, "Aftermath".to_owned()),
+        // Gift's line is its second ability's ([`super::abilities::gift`]), which says what the
+        // gift is.
+        CastingOption::Gift => return None,
     };
     (line.0 == first).then_some(line.1)
 }

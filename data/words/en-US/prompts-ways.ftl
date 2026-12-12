@@ -138,3 +138,5 @@ prompt-way-sacrifice-mana = Sacrifice: Add { $mana }.
 prompt-way-pay-with = Pay With
 # Arena: hLEgbzXzmhM 9:14.5, hLEgbzXzmhM 9:19.0.
 prompt-way-improvise = Improvise
+# Composed: the keyword, as the other captions name theirs.
+prompt-way-gift = Gift

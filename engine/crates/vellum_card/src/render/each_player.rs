@@ -53,7 +53,8 @@ impl Ctx {
             | Players::SubgameNonwinners
             | Players::EachOther(_)
             | Players::Enchanted
-            | Players::DefendingPlayer => return None,
+            | Players::DefendingPlayer
+            | Players::GiftRecipient => return None,
         };
         let card = Kind::Card(Some(Zone::Graveyard));
         let cards = self.noun(*exiled, card).plural(card);

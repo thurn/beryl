@@ -214,6 +214,7 @@ const fn turn_of(players: Players) -> Option<Players> {
         | Players::Enchanted
         | Players::ThatPlayer
         | Players::DefendingPlayer
+        | Players::GiftRecipient
         | Players::SubgameNonwinners
         | Players::EachOther(_) => None,
     }
@@ -609,6 +610,7 @@ fn life<L: Layout>(s: &State<L>, players: Players, results: &impl LayerResults) 
         | Players::Enchanted
         | Players::ThatPlayer
         | Players::DefendingPlayer
+        | Players::GiftRecipient
         | Players::SubgameNonwinners
         | Players::EachOther(_) => s.opponents_of(controller),
     };

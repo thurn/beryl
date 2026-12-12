@@ -28,6 +28,7 @@ fn cast_name(kind: CastingName) -> Option<Msg> {
         CastingName::Buyback => Msg::prompt_way_buyback(),
         CastingName::Entwine => Msg::prompt_way_entwine(),
         CastingName::Multikicker => Msg::prompt_way_multikicker(),
+        CastingName::Gift => Msg::prompt_way_gift(),
         // A cast without paying under a rule is an alternative cost (CR 118.9).
         CastingName::Alternative | CastingName::WithoutPaying => Msg::prompt_way_alternative(),
         _ => return None,

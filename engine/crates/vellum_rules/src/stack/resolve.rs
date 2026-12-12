@@ -710,6 +710,7 @@ pub(super) fn enter_battlefield<L: Layout>(
         crate::casting::carry_mana_spent(s, t, spell.slot, entry.card(), entry.face(), &mut how);
     }
     let kicked = casting::times_kicked(s, t, spell.slot);
+    let gift = casting::gift::promised(s, t, spell.slot);
     event::move_batch(
         s,
         t,
@@ -730,6 +731,9 @@ pub(super) fn enter_battlefield<L: Layout>(
     ) || t.can(Capability::PaysWithObjects)
     {
         settle_cast_memories(s, t, face, entry)?;
+    }
+    if let Some(opponent) = gift {
+        casting::gift::remember(s, spell.slot, opponent)?;
     }
     casting::remember_kicked(s, spell.slot, kicked)
 }

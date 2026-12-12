@@ -41,8 +41,8 @@ pub enum CastingKind {
     Foretell,
     /// Bargain, an additional cost, as "it was bargained" asks.
     Bargain,
-    /// Gift, an additional cost, as "the gift was promised" asks. No casting option has this
-    /// kind yet.
+    /// Gift, an additional cost, as "the gift was promised" asks
+    /// ([`CastingOption::Gift`]).
     Gift,
 }
 

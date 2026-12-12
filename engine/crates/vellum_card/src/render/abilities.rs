@@ -24,6 +24,7 @@ mod cycling;
 mod dies;
 mod encore;
 mod entry;
+mod gift;
 mod graveyard_returns;
 mod growth;
 mod hideaway;
@@ -85,7 +86,14 @@ impl Ctx {
                 if let Some(enchant) = self.enchant(ability) {
                     return enchant;
                 }
-                self.body(ability.body())
+                // The gift, the first instruction, is said by the keyword's line.
+                if let Some((_, false)) = ability.gift()
+                    && let Behavior::Data(Effect::Sequence([_, rest @ ..])) = ability.body()
+                {
+                    self.effect(&Effect::Sequence(rest))
+                } else {
+                    self.body(ability.body())
+                }
             }
             AbilityKind::Activated => {
                 let cost = self.cost_text(ability.cost());
@@ -543,6 +551,7 @@ pub(super) fn part_of_keyword(ability: &Ability) -> bool {
         })
     };
     ability.is_replicate()
+        || ability.gift().is_some_and(|(_, permanent)| permanent)
         || ability.is_modular_dies()
         || ability.is_reconfigure_unattach()
         || ability.self_cast_using().is_some()

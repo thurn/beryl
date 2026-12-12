@@ -63,6 +63,7 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
             | CastingOption::Disturb(_)
             | CastingOption::Retrace
             | CastingOption::Bargain
+            | CastingOption::Gift
             | CastingOption::Casualty(_)
             | CastingOption::Buyback(_)
             | CastingOption::Entwine { .. }

@@ -195,6 +195,7 @@ impl<L: Layout> Copies<L> {
                 }
                 made.insert(put_copy(
                     game,
+                    original.spell(),
                     self.controller,
                     what,
                     copy,
@@ -209,6 +210,7 @@ impl<L: Layout> Copies<L> {
             let (game, _) = run.resolving();
             made.insert(put_copy(
                 game,
+                original.spell(),
                 self.controller,
                 what,
                 original.clone(),
@@ -253,7 +255,16 @@ impl<L: Layout> Copies<L> {
                 let next = top.batch.count().saturating_add(1);
                 game.state.set_top_batch_count(next);
             } else {
-                let slot = put_copy(game, self.controller, what, copy, modes, shares.clone(), 1)?;
+                let slot = put_copy(
+                    game,
+                    original.spell(),
+                    self.controller,
+                    what,
+                    copy,
+                    modes,
+                    shares.clone(),
+                    1,
+                )?;
                 made.insert(slot);
                 last_slot = Some(slot);
             }
@@ -287,6 +298,7 @@ impl<L: Layout> Copies<L> {
             if copy.targets.as_slice() == original.targets.as_slice() {
                 made.insert(put_copy(
                     game,
+                    original.spell(),
                     self.controller,
                     what,
                     copy,
@@ -298,6 +310,7 @@ impl<L: Layout> Copies<L> {
             }
             made.insert(put_copy(
                 game,
+                original.spell(),
                 self.controller,
                 what,
                 copy,
@@ -311,6 +324,7 @@ impl<L: Layout> Copies<L> {
                 let (game, _) = run.resolving();
                 made.insert(put_copy(
                     game,
+                    original.spell(),
                     self.controller,
                     what,
                     original.clone(),
@@ -519,6 +533,7 @@ pub(crate) fn peel_spell_copy<L: Layout>(
     if casting::splice::has_spliced(s, t, slot) {
         casting::splice::copy(s, slot, new_slot)?;
     }
+    casting::gift::copy(s, t, slot, new_slot)?;
     let new_ref = s.object_ref(new_slot);
     s.peel_spell_stack_entry(place, new_ref, shares)?;
     Ok(new_slot)
@@ -528,8 +543,12 @@ pub(crate) fn peel_spell_copy<L: Layout>(
 /// `what` and the entry `copy` (the original's, its targets chosen) on the stack under
 /// `controller`'s control, in a free slot of the shared pool. Returns its slot. [`Full`] if the
 /// pool or the stack has no room: the game then moves to the large layout, which has more of both.
+/// `from` is the spell copied, whose choices made as it was cast (the times it was kicked, the
+/// cards spliced onto it, the opponent promised its gift) the copy keeps. It is passed apart
+/// from `copy`, whose object choosing new targets has already cleared.
 fn put_copy<L: Layout>(
     game: &mut Game<'_, L>,
+    from: Option<ObjectRef<L>>,
     controller: Seat,
     what: Copiable<L>,
     mut copy: StackEntry<L>,
@@ -538,7 +557,7 @@ fn put_copy<L: Layout>(
     batch_count: u64,
 ) -> Result<L::Slot, Full> {
     let (s, t) = (&mut *game.state, game.table);
-    let original = copy.spell().filter(|&original| s.is_current(original));
+    let original = from.filter(|&original| s.is_current(original));
     let kicked = original.map_or(L::Count::ZERO, |original| {
         casting::times_kicked(s, t, original.slot)
     });
@@ -577,6 +596,10 @@ fn put_copy<L: Layout>(
         && casting::splice::has_spliced(s, t, original.slot)
     {
         casting::splice::copy(s, original.slot, slot)?;
+    }
+    // And the opponent promised its gift.
+    if let Some(original) = original {
+        casting::gift::copy(s, t, original.slot, slot)?;
     }
     s.put_on_stack(game.sink, copy)?;
     // CR 707.10: "A copy of a spell or ability copies both the characteristics of the spell

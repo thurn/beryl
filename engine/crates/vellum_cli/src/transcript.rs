@@ -477,6 +477,7 @@ fn option_words(option: CastingOption) -> &'static str {
         CastingOption::Disturb(_) => " for disturb",
         CastingOption::Retrace => " with retrace",
         CastingOption::Bargain => " bargained",
+        CastingOption::Gift => " with the gift promised",
         CastingOption::Casualty(_) => " with casualty",
         CastingOption::Buyback(_) => " with buyback",
         CastingOption::Entwine { .. } => " entwined",

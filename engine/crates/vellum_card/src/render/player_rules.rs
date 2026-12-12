@@ -89,7 +89,8 @@ impl Ctx {
             | Players::SubgameNonwinners
             | Players::EachOther(_)
             | Players::Enchanted
-            | Players::DefendingPlayer) => {
+            | Players::DefendingPlayer
+            | Players::GiftRecipient) => {
                 self.stated(other, ("can't", "can't"), |_| "gain life".to_owned())
             }
         };

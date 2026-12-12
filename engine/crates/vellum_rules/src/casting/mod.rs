@@ -21,6 +21,7 @@ mod delve;
 mod disturb;
 mod divide;
 mod emerge;
+pub(crate) mod gift;
 mod graveyard;
 pub(crate) mod land;
 mod legal;
