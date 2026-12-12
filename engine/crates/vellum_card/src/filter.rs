@@ -199,6 +199,9 @@ pub enum Filter {
     ///
     /// [CR 702.112b]: https://yawgatog.com/resources/magic-rules/#R702112b
     Renowned,
+    /// Is a creature paired with no other by soulbond (see CR 702.95d), as soulbond's "another
+    /// unpaired creature you control" says. A card in any other zone is never paired.
+    Unpaired,
 }
 
 impl Filter {
@@ -249,6 +252,7 @@ impl Filter {
             | Filter::ManaValueAtMostOf(_)
             | Filter::Keywords(_)
             | Filter::Renowned
+            | Filter::Unpaired
             | Filter::InZone(_) => false,
         }
     }
@@ -302,6 +306,7 @@ impl Filter {
             | Filter::ManaValueAtMostOf(_)
             | Filter::Keywords(_)
             | Filter::Renowned
+            | Filter::Unpaired
             | Filter::InZone(_) => false,
         }
     }
@@ -363,6 +368,7 @@ impl Filter {
             | Filter::Keywords(_)
             | Filter::PowerLessThanThis
             | Filter::Renowned
+            | Filter::Unpaired
             | Filter::InZone(_) => None,
         }
     }
@@ -406,6 +412,7 @@ impl Filter {
             | Filter::AnyOf(_)
             | Filter::PowerLessThanThis
             | Filter::Renowned
+            | Filter::Unpaired
             | Filter::InZone(_) => None,
         }
     }
@@ -457,6 +464,7 @@ impl Filter {
             | Filter::Keywords(_)
             | Filter::PowerLessThanThis
             | Filter::Renowned
+            | Filter::Unpaired
             | Filter::InZone(_) => false,
         }
     }
@@ -505,6 +513,7 @@ impl Filter {
             | Filter::ManaValueGreaterThan(_)
             | Filter::PowerLessThanThis
             | Filter::Renowned
+            | Filter::Unpaired
             | Filter::InZone(_) => false,
             Filter::ManaValueAtMostX | Filter::HasChosenName => true,
             Filter::SameNameAs(objects) => objects.needs_a_resolution(),

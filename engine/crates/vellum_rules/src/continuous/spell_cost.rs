@@ -251,6 +251,7 @@ fn last_drop_in_filter(
         | Filter::ManaValueAtMostPower
         | Filter::PowerLessThanThis
         | Filter::Renowned
+        | Filter::Unpaired
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

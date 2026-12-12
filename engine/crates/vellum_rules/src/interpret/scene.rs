@@ -318,6 +318,7 @@ impl<L: Layout> Scene<'_, L> {
             | Objects::Carried
             | Objects::CarriedYouControl
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::LibraryTop { .. }
             | Objects::Matching(..)
             | Objects::ExceptThose(_)
@@ -387,6 +388,15 @@ impl<L: Layout> Scene<'_, L> {
             Objects::This => self
                 .source()
                 .map_or(Bitboard::EMPTY, |source| Bitboard::single(source.slot)),
+            // Soulbond's "each of those creatures": the source and the creature it is paired
+            // with (see CR 702.95d), or the source alone while it is unpaired.
+            Objects::Pair => self.source().map_or(Bitboard::EMPTY, |source| {
+                let mut pair = Bitboard::single(source.slot);
+                if let Some(other) = s.paired_with(source.slot) {
+                    pair.insert(other);
+                }
+                pair
+            }),
             Objects::Target(spec) => self
                 .targets(spec)
                 .filter_map(|(_, target)| s.current(target.as_object()?))

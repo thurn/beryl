@@ -437,6 +437,11 @@ prompt-splice =
     .title = Splice
     .subtitle = Choose cards to splice
 
+# Composed: no recording shows soulbond. Modelled on exploit's "Sacrifice a creature?" over the
+# creatures the soulbond creature may pair with, answered by one of them or by Decline.
+prompt-pair =
+    .title = Pair with a creature?
+
 # Composed: modelled on miracle's prompt above, because no recording shows a card cast for
 # madness. `$card` is the exiled card's name.
 prompt-madness =

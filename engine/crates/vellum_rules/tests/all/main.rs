@@ -180,6 +180,7 @@ mod shared_zones;
 mod shield_counters;
 mod shroud;
 mod skip_untap;
+mod soulbond;
 mod special_actions;
 mod spell_costs;
 mod splice;

@@ -110,8 +110,8 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
     }
 }
 
-/// Mana changes, skipped untaps, unattachments, day and night, and effects that end on a change of control, found in one walk
-/// of `effect`'s instructions.
+/// Mana changes, skipped untaps, pairing, unattachments, day and night, and effects that end on
+/// a change of control, found in one walk of `effect`'s instructions.
 fn walked_capabilities(effect: &Effect) -> Capabilities {
     let walked = Cell::new(Capabilities::NONE);
     effect.any(&|instruction| {
@@ -119,6 +119,8 @@ fn walked_capabilities(effect: &Effect) -> Capabilities {
             walked.set(walked.get() | super::mana_change_capabilities(change));
         } else if let Effect::SkipNextUntap(_) = instruction {
             walked.set(walked.get() | Capability::SkipsUntap.bit());
+        } else if let Effect::Keyword(vellum_card::KeywordEffect::Pair { .. }) = instruction {
+            walked.set(walked.get() | Capability::Soulbond.bit());
         } else if let Effect::Unattach(_) = instruction {
             // An unattached Equipment's state-based checks (see CR 704.5n).
             walked.set(walked.get() | Capability::AttachmentStateChecks.bit());

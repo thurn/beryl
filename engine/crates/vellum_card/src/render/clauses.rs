@@ -560,6 +560,7 @@ impl Ctx {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::LibraryTop { .. }
             | Objects::Matching(..)
             | Objects::ExceptThose(_)

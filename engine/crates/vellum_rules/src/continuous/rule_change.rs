@@ -219,6 +219,7 @@ pub(crate) fn accepts(filter: Filter, face: &Face, x: u64) -> bool {
         | Filter::ManaValueAtMostPower
         | Filter::PowerLessThanThis
         | Filter::Renowned
+        | Filter::Unpaired
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

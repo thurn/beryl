@@ -89,6 +89,10 @@ pub struct Position {
     /// effect's.
     #[serde(serialize_with = "json::optional_purpose")]
     pub purpose: Option<Purpose>,
+    /// The open decision is soulbond's pick of the creature that just entered, which an
+    /// oracle may ask as a yes or no alone ([`Purpose::Pair`] with a count of 1).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub pairs_entering: bool,
     /// The only object offered for a payment that an affirmative answer takes automatically.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sole_unless_candidate: Option<&'static str>,

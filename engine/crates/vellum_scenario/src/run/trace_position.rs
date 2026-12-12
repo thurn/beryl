@@ -147,6 +147,7 @@ impl<L: Layout> Runner<L> {
             kind,
             purpose: prompt.map(|p| p.purpose),
             sole_unless_candidate: self.sole_unless_candidate(step),
+            pairs_entering: prompt.is_some_and(|p| p.purpose == Purpose::Pair && p.count == 1),
             take_by_type_limit: prompt
                 .filter(|p| p.purpose == Purpose::TakeByType)
                 .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),

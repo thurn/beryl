@@ -96,6 +96,10 @@ fn before_state_actions<L: Layout>(
     if t.can(Capability::EndsOnLostControl) && s.end_lost_control() {
         layers::refresh(s, t, sink)?;
     }
+    // See CR 702.95e: a pair broken since the last check ends, so it does not form again.
+    if t.can(Capability::Soulbond) && s.end_broken_pairs() {
+        layers::refresh(s, t, sink)?;
+    }
     // See CR 603.8: "Note that state triggers aren't the same as state-based actions."
     crate::stack::trigger::match_states(s, t)?;
     let annihilated = t.can(Capability::CounterAnnihilation) && annihilate_counters(s, t, sink)?;

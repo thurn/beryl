@@ -11,7 +11,7 @@ use crate::effect::{Amount, Effect, Objects, Operands, Players};
 /// An instruction whose rules a keyword ability, a keyword action or a predefined token type
 /// defines (CR 701, CR 702, CR 111.10): bolster, connive, learn, clash, fabricate, exploit,
 /// populate, incubate, creating a token attached to an object, face-down exile, the exile
-/// replacement of a returned permanent and becoming renowned, with pairing to follow.
+/// replacement of a returned permanent, becoming renowned and pairing.
 #[derive(Clone, Copy, Debug)]
 pub enum KeywordEffect {
     /// "[Player] bolsters [count]" (CR 701.39a): the player chooses a creature they control
@@ -106,6 +106,16 @@ pub enum KeywordEffect {
     ///
     /// [CR 702.112b]: https://yawgatog.com/resources/magic-rules/#R702112b
     BecomeRenowned(Objects),
+    /// "Pair this creature with [creature]" (soulbond, [CR 702.95a]): the creature the
+    /// ability is on and one of `with` become paired, while both are still unpaired creatures
+    /// on the battlefield under the ability controller's control ([CR 702.95c]). With
+    /// [`Objects::TriggeredOn`] the controller is asked whether to pair with that creature;
+    /// with a set, which one of it, if any. Wolfir Silverheart, Deadeye Navigator, Druid's
+    /// Familiar and Silverblade Paladin ([`crate::Ability::soulbond`]).
+    ///
+    /// [CR 702.95a]: https://yawgatog.com/resources/magic-rules/#R70295a
+    /// [CR 702.95c]: https://yawgatog.com/resources/magic-rules/#R70295c
+    Pair { with: Objects },
 }
 
 impl KeywordEffect {
@@ -115,8 +125,8 @@ impl KeywordEffect {
             // Bolster: which of the creatures tied for the least toughness. Connive: which
             // cards to discard. Learn: which of its actions to take. Clash: top or bottom.
             // Fabricate: counters or tokens. Exploit: which creature to sacrifice. Populate:
-            // which creature token to copy. A Role: which of several created at once to keep,
-            // as Doubling Season can make.
+            // which creature token to copy. Pair: whether and with which creature. A Role:
+            // which of several created at once to keep, as Doubling Season can make.
             KeywordEffect::Bolster { .. }
             | KeywordEffect::Connive { .. }
             | KeywordEffect::Learn(_)
@@ -125,7 +135,8 @@ impl KeywordEffect {
             | KeywordEffect::Exploit
             | KeywordEffect::Populate { .. }
             | KeywordEffect::CreateAttached { .. }
-            | KeywordEffect::Echo => true,
+            | KeywordEffect::Echo
+            | KeywordEffect::Pair { .. } => true,
             KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Incubate { .. }
@@ -148,7 +159,8 @@ impl KeywordEffect {
             },
             KeywordEffect::ExileFaceDown(objects)
             | KeywordEffect::ExiledIfItLeaves(objects)
-            | KeywordEffect::BecomeRenowned(objects) => Operands {
+            | KeywordEffect::BecomeRenowned(objects)
+            | KeywordEffect::Pair { with: objects } => Operands {
                 objects: Some(objects),
                 ..Operands::NONE
             },
@@ -187,7 +199,8 @@ impl KeywordEffect {
             | KeywordEffect::Incubate { .. }
             | KeywordEffect::CreateAttached { .. }
             | KeywordEffect::Echo
-            | KeywordEffect::BecomeRenowned(_) => false,
+            | KeywordEffect::BecomeRenowned(_)
+            | KeywordEffect::Pair { .. } => false,
         }
     }
 
@@ -205,7 +218,8 @@ impl KeywordEffect {
             | KeywordEffect::Incubate { .. }
             | KeywordEffect::CreateAttached { .. }
             | KeywordEffect::Echo
-            | KeywordEffect::BecomeRenowned(_) => false,
+            | KeywordEffect::BecomeRenowned(_)
+            | KeywordEffect::Pair { .. } => false,
         }
     }
 
@@ -224,7 +238,8 @@ impl KeywordEffect {
             | KeywordEffect::Fabricate { .. }
             | KeywordEffect::Exploit
             | KeywordEffect::Echo
-            | KeywordEffect::BecomeRenowned(_) => None,
+            | KeywordEffect::BecomeRenowned(_)
+            | KeywordEffect::Pair { .. } => None,
         }
     }
 
@@ -246,7 +261,8 @@ impl KeywordEffect {
             | KeywordEffect::Incubate { .. }
             | KeywordEffect::CreateAttached { .. }
             | KeywordEffect::Echo
-            | KeywordEffect::BecomeRenowned(_) => Ok(()),
+            | KeywordEffect::BecomeRenowned(_)
+            | KeywordEffect::Pair { .. } => Ok(()),
         }
     }
 
@@ -265,7 +281,8 @@ impl KeywordEffect {
             | KeywordEffect::Populate { .. }
             | KeywordEffect::CreateAttached { .. }
             | KeywordEffect::Echo
-            | KeywordEffect::BecomeRenowned(_) => None,
+            | KeywordEffect::BecomeRenowned(_)
+            | KeywordEffect::Pair { .. } => None,
         }
     }
 
@@ -285,7 +302,8 @@ impl KeywordEffect {
             | KeywordEffect::Exploit
             | KeywordEffect::Populate { .. }
             | KeywordEffect::Echo
-            | KeywordEffect::BecomeRenowned(_) => None,
+            | KeywordEffect::BecomeRenowned(_)
+            | KeywordEffect::Pair { .. } => None,
         }
     }
 }

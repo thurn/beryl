@@ -1,5 +1,6 @@
 //! Witnesses for the choices a creature makes as it enters or as its enters trigger resolves:
-//! devour's and exploit's sacrifices, and a creature entering after it for evolve.
+//! devour's and exploit's sacrifices, a creature entering after it for evolve, and the
+//! creatures soulbond may pair it with.
 
 use vellum_card::{KeywordEffect, Rewrite};
 use vellum_engine::card::{Behavior, CardDef, Effect};
@@ -84,4 +85,19 @@ pub(super) fn evolve_witnesses(def: &CardDef) -> &'static [&'static Witness] {
         .flat_map(|face| face.abilities.iter().chain(face.grants))
         .any(vellum_card::Ability::is_evolve);
     if evolves { &[&GREATER_CREATURE] } else { &[] }
+}
+
+/// The witnesses of `def`'s soulbond abilities ([`vellum_card::Ability::soulbond`]): one and
+/// two other creatures of player 0's to pair with as it enters, so that pairing or not, and
+/// with which, changes the creatures' power and toughness (CR 702.95a), and a creature
+/// entering after it for its second ability. The starting positions give it none to pair with.
+pub(super) fn soulbond_witnesses(def: &CardDef) -> &'static [&'static Witness] {
+    let bonds = (def.faces.iter())
+        .flat_map(|face| face.abilities.iter().chain(face.grants))
+        .any(|ability| ability.is_soulbond() || ability.is_soulbond_other());
+    if bonds {
+        &[&ONE_CREATURE, &TWO_CREATURES, &GREATER_CREATURE]
+    } else {
+        &[]
+    }
 }

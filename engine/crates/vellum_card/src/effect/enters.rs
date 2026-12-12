@@ -40,6 +40,7 @@ fn requires_basic(filter: Filter) -> bool {
         | Filter::ManaValueAtMostPower
         | Filter::PowerLessThanThis
         | Filter::Renowned
+        | Filter::Unpaired
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

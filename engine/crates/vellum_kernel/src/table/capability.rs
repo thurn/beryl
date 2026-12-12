@@ -470,9 +470,12 @@ pub enum Capability {
     /// state-based checks end such an effect once its object's controller changes
     /// ([`crate::State::end_lost_control`]).
     EndsOnLostControl,
+    /// A face has soulbond, so creatures can be paired, and the state-based checks end a pair
+    /// that is broken ([`crate::State::end_broken_pairs`]).
+    Soulbond,
 }
 
-const _: () = assert!((Capability::EndsOnLostControl as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::Soulbond as u32) < Capabilities::BITS);
 
 pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens) -> Capabilities {
     let special = Capability::Ascend.bit()
@@ -480,6 +483,7 @@ pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens)
         | Capability::Dungeons.bit()
         | Capability::CounterAnnihilation.bit()
         | Capability::EndsOnLostControl.bit()
+        | Capability::Soulbond.bit()
         | Capability::DayNight.bit();
     Capabilities::when(
         listens.hears(EventKind::State) || capabilities.intersects(special),

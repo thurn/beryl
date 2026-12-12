@@ -161,6 +161,8 @@ impl Ctx {
                 format!("{} from {}", self.triggered_on(), owners_zone(zone))
             }
             Objects::ExiledWithThis => format!("the cards exiled with {}", self.this),
+            // Soulbond's "each of those creatures": the creature and the one it is paired with.
+            Objects::Pair => "each of those creatures".to_owned(),
             Objects::LibraryTop { players, count } => {
                 self.top_cards(*players, Amount::Fixed(count))
             }
@@ -307,6 +309,7 @@ impl Ctx {
             | Objects::TriggeredOnIn(_)
             | Objects::Carried
             | Objects::CarriedYouControl
+            | Objects::Pair
             | Objects::Paid(_) => self.objects(objects),
         }
     }
@@ -362,6 +365,7 @@ impl Ctx {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::LibraryTop { .. }
             | Objects::Matching(..)
             | Objects::ExceptThose(_)
@@ -423,6 +427,7 @@ impl Ctx {
             | Objects::Each
             | Objects::LastOfThose
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::LibraryTop { .. }
             | Objects::Matching(..)
             | Objects::ExceptThose(_)
@@ -454,8 +459,9 @@ impl Ctx {
             Objects::LibraryTop { count, .. } => count != 1,
             // "Each nonland card in your graveyard has": one at a time.
             Objects::Everywhere(filter) => zone_of(filter).is_none(),
-            // "Each other creature is": one at a time.
+            // "Each other creature is" and "each of those creatures gets": one at a time.
             Objects::PutOntoBattlefieldWithThis
+            | Objects::Pair
             | Objects::Convoked
             | Objects::Each
             | Objects::This

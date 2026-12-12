@@ -207,6 +207,14 @@ pub enum Condition {
     /// "If it's night", "if it's day", "if it's neither day nor night": the game has that
     /// designation (see CR 732.1). The Celestus, Brimstone Vandal and Tovolar, Dire Overlord.
     ItIs(super::TimeOfDay),
+    /// "As long as this creature is paired with another creature": there is such an object,
+    /// and every one is a creature paired by soulbond ([CR 702.95d]): "A creature can't be
+    /// paired with more than one other creature." Wolfir Silverheart, Silverblade Paladin and
+    /// Druid's Familiar ask it of themselves, and [`crate::Ability::soulbond`]'s intervening
+    /// "if" asks, with [`Condition::Not`], whether its creatures are unpaired.
+    ///
+    /// [CR 702.95d]: https://yawgatog.com/resources/magic-rules/#R70295d
+    Paired(Objects),
 }
 
 impl Condition {
@@ -249,7 +257,8 @@ impl Condition {
             | Condition::OnBattlefield(objects)
             | Condition::Cast(objects)
             | Condition::Monstrous(objects)
-            | Condition::Renowned(objects) => objects.needs_a_resolution(),
+            | Condition::Renowned(objects)
+            | Condition::Paired(objects) => objects.needs_a_resolution(),
             Condition::Not(condition) => condition.needs_a_resolution(),
             Condition::All(conditions) | Condition::Any(conditions) => {
                 let mut i = 0;
@@ -298,6 +307,7 @@ impl Condition {
             | Condition::Cast(objects)
             | Condition::Monstrous(objects)
             | Condition::Renowned(objects)
+            | Condition::Paired(objects)
             | Condition::HasChosenName(objects) => objects.names_paid(),
             Condition::Not(condition) => condition.names_paid(),
             Condition::All(conditions) | Condition::Any(conditions) => {
@@ -337,6 +347,7 @@ impl Condition {
                 | Condition::Cast(_)
                 | Condition::Monstrous(_)
                 | Condition::Renowned(_)
+                | Condition::Paired(_)
                 | Condition::HasChosenName(_)
                 | Condition::WonFlip
                 | Condition::WonClash

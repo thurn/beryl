@@ -73,6 +73,11 @@ impl<L: Layout> Scene<'_, L> {
                 !objects.is_empty()
                     && objects.all(|slot| self.s.marks(slot).contains(ObjectMarks::RENOWNED))
             }
+            // See CR 702.95e: paired while both are creatures one player controls.
+            Condition::Paired(names) => {
+                let objects = self.objects(names);
+                !objects.is_empty() && objects.all(|slot| self.s.paired_with(slot).is_some())
+            }
             Condition::Is(names, filter) => {
                 // What a target was is not kept once the effect has moved it (`Known` holds
                 // no characteristics), so "if it was a [filter]" cannot be asked of one: a

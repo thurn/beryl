@@ -36,8 +36,10 @@ pub(super) fn keyword(effect: KeywordEffect, add: &mut impl FnMut(Kind, String, 
         }
         // Clashing with anyone but an opponent is no card's text, and exploit and echo have no
         // field to change (echo's cost is its ability's). No card has the other two until
-        // face-down exile and unearth are built.
+        // face-down exile and unearth are built. A pair's set is one of the two that soulbond's
+        // builders fix, which no card writes otherwise.
         KeywordEffect::Clash { .. }
+        | KeywordEffect::Pair { .. }
         | KeywordEffect::Exploit
         | KeywordEffect::Echo
         | KeywordEffect::ExileFaceDown(_)

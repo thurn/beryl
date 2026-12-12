@@ -89,6 +89,8 @@ class Position:
     convoke_pair: int | None = None
     paying_objects: bool = False
     sole_unless_candidate: str | None = None
+    # Soulbond's pick of the creature that just entered (`Purpose::Pair` with a count of 1).
+    pairs_entering: bool = False
     mana_choices_remaining: int | None = None
     mode_max: int | None = None
     # The additional mana costs of a costed prompt's modes (spree), in printed order.
@@ -209,6 +211,7 @@ class Position:
             convoke_pair=cast(int | None, t.get("convoke_pair")),
             paying_objects=cast(bool, t.get("paying_objects", False)),
             sole_unless_candidate=cast(str | None, t.get("sole_unless_candidate")),
+            pairs_entering=cast(bool, t.get("pairs_entering", False)),
             mana_choices_remaining=cast("int | None", t.get("mana_choices_remaining")),
             mode_max=cast("int | None", t.get("mode_max")),
             mode_costs=cast("list[str]", t.get("mode_costs", [])),

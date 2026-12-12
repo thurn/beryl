@@ -21,6 +21,7 @@ pub mod landwalk;
 pub mod lifelink;
 pub mod reconfigure;
 pub mod shroud;
+pub mod soulbond;
 pub mod split_second;
 pub mod trample;
 pub mod undying;

@@ -69,6 +69,15 @@ pub(in crate::continuous::layers) fn static_members<L: Layout>(
             .attached_to()
             .filter(|&a| s.battlefield_position(a).is_some())
             .map_or(Bitboard::EMPTY, Bitboard::single),
+        // Soulbond's "each of those creatures": this permanent and the creature it is paired
+        // with, read against the layer results so far (see CR 702.95e).
+        Objects::Pair => {
+            let mut pair = Bitboard::single(slot);
+            if let Some(other) = s.paired_with_in(slot, s.rows()) {
+                pair.insert(other);
+            }
+            pair
+        }
         Objects::All { filter, .. } | Objects::Everywhere(filter) => so_far.select(filter),
         // "Each other": never the permanent with the ability, whatever it has become.
         Objects::Other(&Objects::All { filter, .. }) => {
@@ -248,6 +257,7 @@ impl<L: Layout> SoFar<'_, '_, L> {
             | Filter::ManaValueAtMostPower
             | Filter::PowerLessThanThis
             | Filter::Renowned
+            | Filter::Unpaired
             | Filter::ManaValueIs(_)
             | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)

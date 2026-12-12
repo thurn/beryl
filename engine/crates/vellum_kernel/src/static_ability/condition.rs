@@ -47,6 +47,7 @@ pub fn watched(condition: &Condition) -> bool {
         | Condition::Cast(_)
         | Condition::Monstrous(_)
         | Condition::Renowned(_)
+        | Condition::Paired(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
@@ -91,6 +92,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
         | Condition::Cast(_)
         | Condition::Monstrous(_)
         | Condition::Renowned(_)
+        | Condition::Paired(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
@@ -131,6 +133,7 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
         | Condition::Cast(_)
         | Condition::Monstrous(_)
         | Condition::Renowned(_)
+        | Condition::Paired(_)
         | Condition::HasChosenName(_)
         | Condition::MeldPair(_)
         | Condition::Token(_)
@@ -229,6 +232,7 @@ pub(crate) fn supported(condition: &Condition) -> bool {
         | Condition::OnBattlefield(Objects::This)
         | Condition::Monstrous(Objects::This)
         | Condition::Renowned(Objects::This)
+        | Condition::Paired(Objects::This)
         | Condition::Holds(Players::You, vellum_card::PlayerDesignation::CitysBlessing) => true,
         Condition::Compare(left, _, right) => counted(left).is_some() && counted(right).is_some(),
         Condition::Is(Objects::This, filter) => read_by_the_layers(*filter),
@@ -247,6 +251,7 @@ pub(crate) fn supported(condition: &Condition) -> bool {
         | Condition::Cast(_)
         | Condition::Monstrous(_)
         | Condition::Renowned(_)
+        | Condition::Paired(_)
         | Condition::SpentMana(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
@@ -274,8 +279,11 @@ pub(crate) fn supported(condition: &Condition) -> bool {
 /// turn and life.
 pub fn reads_results(condition: &Condition) -> bool {
     match condition {
+        // A pair holds while both are creatures one player controls (see CR 702.95e), which
+        // layers 2 and 4 settle.
         Condition::Is(..)
         | Condition::TurnOf(_)
+        | Condition::Paired(_)
         | Condition::Holds(Players::You, vellum_card::PlayerDesignation::CitysBlessing) => true,
         Condition::Compare(left, _, right) => [left, right].into_iter().any(|amount| {
             matches!(
@@ -517,6 +525,9 @@ pub fn holds<L: Layout>(
         Condition::Renowned(Objects::This) => {
             (s.marks(s.battlefield()[at])).contains(crate::memos::ObjectMarks::RENOWNED)
         }
+        // See CR 702.95e: paired while both are creatures one player controls, read from the
+        // layer results so far, which the layers fill in place.
+        Condition::Paired(Objects::This) => s.paired_with(s.battlefield()[at]).is_some(),
         Condition::Compare(
             Amount::Count(Objects::All {
                 zone: Zone::Battlefield,
@@ -561,6 +572,7 @@ pub fn holds<L: Layout>(
         | Condition::Cast(_)
         | Condition::Monstrous(_)
         | Condition::Renowned(_)
+        | Condition::Paired(_)
         | Condition::SpentMana(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)

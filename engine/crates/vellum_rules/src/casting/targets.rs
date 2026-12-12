@@ -175,6 +175,7 @@ pub(crate) fn player_matches(spec: &TargetSpec, player: Seat, you: Seat) -> bool
             | Filter::ManaValueAtMostPower
             | Filter::PowerLessThanThis
             | Filter::Renowned
+            | Filter::Unpaired
             | Filter::ManaValueIs(_)
             | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)

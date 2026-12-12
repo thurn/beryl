@@ -581,6 +581,7 @@ impl ChosenKind {
             | Purpose::CommandZone
             | Purpose::Learn
             | Purpose::Fabricate
+            | Purpose::Pair
             | Purpose::Repeat
             | Purpose::Target
             | Purpose::Retarget

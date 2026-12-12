@@ -170,6 +170,7 @@ impl Moved {
             | Objects::Each
             | Objects::LastOfThose
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::LibraryTop { .. }
             | Objects::Matching(..)
             | Objects::ExceptThose(_)
@@ -198,6 +199,7 @@ impl Moved {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::LibraryTop { .. }
             | Objects::Matching(..)
             | Objects::ExceptThose(_)
@@ -251,6 +253,7 @@ impl super::Scope<'_> {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::LibraryTop { .. }
             | Objects::Matching(..)
             | Objects::ExceptThose(_)

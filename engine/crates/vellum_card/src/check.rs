@@ -423,6 +423,7 @@ impl Scope<'_> {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::LibraryTop { .. }
             | Objects::Matching(..)
             | Objects::ExceptThose(_)
@@ -603,6 +604,7 @@ impl Scope<'_> {
             | Objects::LastOfThose
             | Objects::Paid(_)
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked => Ok(()),
             Objects::Each if self.for_an_object => Ok(()),
@@ -710,6 +712,7 @@ impl Scope<'_> {
             | Condition::OnBattlefield(objects)
             | Condition::Cast(objects)
             | Condition::Monstrous(objects)
+            | Condition::Paired(objects)
             | Condition::Renowned(objects) => both(self.unmoved(objects), self.objects(objects)),
             // What a resolution moved is read where it went (CR 701.17c).
             Condition::HasChosenName(objects) => self.objects(objects),
@@ -766,6 +769,7 @@ impl Scope<'_> {
             | Filter::ManaValueAtMostPower
             | Filter::PowerLessThanThis
             | Filter::Renowned
+            | Filter::Unpaired
             | Filter::InZone(_) => Ok(()),
         }
     }

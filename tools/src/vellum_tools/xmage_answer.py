@@ -259,6 +259,13 @@ def queue_answer(
         if exporter.last_answer != (source, kind):
             exporter.emit(f'setOptionalChoice({who}, {exporter.at(p)}, "No");')
     exporter.last_answer = (source, kind)
+    if kind == "ChooseUpTo" and purpose_of(action, p) == "pair":
+        # XMage's soulbond asks whether to use it, and for the ability of the creature that
+        # entered with soulbond, then which creature to pair it with.
+        exporter.emit(f"setChoice({who}, {'false' if card is None else 'true'});")
+        if card is not None and not p.pairs_entering:
+            exporter.emit(f"setChoice({who}, {java_string(p.object_name(card))});")
+        return
     if kind == "ChooseUpTo" and purpose_of(action, p) == "splice":
         splice_pick(exporter, who, source, card, p)
         return

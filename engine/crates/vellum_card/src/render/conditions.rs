@@ -57,6 +57,7 @@ impl Ctx {
             }
             Condition::Monstrous(objects) => self.designated(objects, "monstrous", true),
             Condition::Renowned(objects) => self.designated(objects, "renowned", true),
+            Condition::Paired(objects) => self.paired(objects, true),
             Condition::WonFlip => "you win the flip".to_owned(),
             Condition::WonClash => "you win".to_owned(),
             Condition::HasChosenName(Objects::Those) if self.done_this_way.is_some() => format!(
@@ -206,6 +207,7 @@ impl Ctx {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::LibraryTop { .. }
             | Objects::Matching(..)
             | Objects::ExceptThose(_)
@@ -261,6 +263,7 @@ impl Ctx {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::LibraryTop { .. }
             | Objects::Matching(..)
             | Objects::ExceptThose(_)
@@ -318,6 +321,7 @@ impl Ctx {
             }
             Condition::Monstrous(objects) => self.designated(objects, "monstrous", false),
             Condition::Renowned(objects) => self.designated(objects, "renowned", false),
+            Condition::Paired(objects) => self.paired(objects, false),
             Condition::WonFlip => "you lose the flip".to_owned(),
             Condition::WonClash => "you lose".to_owned(),
             Condition::DrewInDrawStep(players) => format!(
@@ -668,6 +672,7 @@ fn whole_zone(objects: Objects) -> Option<(Players, Zone)> {
         | Objects::TriggeredOn
         | Objects::TriggeredOnIn(_)
         | Objects::ExiledWithThis
+        | Objects::Pair
         | Objects::LibraryTop { .. }
         | Objects::Matching(..)
         | Objects::ExceptThose(_)
@@ -721,6 +726,7 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::ManaValueAtMostPower
         | Filter::PowerLessThanThis
         | Filter::Renowned
+        | Filter::Unpaired
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

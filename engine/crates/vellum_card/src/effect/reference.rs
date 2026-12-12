@@ -161,6 +161,11 @@ pub enum Objects {
     ///
     /// [CR 109.1]: https://yawgatog.com/resources/magic-rules/#R1091
     Other(&'static Objects),
+    /// "Each of those creatures" after "as long as this creature is paired with another
+    /// creature": the object the ability is on and the creature it is paired with by soulbond
+    /// (see CR 702.95d), or the object alone while it is unpaired. Wolfir Silverheart,
+    /// Silverblade Paladin and Deadeye Navigator.
+    Pair,
 }
 
 impl Objects {
@@ -183,6 +188,7 @@ impl Objects {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
             | Objects::Carried
@@ -309,6 +315,7 @@ impl Objects {
             Objects::This
             | Objects::AttachedTo
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked => false,
             Objects::Target(_)

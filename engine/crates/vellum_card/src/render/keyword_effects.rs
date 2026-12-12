@@ -20,6 +20,16 @@ impl Ctx {
             }
             KeywordEffect::Exploit => vec!["you may sacrifice a creature".to_owned()],
             KeywordEffect::Echo => vec!["sacrifice it unless you pay its echo cost".to_owned()],
+            // Soulbond's "you may pair this creature with another unpaired creature you control"
+            // and "you may pair that creature with this creature".
+            KeywordEffect::Pair { with } => {
+                let this = self.objects(Objects::This);
+                let with = match with {
+                    Objects::TriggeredOn => "that creature".to_owned(),
+                    with => self.one_of(with),
+                };
+                vec![format!("you may pair {this} with {with}")]
+            }
             KeywordEffect::BecomeRenowned(objects) => {
                 let what = self.objects(objects);
                 let verb = if self.is_plural(objects) {

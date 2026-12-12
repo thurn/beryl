@@ -45,6 +45,7 @@ pub(super) fn instruction<L: Layout>(
         | Objects::TriggeredOn
         | Objects::TriggeredOnIn(_)
         | Objects::ExiledWithThis
+        | Objects::Pair
         | Objects::LibraryTop { .. }
         | Objects::ExceptThose(_)
         | Objects::PutOntoBattlefieldWithThis

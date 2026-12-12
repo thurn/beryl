@@ -308,6 +308,7 @@ impl Ctx {
                 noun.suffix(format!("with power less than {}'s power", self.this));
             }
             Filter::Renowned => noun.adjectives.push("renowned".to_owned()),
+            Filter::Unpaired => noun.adjectives.push("unpaired".to_owned()),
             Filter::PowerAtLeast(n) => noun.suffix(format!("with power {n} or greater")),
             Filter::ToughnessAtMost(n) => noun.suffix(format!("with toughness {n} or less")),
             // "With mana cost {0} or {1}", as Urza's Saga says.
@@ -453,6 +454,7 @@ impl Ctx {
             | Filter::ManaValueAtMostPower
             | Filter::PowerLessThanThis
             | Filter::Renowned
+            | Filter::Unpaired
             | Filter::ManaValueIs(_)
             | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)

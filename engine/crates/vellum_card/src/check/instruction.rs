@@ -339,6 +339,7 @@ impl Scope<'_> {
                                 | Objects::InZoneOf { .. }
                                 | Objects::CardsIn { .. }
                                 | Objects::ExiledWithThis
+                                | Objects::Pair
                                 | Objects::LibraryTop { .. }
                                 | Objects::Matching(..)
                                 | Objects::ExceptThose(_)

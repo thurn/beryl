@@ -687,6 +687,9 @@ pub(super) fn witnesses(def: &'static CardDef) -> Vec<&'static Witness> {
     found
         .borrow_mut()
         .extend(entry::evolve_witnesses(def).iter().copied());
+    found
+        .borrow_mut()
+        .extend(entry::soulbond_witnesses(def).iter().copied());
     if abilities.clone().any(targets_a_creature_card) {
         found.borrow_mut().push(&CREATURE_CARD_IN_GRAVEYARD);
     }

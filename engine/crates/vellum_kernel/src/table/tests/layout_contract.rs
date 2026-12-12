@@ -77,11 +77,13 @@ fn numbers() {
         (Capability::Speed, 116),
         (Capability::CounterAnnihilation, 117),
         (Capability::LibraryTop, 118),
+        (Capability::EndsOnLostControl, 119),
+        (Capability::Soulbond, 120),
     ];
     for (capability, bit) in capabilities {
         assert_eq!(capability as u32, bit, "{capability:?}");
     }
-    assert!((Capability::LibraryTop as u32) < Capabilities::BITS);
+    assert!((Capability::Soulbond as u32) < Capabilities::BITS);
 
     let kinds = [
         (EventKind::Blocked, 22),

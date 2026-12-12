@@ -227,6 +227,8 @@ pub(in crate::derive) fn printed(
         | Filter::WithCounter(_)
         | Filter::Renowned
         | Filter::Commander => false,
+        // A permanent a position starts with is paired with nothing.
+        Filter::Unpaired => true,
         Filter::Token => permanent.token,
         Filter::Named(name) => face.name == name,
         Filter::ManaValueAtMost(value) => face.cost.mana_value() <= value,

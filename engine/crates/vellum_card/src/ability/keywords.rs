@@ -3,7 +3,7 @@
 //! cumulative upkeep, ward, annihilator, mobilize and encore. Those that put counters on a
 //! permanent as it enters, and count them down, are in `counters`, those that trigger as
 //! their permanent dies are in `dies`, devour and exploit are in `entry`, evolve, mentor and
-//! renown are in `growth`, and hideaway is in `hideaway`.
+//! renown are in `growth`, hideaway is in `hideaway`, and soulbond is in `soulbond`.
 
 mod dies;
 pub use dies::{MODULAR_MOST, SOULSHIFT_MOST};
@@ -21,6 +21,7 @@ pub use hand_casts::MADNESS_CAST;
 mod permanent_costs;
 mod reconfigure;
 pub(crate) use permanent_costs::ECHO_TRIGGER;
+mod soulbond;
 mod special_actions;
 pub use special_actions::{SUSPEND_CAST, SUSPEND_MOST, SUSPEND_UPKEEP};
 

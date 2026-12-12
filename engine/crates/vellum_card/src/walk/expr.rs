@@ -37,6 +37,7 @@ impl Filter {
             | Filter::ManaValueAtMostPower
             | Filter::PowerLessThanThis
             | Filter::Renowned
+            | Filter::Unpaired
             | Filter::InZone(_) => {}
             Filter::Whose(players) | Filter::Owned(players) => players.walk(visit),
             Filter::ManaValueIs(amount)
@@ -69,6 +70,7 @@ impl Objects {
             | Objects::Carried
             | Objects::CarriedYouControl
             | Objects::ExiledWithThis
+            | Objects::Pair
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked => {}
             Objects::DrawnThisTurn(players) => players.walk(visit),
@@ -203,6 +205,7 @@ impl Condition {
             | Condition::Cast(objects)
             | Condition::Monstrous(objects)
             | Condition::Renowned(objects)
+            | Condition::Paired(objects)
             | Condition::HasChosenName(objects) => {
                 objects.walk(visit);
             }

@@ -112,7 +112,8 @@ pub fn applied(spec: &LayerSpec) -> Result<(), Unapplied> {
 /// the ability ([`Objects::Other`]).
 fn found_by_the_layers(affected: Objects) -> bool {
     match affected {
-        Objects::This | Objects::AttachedTo => true,
+        // Soulbond's "each of those creatures": the permanent and the one it is paired with.
+        Objects::This | Objects::AttachedTo | Objects::Pair => true,
         // Everywhere: every permanent the filter accepts. The objects off the battlefield
         // it reaches are the kernel's to read (`crate::query::zone_characteristics`).
         Objects::All {
@@ -315,6 +316,7 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         | Filter::ManaValueAtMostPower
         | Filter::PowerLessThanThis
         | Filter::Renowned
+        | Filter::Unpaired
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

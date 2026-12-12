@@ -13,6 +13,11 @@ impl Ctx {
         let what = self.objects(objects);
         format!("{} {word}", be(&what, self.is_plural(objects), is))
     }
+
+    /// "This creature is paired with another creature", or "isn't" (soulbond, see CR 702.95d).
+    pub(super) fn paired(&mut self, objects: Objects, is: bool) -> String {
+        self.designated(objects, "paired with another creature", is)
+    }
 }
 
 /// "You're the monarch", "you aren't the monarch", "an opponent has the initiative": `who`

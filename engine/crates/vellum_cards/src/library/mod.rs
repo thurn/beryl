@@ -573,6 +573,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::evolve::SCENARIOS,
     ),
     (
+        "keywords::soulbond",
+        keywords::soulbond::SILVERHEART,
+        keywords::soulbond::SCENARIOS,
+    ),
+    (
         "keywords::vanishing",
         keywords::vanishing::MARAUDERS,
         keywords::vanishing::SCENARIOS,

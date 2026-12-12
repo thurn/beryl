@@ -364,6 +364,8 @@ impl Holes<'_> {
                 subtitle: Msg::prompt_splice_subtitle(),
                 ..Said::picks(Msg::prompt_splice_title())
             },
+            // Soulbond's pick of up to one creature, which a decline ends unpaired.
+            Purpose::Pair => Said::picks(Msg::prompt_pair_title()).declining(),
             // An optional sacrifice, asked first (`Part::Whether`) and folded into the pick:
             // "Sacrifice a creature?" over Decline and Submit 0.
             Purpose::Sacrifice if part == Part::Whether => Said::picks(named(

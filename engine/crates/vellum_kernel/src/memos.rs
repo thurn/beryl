@@ -45,6 +45,7 @@ mod kinds;
 mod link;
 mod marks;
 mod memo;
+mod paired;
 mod piles;
 mod preparation;
 mod spell;

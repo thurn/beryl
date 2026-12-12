@@ -189,6 +189,7 @@ impl Evaluate for Filter {
             | Filter::All(_)
             | Filter::AnyOf(_)
             | Filter::PowerLessThanThis
+            | Filter::Unpaired
             | Filter::Renowned => combined(self, s, t, slot, you, words, x),
         }
     }
@@ -239,6 +240,9 @@ fn combined<L: Layout>(
         // See CR 702.112b: "Only permanents can be or become renowned." The mark ends with its
         // permanent, so a card elsewhere has none.
         Filter::Renowned => s.marks(slot).contains(crate::memos::ObjectMarks::RENOWNED),
+        // See CR 702.95e: a creature that is no longer paired is unpaired, and a card off the
+        // battlefield is never paired.
+        Filter::Unpaired => s.paired_with(slot).is_none(),
         Filter::Any
         | Filter::Types(_)
         | Filter::Supertypes(_)
@@ -322,6 +326,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::ManaValueAtMostPower
         | Filter::PowerLessThanThis
         | Filter::Renowned
+        | Filter::Unpaired
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
@@ -470,6 +475,7 @@ fn matches_printed(
         | Filter::HasChosenName
         | Filter::ManaValueGreaterThan(_)
         | Filter::Renowned
+        | Filter::Unpaired
         | Filter::InZone(_) => false,
     }
 }
@@ -583,6 +589,7 @@ fn direct_mana_value_is(filter: &Filter) -> usize {
         | Filter::ManaValueAtMostPower
         | Filter::PowerLessThanThis
         | Filter::Renowned
+        | Filter::Unpaired
         | Filter::ManaValueAtMostOf(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::InZone(_) => 0,

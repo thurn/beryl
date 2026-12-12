@@ -513,6 +513,9 @@ purposes! {
     /// changed only to another legal target." No option keeps it. Where an effect changes
     /// one of several targets to a given object, the same purpose asks which one changes.
     ChangeTarget = "change-target" => Pick,
+    /// Which creature to pair with by soulbond (CR 702.95a), or none, option 0. A count of 1
+    /// says the one offered is the creature that just entered.
+    Pair = "pair" => Pick,
 }
 
 impl Purpose {

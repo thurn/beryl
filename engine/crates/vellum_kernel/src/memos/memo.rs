@@ -214,7 +214,8 @@ pub enum Memo<L: Layout = Small> {
     Marks(ObjectMarks),
     /// This creature is paired with the creature the link names, by soulbond. Each creature
     /// of the pair has one, naming the other. They are paired while the link names the
-    /// object in its slot now and one player controls both. No rule writes it yet.
+    /// object in its slot now, both are creatures and one player controls both
+    /// ([`State::paired_with`]). Written by soulbond as it resolves ([`State::pair`]).
     PairedWith(Link<L>),
     /// This creature is this player's Ring-bearer while that player controls it. No rule
     /// writes it yet.

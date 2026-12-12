@@ -540,6 +540,20 @@ def export(
                     # Forge can ask whether to resolve the entire trigger before asking
                     # which hand card to move. Script this answer as part of the card pick.
                     action = {**action, "kind": "ChooseUpTo"}
+                if (
+                    action["action"] == "Answer"
+                    and purpose == "pair"
+                    and position.get("pairs_entering")
+                    and stack
+                    and cast(JsonObject, action["pick"]).get("card") is not None
+                ):
+                    # Vellum asks soulbond's second ability about the creature that entered;
+                    # Forge offers the soulbond creature to pair it with.
+                    pick = {
+                        **cast(JsonObject, action["pick"]),
+                        "card": stack[-1]["name"],
+                    }
+                    action = {**action, "pick": pick}
                 if record_payment_pick(paying, action, purpose):
                     continue
                 refuse_unexported_pick(paying, action, purpose)
