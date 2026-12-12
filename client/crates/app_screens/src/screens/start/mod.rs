@@ -157,6 +157,8 @@ enum Waiting {
     Nothing,
     /// Take the player from Start to the game the host resumed at launch.
     Resume,
+    /// The session confirmed a saved game. Keep Start hidden until the first board.
+    Board,
     /// Enter the game of a fair deal, which the session judges for seconds before the game
     /// starts. Meanwhile the start screen stays up with its start button disabled, rather than
     /// the game screen showing the previous game.
@@ -167,6 +169,7 @@ enum Waiting {
 pub enum Message {
     Menu(menu::MenuAction),
     Agents(Vec<AgentView>, bool),
+    Resuming,
     /// A view arrived from a session newer than any the client had shown: the first view at
     /// launch, or the first of a game just started.
     NewSession {
@@ -307,10 +310,15 @@ impl Feature for StartScreen {
             }
             Message::Agents(agents, before_view) => {
                 state.agent = agents.first().map(|agent| agent.name.clone());
-                if *before_view {
+                if *before_view && !state.resuming() {
                     state.waiting = Waiting::Resume;
                     context.request(Request::AwaitGame);
                 }
+            }
+            Message::Resuming => {
+                state.waiting = Waiting::Board;
+                context.request(Request::ResumeGame);
+                return reset;
             }
             Message::NewSession { resuming } => {
                 match std::mem::take(&mut state.waiting) {
@@ -320,7 +328,7 @@ impl Feature for StartScreen {
                     }
                     Waiting::Resume => context.request(Request::ResumeGame),
                     Waiting::Nothing if *resuming => context.request(Request::ResumeGame),
-                    Waiting::Nothing => {}
+                    Waiting::Nothing | Waiting::Board => {}
                 }
                 return reset;
             }
@@ -478,7 +486,13 @@ impl State {
         self.open
     }
 
-    /// Whether a fair deal was asked for and its game has sent no view yet.
+    /// The host has announced a saved game but has not sent the board yet.
+    #[must_use]
+    pub fn resuming(&self) -> bool {
+        self.waiting == Waiting::Board
+    }
+
+    #[must_use]
     /// Whether the screen waits for the session to judge a fair deal and start its game.
     pub fn dealing(&self) -> bool {
         self.waiting == Waiting::Deal

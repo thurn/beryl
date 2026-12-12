@@ -116,8 +116,8 @@ impl Card {
         self.assemble(header, body, None)
     }
 
-    /// The close control and the space opposite it have the same width, so
-    /// the title remains centered even when it has to fit a long translation.
+    /// Center the title on the card. On very short windows, give it the
+    /// space opposite Close so that it stays legible at phone widths.
     #[must_use]
     pub fn header(self, title: &str, close: Element) -> Element {
         let side = size::ICON_BUTTON.max(size::AMETHYST_TARGET);
@@ -125,7 +125,7 @@ impl Card {
             .align_items(Align::Center)
             .gap(space::S)
             .padding(space::S)
-            .child(row().width(side).shrink(0.0))
+            .children((self.width >= 5.0 * side).then(|| row().width(side).shrink(0.0)))
             .child(
                 text(title)
                     .style(self.display_type(

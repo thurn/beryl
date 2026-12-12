@@ -39,6 +39,10 @@ impl Features {
         self.state_of::<StartScreen>().form()
     }
 
+    pub fn resuming(&self) -> bool {
+        self.state_of::<StartScreen>().resuming()
+    }
+
     pub fn start_advanced(&self) -> bool {
         self.state_of::<StartScreen>().advanced()
     }

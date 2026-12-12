@@ -58,7 +58,7 @@ impl Client {
         };
         // A late library handoff cannot displace an actual game or
         // reissue an invite while the session already owns a table.
-        if self.resuming
+        if self.features.resuming()
             || self.game_in_progress()
             || self.table_connected()
             || (self.screen() == Screen::Game && self.views != 0)

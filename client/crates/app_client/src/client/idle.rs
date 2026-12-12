@@ -36,7 +36,7 @@ impl Client {
     /// make it busy, even when the display is drawing every frame.
     #[must_use]
     pub fn ready_for_swap(&self) -> bool {
-        !self.resuming
+        !self.features.resuming()
             && !self.sheet_open()
             && !self.game_in_progress()
             && !self.table_connected()

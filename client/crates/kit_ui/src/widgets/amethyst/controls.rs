@@ -161,7 +161,7 @@ pub fn disclosure(label: &str, open: bool) -> Element {
         .surface(MenuSurface::Button)
         .min_height(size::AMETHYST_ROW)
         .selected(open)
-        .child(self::label(label).grow(1.0).basis(0.0))
+        .child(self::label(label).fit(true).grow(1.0).basis(0.0))
         .child(chevron(open))
 }
 
