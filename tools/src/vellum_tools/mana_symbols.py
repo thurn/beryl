@@ -230,6 +230,9 @@ def cost_text(ability: Json, cost: Json, parts: list[Json]) -> str | None:
             continue
         if part["action"] == "ReturnToHand" and part.get("of") == "Chosen":
             return ", ".join([*words, "Return "])
+        if part["action"] == "Sacrifice" and part.get("of") == "Chosen":
+            # "Sacrifice a creature", whose noun the text goes on with.
+            return ", ".join([*words, "Sacrifice "])
         if part.get("of") != "This":
             return None
         action = part["action"]
