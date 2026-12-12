@@ -252,7 +252,10 @@ impl<L: Layout> Relayout for StackItem<L> {
                 face,
                 costs,
             },
-            StackItem::Activated { of } => StackItem::Activated { of: of.relayout() },
+            StackItem::Activated { of, modes } => StackItem::Activated {
+                of: of.relayout(),
+                modes,
+            },
             StackItem::Triggered { of, info } => StackItem::Triggered {
                 of: of.relayout(),
                 info: info.relayout(),

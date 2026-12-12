@@ -6,7 +6,6 @@ use vellum_card::{
     CastingOption, Castings, Face, Modal, ModeIx, ModePicks, Part, Prompt, Purpose, SpecIx,
     TargetSpec,
 };
-use vellum_kernel::memos::Memo;
 
 use crate::bitboard::Bitboard;
 use crate::decision::{Decision, DecisionKind, Opt};
@@ -52,9 +51,7 @@ pub(super) fn before_x<L: Layout>(t: &GameTable, entry: &StackEntry<L>) -> CastS
 #[cold]
 #[inline(never)]
 fn chosen<L: Layout>(s: &State<L>, entry: &StackEntry<L>) -> bool {
-    entry
-        .spell()
-        .is_some_and(|spell| !s.spell_modes(spell.slot).is_empty())
+    !s.entry_modes(entry).is_empty()
 }
 
 pub(crate) fn definition<L: Layout>(
@@ -459,8 +456,7 @@ pub(super) fn finish<L: Layout>(
     picks: ModePicks,
     x: bool,
 ) -> Result<CastStep<L>, Full> {
-    let slot = top(s).spell().expect("a spell").slot;
-    s.remember(slot, Memo::Modes(picks))?;
+    s.choose_modes(picks)?;
     // A spell with an X to announce announces it after its modes (see CR 601.2b).
     Ok(if x {
         CastStep::X
@@ -480,7 +476,7 @@ pub(super) fn target<L: Layout>(
     entry: &StackEntry<L>,
     spec: SpecIx,
 ) -> Option<&'static TargetSpec> {
-    let picks = s.spell_modes(entry.spell()?.slot);
+    let picks = s.entry_modes(entry);
     let (mode, spec) = modal.target(picks, spec)?;
     mode.targets.get(spec.index())
 }
@@ -494,8 +490,7 @@ pub(crate) fn legal_targets<L: Layout>(
     entry: &StackEntry<L>,
     modal: &vellum_card::Modal,
 ) -> TargetPlaces<L> {
-    let spell = entry.spell().expect("a modal spell");
-    let picks = s.spell_modes(spell.slot);
+    let picks = s.entry_modes(entry);
     let mut legal = TargetPlaces::default();
     for (place, target) in placed(entry.targets.as_slice()) {
         let still = match modal.target(picks, target.spec()) {

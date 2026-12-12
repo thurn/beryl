@@ -76,7 +76,7 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
                 found |= Capability::ReadsDepartedSpell.bit();
             }
             // A card cast face down is turned face up as a morph is, and is told apart from
-            // other face-down objects the same way.
+            // other face-down objects the same way; so is a manifested or cloaked one.
             if effect.any(&casts_face_down) {
                 found |= Capability::Morph.bit();
             }
@@ -192,6 +192,6 @@ fn casts_face_down(instruction: &Effect) -> bool {
         Effect::MayCast {
             face: vellum_card::CastFace::DownTurnedUpWhenUsed,
             ..
-        }
+        } | Effect::Manifest(_)
     )
 }

@@ -27,8 +27,7 @@ pub(super) fn resolve<'a, L: Layout>(
     resolution: &mut Resolution<'a, L>,
     modal: &'static Modal,
 ) -> Flow {
-    let spell = resolution.entry.spell().expect("a modal spell");
-    let picks = game.state.spell_modes(spell.slot);
+    let picks = game.state.entry_modes(&resolution.entry);
     let targets = std::mem::take(&mut resolution.entry.targets);
     let legal = std::mem::take(&mut resolution.legal);
     let shares = std::mem::take(&mut resolution.damage_shares);

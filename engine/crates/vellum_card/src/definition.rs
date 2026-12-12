@@ -263,19 +263,12 @@ pub static FACE_DOWN_COPY: CardDef = CardDef {
     tokens: &[],
 };
 
-/// [`FACE_DOWN_COPY`]'s twin for a copy of a permanent whose face is [`FaceIx::DOWN_WARD`]:
-/// one face, [`FACE_DOWN_WARD`], whose ward {2} is one of the copiable values the cloak or
-/// disguise lists (CR 708.2, quoted at [`FACE_DOWN_COPY`]).
-pub static FACE_DOWN_WARD_COPY: CardDef = CardDef {
-    name: "",
-    shape: Shape::Single,
-    faces: std::slice::from_ref(&FACE_DOWN_WARD),
-    tokens: &[],
-};
-
 /// The card that holds [`FACE_DOWN_WARD`], so a game's table can number its ward ability and
 /// index the listener of a permanent whose face is [`FaceIx::DOWN_WARD`]. A table holds it only
-/// when some face of the game can be cast with disguise or cloaks a card.
+/// when some face of the game can be cast with disguise or cloaks a card. It is also
+/// [`FACE_DOWN_COPY`]'s twin: a copy of such a permanent is a face-up token of it, whose ward
+/// {2} is one of the copiable values the cloak or disguise lists (CR 708.2, quoted at
+/// [`FACE_DOWN_COPY`]).
 pub static FACE_DOWN_WARD_CARD: CardDef = CardDef {
     name: "",
     shape: Shape::Single,

@@ -1,4 +1,4 @@
-//! A spell ability with modes (CR 700.2).
+//! A spell or activated ability with modes (CR 700.2).
 
 use crate::{Ability, Condition, Effect, ManaCost, ModeIx, SpecIx, TargetSpec};
 
@@ -69,6 +69,33 @@ impl Ability {
         Ability {
             interface: Interface::Modal(modal),
             ..Ability::spell()
+        }
+    }
+
+    /// An activated ability with cost `cost` whose controller chooses its modes as they
+    /// activate it ([CR 700.2a]): "The controller of a modal spell or activated ability chooses
+    /// the mode(s) as part of casting that spell or activating that ability." Ransom Note's
+    /// "{2}, Sacrifice this artifact: Choose one —" and Cankerbloom's "{1}, Sacrifice this
+    /// creature: Choose one —".
+    ///
+    /// [CR 700.2a]: https://yawgatog.com/resources/magic-rules/#R7002a
+    ///
+    /// A mode may start a rule change, as goad does: the ability's own rule
+    /// ([`Ability::rule`]) is that mode's, so the game numbers it. At most one mode may start
+    /// one (`vellum_kernel`'s payable check).
+    pub const fn activated_modal(cost: crate::Cost, modal: &'static Modal) -> Ability {
+        let mut rule = None;
+        let mut i = 0;
+        while i < modal.modes.len() {
+            if let Some(started) = modal.modes[i].effect.starts() {
+                rule = Some(started);
+            }
+            i += 1;
+        }
+        Ability {
+            interface: Interface::Modal(modal),
+            rule,
+            ..Ability::activated(cost)
         }
     }
 

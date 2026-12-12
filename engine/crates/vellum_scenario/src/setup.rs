@@ -473,6 +473,13 @@ fn place_permanent<L: Layout>(
         s.board().set_face(slot, b.face);
         slot
     };
+    if b.manifested {
+        s.board().remember(slot, Memo::Manifested).map_err(full)?;
+    } else if b.face == FaceIx::DOWN && disguised(s, t, slot) {
+        // A card with disguise is face down as a disguise spell resolved (CR 702.168b).
+        s.board().set_face(slot, FaceIx::DOWN_WARD);
+        s.board().remember(slot, Memo::Morphed).map_err(full)?;
+    }
     if b.face == FaceIx::BACK && s.copiable(slot).shape(t) == CardShape::Flip {
         let permanent = s.permanent_at(slot).expect("a permanent in the scenario");
         s.flip_permanent(permanent, true);
@@ -506,6 +513,18 @@ fn place_permanent<L: Layout>(
         s.board().remember(card, with).map_err(full)?;
     }
     Ok(())
+}
+
+/// Whether the card in `slot` has disguise, so a scenario's face-down one is a disguise spell
+/// resolved.
+fn disguised<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
+    s.card_def(t, slot).is_some_and(|def| {
+        def.faces.first().is_some_and(|face| {
+            face.casting
+                .iter()
+                .any(|o| matches!(o.face_down_cast(), Some((_, FaceIx::DOWN_WARD))))
+        })
+    })
 }
 
 fn order_library_from<L: Layout>(s: &mut State<L>, t: &GameTable, player: Seat, names: &[&str]) {

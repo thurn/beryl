@@ -4,7 +4,9 @@
 //! Implements: none. Indexes main decks, sideboards and the cards they can create.
 
 use vellum_card::definition::Shape;
-use vellum_card::{CardDef, Colors, FACE_DOWN_COPY};
+use vellum_card::{
+    CardDef, Colors, Effect, FACE_DOWN_COPY, FACE_DOWN_WARD_CARD, FaceDownWay, FaceIx, Manifest,
+};
 
 use crate::format::{DeckRole, Format};
 use crate::ids::{CardId, Seat};
@@ -312,5 +314,31 @@ pub(super) fn gather_extra(
             defs.push(def);
         }
     }
+    if defs.iter().any(|def| has_face_down_ward(def)) {
+        defs.push(&FACE_DOWN_WARD_CARD);
+    }
     defs.push(&FACE_DOWN_COPY);
+}
+
+/// Whether a face of `def` can put a permanent onto the battlefield with the face
+/// [`FaceIx::DOWN_WARD`]: it has disguise, or an ability of it cloaks. Only a game with such a
+/// card holds [`FACE_DOWN_WARD_CARD`], whose ward ability no other game indexes.
+fn has_face_down_ward(def: &CardDef) -> bool {
+    let cloaks = |e: &Effect| {
+        matches!(
+            e,
+            Effect::Manifest(Manifest {
+                way: FaceDownWay::Cloak,
+                ..
+            })
+        )
+    };
+    def.faces.iter().any(|face| {
+        face.casting
+            .iter()
+            .any(|o| matches!(o.face_down_cast(), Some((_, FaceIx::DOWN_WARD))))
+            || (face.abilities.iter().chain(face.grants))
+                .flat_map(vellum_card::Ability::data_effects)
+                .any(|effect| effect.any(&cloaks))
+    })
 }
