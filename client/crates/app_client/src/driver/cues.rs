@@ -133,6 +133,31 @@ impl Page {
         Some(end + 1)
     }
 
+    /// After a seek that held the reply to a view's batch, the table rested at the view's own
+    /// moment, not at an offset after it: moving the rest to the offset time would delay every
+    /// later reply, and with it the rest of the recording.
+    pub(super) fn rest_at(
+        &mut self,
+        moment: &Moment,
+        held: Option<usize>,
+    ) -> Result<(), DriverError> {
+        let Moment::Named { name, .. } = *moment else {
+            return Ok(());
+        };
+        if held != Some(self.released) {
+            return Ok(());
+        }
+        let moment = Moment::Named {
+            name,
+            offset: Default::default(),
+        };
+        let at_rest = self.time_of(&moment)?;
+        if self.rest_since.is_some_and(|rest| rest < at_rest) {
+            self.rest_since = Some(at_rest);
+        }
+        Ok(())
+    }
+
     pub(super) fn give_cues(&mut self) {
         while let Some((at, pointer)) = self.next_pointer() {
             if at > self.now {
