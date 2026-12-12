@@ -22,7 +22,7 @@
 //!    player in the order the rules give, and returns the `Outcome` later instructions read
 //!    ("those cards", "if you do").
 //!
-//! Implements: none. Groups keyword actions and coin flips.
+//! Implements: none. Groups keyword actions, coin flips and die rolls.
 
 pub mod adapt;
 pub(crate) mod amass;
@@ -30,6 +30,7 @@ pub mod attach;
 pub mod coins;
 pub mod counter;
 pub mod destroy;
+pub mod dice;
 pub mod discard;
 pub(crate) mod earthbend;
 pub mod exile;

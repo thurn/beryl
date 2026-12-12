@@ -190,6 +190,7 @@ impl Effect {
             | Effect::LoseGame(player)
             | Effect::ControlPlayer(player)
             | Effect::ExtraTurn(player, _) => Operands::of_players(player),
+            Effect::RollDie(crate::Roll { player, .. }) => Operands::of_players(player),
             Effect::ChooseValue { player, among, .. } => Operands::of_players(player).filter(*among),
             Effect::CopySpell { spells, count, .. } => Operands::of_objects(spells).amount(count),
             Effect::Unless { player, cost, .. } => {
@@ -491,6 +492,16 @@ impl Effect {
             | Branches::ForEachPlayer(effect)
             | Branches::ForEachObject(effect)
             | Branches::WhenFound(effect) => effect.names_paid(),
+            Branches::Table(rows) => {
+                let mut row = 0;
+                while row < rows.len() {
+                    if Effect::Sequence(rows[row].effect).names_paid() {
+                        return true;
+                    }
+                    row += 1;
+                }
+                false
+            }
             Branches::Single => {
                 if let Effect::Reflexive {
                     condition: Some(condition),

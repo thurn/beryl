@@ -505,6 +505,10 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
             from: Some(filter), ..
         } => Some(filter),
         Effect::Sequence(effects) => effects.iter().find_map(prevention_filter),
+        Effect::RollDie(vellum_card::Roll { results, .. }) => results
+            .iter()
+            .flat_map(|row| row.effect)
+            .find_map(prevention_filter),
         Effect::If {
             then, otherwise, ..
         } => prevention_filter(then).or_else(|| otherwise.and_then(prevention_filter)),

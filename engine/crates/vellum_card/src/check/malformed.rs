@@ -194,6 +194,10 @@ pub enum Malformed {
     /// A craft ability ([`Ability::craft`]) of another shape than the rules give it, or
     /// [`crate::CostPart::Materials`] in the cost of any other ability.
     Craft,
+    /// An [`Effect::RollDie`] whose die has no sides, or whose results table has rows that
+    /// overlap, leave a result between 1 and the die's sides out, or name a result outside it.
+    /// An empty table is allowed: a roll whose result only a later instruction reads.
+    DieTable,
 }
 
 impl Malformed {
@@ -353,6 +357,9 @@ impl Malformed {
             }
             Malformed::Craft => {
                 "craft is `Ability::craft(Cost::of(mana, &CostPart::craft(Chosen::materials(filter, measure))))` as written, and `CostPart::Materials` belongs only in it"
+            }
+            Malformed::DieTable => {
+                "`Effect::RollDie` rolls a die of at least one side, and its rows (`row(low, high, ...)`), in order, cover 1 to the die's sides once each, with \"N+\" written last as `row_up(N, ...)`: fix the row bounds"
             }
             Malformed::NotYet(_) => {
                 "this vocabulary entry is declared, but no game carries it out until its mechanism is built (the entry is named in the error): build the mechanism and remove its refusal from `check`, or escalate the card in `data/card-escalations.json`"

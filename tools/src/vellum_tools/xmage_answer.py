@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import TYPE_CHECKING, cast
 
-from .card_facts import KEEP_BY_TYPE, Json, Unsupported, printed_mode
+from .card_facts import KEEP_BY_TYPE, Cards, Json, Unsupported, printed_mode
 from .trigger_facts import (
     first_trigger_text,
     is_batched_trigger,
@@ -433,7 +433,7 @@ def queue_answer(
         n = cast(int, pick["n"])
         if n == 0:
             exporter.emit(f"addTarget({who}, TestPlayer.TARGET_SKIP);")
-        elif source is not None and n < exporter.most_targets(source):
+        elif source is not None and n < most_targets(exporter.cards, source):
             exporter.targets_short = n
     elif kind in (
         "Attacker",
@@ -782,3 +782,12 @@ def forced_answers(exporter: Exporter, p: Position) -> None:
     for answer in p.forced[forced:]:
         exporter.forced(answer, p)
     unchanged_targets(exporter, p)
+
+
+def most_targets(cards: Cards, card: str) -> int:
+    """The most targets the first targeted ability of `card` may choose."""
+    for ability in cards.abilities(card):
+        targets = cast(list[Json], ability.get("targets", []))
+        if targets:
+            return cast(int, targets[0]["count"])
+    return 0

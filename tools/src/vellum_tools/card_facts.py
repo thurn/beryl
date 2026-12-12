@@ -29,6 +29,7 @@ from .mana_symbols import (
     priced_made_text,
     removes_counter,
     tap_text,
+    word_prefix,
 )
 from .payment_trace import CAST_CHOICES as CAST_CHOICES
 from .payment_trace import payment_position as payment_position
@@ -286,11 +287,14 @@ class Cards:
         # would match too, as a land's "{T}: Add" does an ability "{T}: Draw", or Teferi's
         # "+1:" does Jace's. XMage's rule text goes on as the ability's Oracle text does:
         # its first words tell them apart.
-        written = [
-            p
-            for p in self.paragraphs(self.written_on(card, how))
-            if p.startswith(f"{oracle} ")
-        ]
+        written = []
+        for p in self.paragraphs(self.written_on(card, how)):
+            if p.startswith(f"{oracle} "):
+                written.append(p)
+            elif word := word_prefix(p, f"{oracle} "):
+                # XMage writes a flavor or ability word first: "<i>Search the Room</i> &mdash;".
+                written.append(p[len(word) + len(" \u2014 ") :])
+                text = f"<i>{word}</i> &mdash; {text}"
         if len(written) != 1:
             return None
         effect = SELF_REFERENCE.split(written[0][len(oracle) :], maxsplit=1)[0]

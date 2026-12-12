@@ -3,6 +3,7 @@
 //! entries and simultaneous events. `staging.rs` orders their presentation.
 
 mod cycling;
+mod notice;
 
 use std::collections::BTreeMap;
 
@@ -430,11 +431,12 @@ impl<'a> Builder<'a> {
                 impact,
             } => self.affect(slot, impact, controller == source_controller, cause),
             GameEvent::CoinFlip { .. }
+            | GameEvent::DieRolled { .. }
             | GameEvent::Scry { .. }
             | GameEvent::Surveil { .. }
             | GameEvent::TopOrBottom { .. }
             | GameEvent::ValueChosen { .. } => {
-                if let Some(notice) = notice(&events[i]) {
+                if let Some(notice) = notice::notice(&events[i]) {
                     self.emit(Act::Announce { notice }, cause);
                 }
             }
@@ -736,50 +738,6 @@ impl<'a> Builder<'a> {
             let notice = Notice::Turn { active };
             self.emit(Act::Announce { notice }, None);
         }
-    }
-}
-
-/// What a pill or a banner says of `event`, if it is one that is announced.
-fn notice(event: &GameEvent) -> Option<Notice> {
-    match *event {
-        GameEvent::CoinFlip {
-            player,
-            won,
-            source,
-        } => Some(Notice::Coin {
-            player,
-            won,
-            source,
-        }),
-        GameEvent::Scry {
-            player,
-            top,
-            bottom,
-        } => Some(Notice::Scry {
-            player,
-            top,
-            bottom,
-        }),
-        // Arena shows the opponent's surveil only as the trigger and the cards' moves, with
-        // no result pill; the viewer's own surveil keeps its pill.
-        GameEvent::Surveil {
-            player: player @ Side::YOU,
-            top,
-            graveyard,
-        } => Some(Notice::Surveil {
-            player,
-            top,
-            graveyard,
-        }),
-        // The viewer's own choice needs no telling.
-        GameEvent::TopOrBottom { player, top } if player != Side::YOU => {
-            Some(Notice::TopOrBottom { player, top })
-        }
-        GameEvent::ValueChosen { player, ref value } => Some(Notice::Chosen {
-            player,
-            value: value.clone(),
-        }),
-        _ => None,
     }
 }
 

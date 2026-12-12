@@ -179,6 +179,7 @@ fn walk<L: Layout>(
         action,
         message,
     };
+    runner.fix_rolls(scenario);
     let mut positions = Vec::with_capacity(scenario.actions.len());
     for (i, &action) in scenario.actions.iter().enumerate() {
         runner.upcoming = upcoming(&scenario.actions[i..]);
@@ -263,6 +264,10 @@ struct Runner<L: Layout = vellum_engine::Small> {
     copy_tapped: bool,
     /// How many of the recorded events [`Runner::made_mana`] has read.
     events_read: usize,
+    /// How many of the outcomes chance recorded the trace has read for their die rolls: a
+    /// paused resolution's events are dropped until it finishes, but its roll is recorded once,
+    /// as it is first made.
+    outcomes_read: usize,
 }
 
 /// A copy at the same position, with fresh working memory: a [`Scratch`] is never copied
@@ -284,6 +289,7 @@ impl<L: Layout> Clone for Runner<L> {
             made_mana: self.made_mana.clone(),
             copy_tapped: self.copy_tapped,
             events_read: 0,
+            outcomes_read: 0,
         }
     }
 }
@@ -308,6 +314,16 @@ impl Runner {
 }
 
 impl<L: Layout> Runner<L> {
+    /// Has the game's die rolls come up as `scenario` fixes them
+    /// ([`vellum_scenario_types::Setup::rolls`]), before its first action.
+    fn fix_rolls(&mut self, scenario: &Scenario) {
+        if scenario.setup.rolls.is_empty() {
+            return;
+        }
+        let chance = self.x.events.take_chance().unwrap_or_default();
+        (self.x.events).set_chance(Some(chance.with_rolls(scenario.setup.rolls)));
+    }
+
     fn from_position(t: GameTable, s: State<L>) -> Self {
         Self {
             t,
@@ -325,6 +341,7 @@ impl<L: Layout> Runner<L> {
             made_mana: Vec::new(),
             copy_tapped: false,
             events_read: 0,
+            outcomes_read: 0,
         }
     }
 

@@ -18,8 +18,10 @@ pub struct Live<L: Layout = Small> {
 impl Live {
     /// The setup of `scenario` in Small, before any action; its own actions are not run.
     pub fn new(cards: &'static CardTable, scenario: &Scenario) -> Result<Live, Failure> {
+        let mut runner = Runner::new(cards, scenario, Slots::Dealt)?;
+        runner.fix_rolls(scenario);
         Ok(Live {
-            runner: Runner::new(cards, scenario, Slots::Dealt)?,
+            runner,
             actions: Vec::new(),
         })
     }

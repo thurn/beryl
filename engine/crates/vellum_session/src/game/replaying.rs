@@ -547,6 +547,11 @@ impl Game {
                 owner.get(),
                 self.table.def(card).name
             ),
+            Random::Roll {
+                player,
+                sides,
+                result,
+            } => format!("player {}'s roll of {result} on a d{sides}", player.get()),
         }
     }
 

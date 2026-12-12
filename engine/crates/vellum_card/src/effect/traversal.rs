@@ -23,6 +23,9 @@ pub(crate) enum Branches<'a> {
         action: Option<&'static Effect>,
     },
     WhenFound(&'static Effect),
+    /// A results table's rows ([`Effect::RollDie`]): the roll runs the one row its result
+    /// falls in, each row's instructions in order.
+    Table(&'static [super::DieResult]),
     Single,
 }
 
@@ -55,6 +58,7 @@ impl Effect {
                 action: stop.action(),
             },
             Effect::ExileUntil { when_found, .. } => Branches::WhenFound(when_found),
+            Effect::RollDie(crate::Roll { results, .. }) => Branches::Table(results),
             Effect::Choose { .. }
             | Effect::ChooseCards { .. }
             | Effect::KeepByTypeSacrificeRest { .. }
@@ -208,6 +212,16 @@ impl Effect {
                         None => false,
                     }
             }
+            Branches::Table(rows) => {
+                let mut row = 0;
+                while row < rows.len() {
+                    if Effect::Sequence(rows[row].effect).starts_subgame() {
+                        return true;
+                    }
+                    row += 1;
+                }
+                false
+            }
             Branches::Single => matches!(self, Effect::Subgame),
         }
     }
@@ -219,6 +233,7 @@ impl Effect {
             Effect::Modify { modifications, .. } => modifications,
             Effect::Earthbend { .. } => crate::ability::EARTHBEND_BECOMES,
             Effect::Sequence(_)
+            | Effect::RollDie(crate::Roll { .. })
             | Effect::If { .. }
             | Effect::May { .. }
             | Effect::Unless { .. }
@@ -386,6 +401,9 @@ impl Effect {
                 body.any_instruction(test)
                     || action.is_some_and(|action| action.any_instruction(test))
             }
+            Branches::Table(rows) => rows
+                .iter()
+                .any(|row| row.effect.iter().any(|effect| effect.any_instruction(test))),
             Branches::Single => false,
         }
     }
@@ -468,6 +486,16 @@ impl Effect {
                     None => None,
                 },
             },
+            Branches::Table(rows) => {
+                let mut row = 0;
+                while row < rows.len() {
+                    if let Some(rule) = Effect::Sequence(rows[row].effect).starts() {
+                        return Some(rule);
+                    }
+                    row += 1;
+                }
+                None
+            }
             Branches::Single => self.started_rule(),
         }
     }
@@ -479,6 +507,7 @@ impl Effect {
             Effect::ChangeRule { rule, .. } => Some(rule),
             Effect::Goad(_) => Some(&crate::GOADED),
             Effect::Sequence(_)
+            | Effect::RollDie(crate::Roll { .. })
             | Effect::If { .. }
             | Effect::May { .. }
             | Effect::Unless { .. }
@@ -655,6 +684,10 @@ impl Effect {
             Branches::Repeat { body, action, .. } => body
                 .find_mana_change(visit)
                 .or_else(|| action.and_then(|action| action.find_mana_change(visit))),
+            Branches::Table(rows) => rows
+                .iter()
+                .flat_map(|row| row.effect)
+                .find_map(|effect| effect.find_mana_change(visit)),
             Branches::Single => None,
         }
     }

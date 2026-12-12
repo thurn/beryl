@@ -1,5 +1,5 @@
 //! What chance produced, as a save records it (architecture §14): the identity of each hidden
-//! card at the moment a player first learns it, and each coin flip's result. A replay
+//! card at the moment a player first learns it, and each coin flip's and die roll's result. A replay
 //! reproduces these outcomes rather than the random draws behind them, so it does not depend
 //! on the seed, on how the streams are derived, or on how many draws the engine makes.
 //!
@@ -49,6 +49,8 @@ pub enum Random {
     /// One card chosen at random from a set of candidates: `owner` and `card` identify which
     /// card was chosen (same representation as [`Random::Reveal`]).
     Pick { owner: Seat, card: LargeCardIx },
+    /// `player` rolled a die with `sides` faces, and it came up `result`.
+    Roll { player: Seat, sides: u8, result: u8 },
 }
 
 /// Where a replay could not reproduce what the record says chance produced.
@@ -74,6 +76,9 @@ pub struct Chance {
     replaying: Option<Recorded>,
     /// The first outcome replay could not reproduce.
     mismatch: Option<Mismatch>,
+    /// The results the game's next die rolls come up, in order, as a scenario fixes them
+    /// ([`Chance::with_rolls`]).
+    fixed: VecDeque<u8>,
     /// Names whose zone counts can depend on a random discard, for oracle snapshots.
     discard_candidates: Option<BTreeSet<(Seat, &'static str)>>,
 }
@@ -84,6 +89,7 @@ struct Recorded {
     flips: VecDeque<(Seat, bool)>,
     subgame_starters: VecDeque<Seat>,
     picks: VecDeque<(Seat, LargeCardIx)>,
+    rolls: VecDeque<(Seat, u8, u8)>,
 }
 
 impl Chance {
@@ -112,6 +118,11 @@ impl Chance {
                 Random::Flip { player, won } => r.flips.push_back((player, won)),
                 Random::SubgameStarter(seat) => r.subgame_starters.push_back(seat),
                 Random::Pick { owner, card } => r.picks.push_back((owner, card)),
+                Random::Roll {
+                    player,
+                    sides,
+                    result,
+                } => r.rolls.push_back((player, sides, result)),
             }
         }
     }
@@ -122,7 +133,8 @@ impl Chance {
     }
 
     /// The first recorded outcome still to come while replaying, if any: a reveal before a
-    /// flip, a flip before a subgame starter, and a subgame starter before a random pick.
+    /// flip, a flip before a subgame starter, a subgame starter before a random pick, and a
+    /// random pick before a die roll.
     pub fn next_recorded(&self) -> Option<Random> {
         let r = self.replaying.as_ref()?;
         r.reveals
@@ -144,11 +156,34 @@ impl Chance {
                     .front()
                     .map(|&(owner, card)| Random::Pick { owner, card })
             })
+            .or_else(|| {
+                r.rolls
+                    .front()
+                    .map(|&(player, sides, result)| Random::Roll {
+                        player,
+                        sides,
+                        result,
+                    })
+            })
     }
 
     /// The outcomes since the last take, in order.
     pub fn take(&mut self) -> Vec<Random> {
         std::mem::take(&mut self.happened)
+    }
+
+    /// The outcomes since the last take, in order, kept.
+    pub fn happened(&self) -> &[Random] {
+        &self.happened
+    }
+
+    /// The same chance, with the game's next die rolls coming up `results`, in order, whoever
+    /// rolls and whatever the die: a scenario fixes its rolls so. A fixed roll is recorded
+    /// in what happened as a drawn one is.
+    #[must_use]
+    pub fn with_rolls(mut self, results: &[u8]) -> Self {
+        self.fixed.extend(results);
+        self
     }
 
     /// The first outcome replay could not reproduce, if any, which it forgets.
@@ -346,6 +381,73 @@ fn index<L: Layout>(n: usize) -> L::Index {
     L::Index::try_from(n)
         .ok()
         .expect("a slot's index and one more fit an index")
+}
+
+/// Rolls a die with `sides` faces for `player` and returns the result, from 1 to `sides`: one
+/// draw from the game's randomness, or while replaying, the recorded result. Every face is
+/// equally likely, as a fair die's are.
+///
+/// A paused body run again rolls as its earlier runs rolled, from its record
+/// ([`crate::asking`]): chance took its course there, once.
+pub fn roll<L: Layout>(
+    s: &mut State<L>,
+    sink: &mut Sink<L>,
+    player: Seat,
+    sides: u8,
+) -> Result<u8, Full> {
+    let drawn = u8::try_from(s.rng.other.below(u64::from(sides.max(1))))
+        .expect("a draw below a u8 fits in a u8")
+        + 1;
+    if let Some(outcome) = sink.asking.random_outcome() {
+        return Ok(u8::try_from(Into::<usize>::into(outcome)).unwrap_or(drawn));
+    }
+    let result = chance_roll(s, sink, player, sides, drawn);
+    sink.asking.note_random(index::<L>(usize::from(result)))?;
+    Ok(result)
+}
+
+/// [`roll`]'s result as chance records it, a scenario fixes it, or a save being replayed
+/// dictates it.
+fn chance_roll<L: Layout>(
+    s: &State<L>,
+    sink: &mut Sink<L>,
+    player: Seat,
+    sides: u8,
+    drawn: u8,
+) -> u8 {
+    let Some(chance) = sink.chance.as_deref_mut() else {
+        return drawn;
+    };
+    let mut result = chance.fixed.pop_front().unwrap_or(drawn);
+    if let Some(r) = &mut chance.replaying {
+        let happened = Random::Roll {
+            player,
+            sides,
+            result,
+        };
+        match r.rolls.pop_front() {
+            Some((p, d, recorded))
+                if p == player && d == sides && (1..=sides).contains(&recorded) =>
+            {
+                result = recorded;
+            }
+            recorded => chance.mismatch(
+                s,
+                recorded.map(|(player, sides, result)| Random::Roll {
+                    player,
+                    sides,
+                    result,
+                }),
+                happened,
+            ),
+        }
+    }
+    chance.happened.push(Random::Roll {
+        player,
+        sides,
+        result,
+    });
+    result
 }
 
 /// Chooses who starts a subgame, honoring the recorded choice during replay.

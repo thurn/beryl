@@ -609,6 +609,7 @@ fn discards_of<L: Layout>(
             Some(run.scene().byte_amount(count)?)
         }
         Effect::Sequence(_)
+        | Effect::RollDie(vellum_card::Roll { .. })
         | Effect::If { .. }
         | Effect::May { .. }
         | Effect::Unless { .. }

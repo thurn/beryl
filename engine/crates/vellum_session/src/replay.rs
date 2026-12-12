@@ -173,6 +173,9 @@ pub enum Entry {
     Pick { player: u8, card: String },
     /// The board as a turn began, after the entry before it.
     Checkpoint(Box<Checkpoint>),
+    /// Player `player` rolled a die with `sides` faces as the entry before it played out, and
+    /// it came up `result` ([`Random::Roll`]).
+    Roll { player: u8, sides: u8, result: u8 },
 }
 
 impl Entry {
@@ -191,6 +194,15 @@ impl Entry {
             Random::Pick { owner, card } => Entry::Pick {
                 player: owner.get(),
                 card: t.def(card).name.to_owned(),
+            },
+            Random::Roll {
+                player,
+                sides,
+                result,
+            } => Entry::Roll {
+                player: player.get(),
+                sides,
+                result,
             },
         }
     }
@@ -235,6 +247,15 @@ impl Entry {
                 let card = find_card(owner, card, "pick")?;
                 Random::Pick { owner, card }
             }
+            &Entry::Roll {
+                player,
+                sides,
+                result,
+            } => Random::Roll {
+                player: seat(player)?,
+                sides,
+                result,
+            },
             _ => return Ok(None),
         }))
     }

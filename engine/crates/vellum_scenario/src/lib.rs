@@ -156,6 +156,10 @@ pub struct Position {
     /// The coin flips since the previous action began, in order, so that an oracle can
     /// replay Vellum's seeded results with its own.
     pub flips: Vec<CoinFlip>,
+    /// The die rolls since the previous action began, in order, so that an oracle can replay
+    /// Vellum's results with its own.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rolls: Vec<DieRoll>,
     /// The permanents that became tapped since the previous action began, by name: among
     /// them the mana sources a payment tapped, which an oracle may choose differently.
     pub taps: Vec<&'static str>,
@@ -279,6 +283,16 @@ pub struct CoinFlip {
     #[serde(serialize_with = "json::seat")]
     pub player: Seat,
     pub won: bool,
+}
+
+/// A die roll (see [CR 706.2](https://yawgatog.com/resources/magic-rules/#R7062)): `player`
+/// rolled a die with `sides` faces and it came up `result`.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct DieRoll {
+    #[serde(serialize_with = "json::seat")]
+    pub player: Seat,
+    pub sides: u8,
+    pub result: u8,
 }
 
 /// A resolving effect put every card it looked at into the player's hand without a pick.

@@ -1,24 +1,26 @@
 //! Records what an oracle exporter needs about the position before each scripted action.
 
 use vellum_engine::card::{FaceIx, Purpose, Types};
+use vellum_engine::chance::Random;
 use vellum_engine::event::Event;
 use vellum_engine::state::{CastStep, Pending};
 use vellum_engine::{Choice, DecisionKind, GameTable, Layout, State, Step, view};
 
 use super::{Runner, answer};
-use crate::{CoinFlip, ManaMade, ManaTapPayment, Position};
+use crate::{CoinFlip, DieRoll, ManaMade, ManaTapPayment, Position};
 
 #[derive(Default)]
 struct PositionEvents {
     flips: Vec<CoinFlip>,
+    rolls: Vec<DieRoll>,
     taps: Vec<&'static str>,
     mana: Vec<ManaMade>,
     tap_payments: Vec<ManaTapPayment>,
 }
 
 impl<L: Layout> Runner<L> {
-    /// The coin flips, the taps and the mana made since the last position, from the recorded
-    /// events, for [`Self::describe_position`].
+    /// The coin flips, the die rolls, the taps and the mana made since the last position, from
+    /// the recorded events and outcomes, for [`Self::describe_position`].
     fn take_events(&mut self) -> PositionEvents {
         let mut events = PositionEvents::default();
         let mut taps = Vec::new();
@@ -46,6 +48,27 @@ impl<L: Layout> Runner<L> {
                 }
                 _ => {}
             }
+        }
+        if let Some(chance) = self.x.events.chance.as_deref() {
+            let happened = chance
+                .happened()
+                .get(self.outcomes_read..)
+                .unwrap_or_default();
+            self.outcomes_read = chance.happened().len();
+            events.rolls = (happened.iter())
+                .filter_map(|&outcome| match outcome {
+                    Random::Roll {
+                        player,
+                        sides,
+                        result,
+                    } => Some(DieRoll {
+                        player,
+                        sides,
+                        result,
+                    }),
+                    _ => None,
+                })
+                .collect();
         }
         // A permanent by the name it had when the previous action began, should it have left
         // the battlefield since, as a source that sacrifices itself for mana.
@@ -172,6 +195,7 @@ impl<L: Layout> Runner<L> {
             enter_as_copy: self.enter_as_copy,
             kept,
             flips: events.flips,
+            rolls: events.rolls,
             taps: events.taps,
             mana: events.mana,
             tap_payments: events.tap_payments,

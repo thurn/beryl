@@ -81,9 +81,9 @@ pub use definition::{
 };
 pub use effect::{
     Amount, Attacking, CastFace, CastTerms, Comparison, Condition, CopyChange, CopyException,
-    Drawers, Effect, ExileMatch, Found, KeywordEffect, LibraryOrder, LibraryPosition, LibraryRest,
-    Objects, PermitStatus, Players, PreventSide, Prevention, PutOnto, Recipients, Regeneration,
-    StackEffect, Stop, Taken, TargetChange, TimeOfDay,
+    DieResult, Drawers, Effect, ExileMatch, Found, KeywordEffect, LibraryOrder, LibraryPosition,
+    LibraryRest, Objects, PermitStatus, Players, PreventSide, Prevention, PutOnto, Recipients,
+    Regeneration, Roll, StackEffect, Stop, Taken, TargetChange, TimeOfDay,
 };
 pub use filter::Filter;
 pub use ids::{Seat, TurnPhase, TurnStep, Zone, ZoneSet};
@@ -109,6 +109,7 @@ pub use words::{
 pub mod prelude {
     pub use crate::backup;
     pub use crate::effect::build::*;
+    pub use crate::effect::{row, row_up};
     pub use crate::phrases::cant_gain_life;
     pub use crate::phrases::{
         amass, bolster, clash_with_an_opponent, connives, connives_n, creature_you_control,
@@ -121,9 +122,9 @@ pub mod prelude {
         Attacking, BasicLandTypes, CardDef, CastFace, CastNumber, CastTerms, CastingKind,
         CastingOption, Castings, Chosen, ChosenKind, Colors, ComboAnswer, ComboDef, ComboOutcome,
         ComboPick, ComboStep, CommanderKeyword, Comparison, Condition, CopyChange, CopyException,
-        Cost, CostAction, CostPart, CounterKind, DeckCondition, Duration, EMBALMED, ETERNALIZED,
-        Effect, ExceptIx, ExileMatch, ExtraModes, Face, FaceIx, Filter, FlavorWord, Found,
-        Governed, GrantIx, KeywordEffect, Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom,
+        Cost, CostAction, CostPart, CounterKind, DeckCondition, DieResult, Duration, EMBALMED,
+        ETERNALIZED, Effect, ExceptIx, ExileMatch, ExtraModes, Face, FaceIx, Filter, FlavorWord,
+        Found, Governed, GrantIx, KeywordEffect, Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom,
         LibraryOrder, LibraryPosition, LibraryRest, ManaChange, ManaColor, ManaCost,
         ManaRestriction, ManaSet, Measure, Modal, Mode, Modification, Named, Objects, OpeningHand,
         OptionKind, Place, PlayerDesignation, PlayerRules, Players, PreventSide, Prevention,

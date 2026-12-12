@@ -85,6 +85,8 @@ log-gained-control = { $who } gained control of { $card }
 log-coin-won = { $who } won { $card }'s coin flip
 log-coin-lost = { $who } lost { $card }'s coin flip
 log-chose = { $who } chose { $value }
+# Composed: a die a spell or ability had a player roll, as "You rolled 14 on a d20".
+log-rolled = { $who } rolled { $result } on a d{ $sides }
 
 log-lost-game = { $who } lost the game
 log-lost-game-life = { $who } lost the game at { $life } life

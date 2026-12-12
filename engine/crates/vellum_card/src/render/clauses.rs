@@ -658,6 +658,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         Effect::If { then, .. } => subject_of(then),
         Effect::Repeat { body, .. } => subject_of(body),
         Effect::SearchZones { searcher, .. } => Some(searcher),
+        Effect::RollDie(crate::Roll { player, .. }) => Some(*player),
         Effect::KeepByTypeSacrificeRest { players, .. } => Some(players),
         Effect::Choose { player, .. }
         | Effect::ChooseCards { player, .. }

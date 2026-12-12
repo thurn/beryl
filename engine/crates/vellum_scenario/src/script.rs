@@ -345,6 +345,9 @@ pub fn setup_source(scenario: &Scenario) -> String {
     if setup.seats != 2 {
         let _ = writeln!(text, "    .seats({})", setup.seats);
     }
+    if !setup.rolls.is_empty() {
+        let _ = writeln!(text, "    .rolls(&{:?})", setup.rolls);
+    }
     if setup.format != GameFormat::Constructed {
         let _ = writeln!(text, "    .format(GameFormat::{:?})", setup.format);
     }

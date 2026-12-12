@@ -584,6 +584,7 @@ fn notice_shape(notice: &Notice) -> Value {
         Notice::Chosen { player, value } => json!(["chosen", player, value]),
         Notice::Coin { player, won, .. } => json!(["coin", player, won]),
         Notice::Roll { sides, outcomes } => json!(["roll", sides, outcomes.len()]),
+        Notice::DieRoll { player, sides, .. } => json!(["dieRoll", player, sides]),
         Notice::Shuffle => json!("shuffle"),
         Notice::Rewind { .. } => json!("rewind"),
         Notice::Phase { phase } => json!(["phase", phase]),

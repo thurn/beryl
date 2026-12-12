@@ -13,7 +13,7 @@
 use vellum_card::{Amount, Effect};
 
 use crate::actions::{
-    amass, attach, coins, counter, destroy, discard, earthbend, exile, explore, fateseal,
+    amass, attach, coins, counter, destroy, dice, discard, earthbend, exile, explore, fateseal,
     manifest_dread, meld, mill, regenerate, sacrifice, scry, search, shuffle, surveil, tap,
     transform,
 };
@@ -293,6 +293,11 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::Earthbend { target, count } => earthbend::instruction(self, target, count)?,
             Effect::Subgame => subgame::instruction(self)?,
             Effect::FlipCoin(players) => coins::instruction(self, players)?,
+            Effect::RollDie(vellum_card::Roll {
+                player,
+                sides,
+                results,
+            }) => dice::instruction(self, *player, sides, results)?,
             Effect::DealDamage { to, amount } => damage::instruction(self, to, amount)?,
             Effect::GainLife { player, amount } => life::gain_instruction(self, player, amount)?,
             Effect::LoseLife { player, amount } => life::lose_instruction(self, player, amount)?,

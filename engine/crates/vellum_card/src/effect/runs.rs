@@ -24,6 +24,9 @@ impl Effect {
             Branches::Repeat { body, action, .. } => {
                 body.runs(is) || action.is_some_and(|effect| effect.runs(is))
             }
+            Branches::Table(rows) => rows
+                .iter()
+                .any(|row| row.effect.iter().any(|effect| effect.runs(is))),
             Branches::Single => false,
         }
     }

@@ -100,6 +100,7 @@ pub(super) fn instruction<L: Layout>(
             (Prompt::new(Purpose::Fight), fighters)
         }
         Effect::Sequence(_)
+        | Effect::RollDie(vellum_card::Roll { .. })
         | Effect::If { .. }
         | Effect::May { .. }
         | Effect::Unless { .. }

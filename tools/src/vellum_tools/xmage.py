@@ -2,10 +2,10 @@
 section 17.2).
 
 `vellum_scenario dump` writes every scenario with a trace: the turn, step, open decision, stack
-and coin flips each action began from, as Vellum played it. Vellum scripts decision by decision;
-XMage's `CardTestPlayerBase` scripts commands by turn and step, run on a player's priority in
-queue order, with the answers to questions in per-player queues (`addTarget`, `setChoice`). The
-trace is what places each Vellum action as XMage commands:
+and coin flips and die rolls each action began from, as Vellum played it. Vellum scripts decision
+by decision; XMage's `CardTestPlayerBase` scripts commands by turn and step, run on a player's
+priority in queue order, with the answers to questions in per-player queues (`addTarget`,
+`setChoice`). The trace is what places each Vellum action as XMage commands:
 
 - The setup's active player is playerA, and the setup's turn is XMage's turn 1, so the seats'
   draws line up. Libraries are exactly the setup's (`removeAllCardsFromLibrary`).
@@ -20,7 +20,8 @@ trace is what places each Vellum action as XMage commands:
   first passes priority (`passPriority`), or it would run before that.
 - Answers, including forced ones, are queued in order. The trace identifies entry copy
   choices directly. Card facts translate other questions that XMage asks differently.
-- Coin flips replay Vellum's results, and payments replay the sources Vellum tapped.
+- Coin flips and die rolls replay Vellum's results, and payments replay the sources Vellum
+  tapped.
 - Assertions run inside `runCode` at their position, through XMage's `assert*` family where it
   states the same fact and `VellumScenarioTest`'s helpers otherwise. The exporter skips Vellum's
   decision assertions, assertions between priority points and Tapped assertions after a payment
@@ -45,6 +46,8 @@ from .card_facts import (
 from .xmage_payment import REPEATED, Payments, cast_choices
 from .xmage_trace import (
     Combat,
+    activated_take,
+    refuse_unfinished_take,
     FORCED_ASKED,
     FORCED_CHOICES,
     FORCED_COSTS,
@@ -139,6 +142,8 @@ class Exporter:
         # hand by the one resolving.
         self.take_pending: str | None = None
         self.taking: list[str] | None = None
+        # Cards whose activated ability takes cards only on some results of a die roll.
+        self.rolled_takes: set[str] = set()
         # Picks still to come from the copy of a `Cards.takes` spell cast with casualty, which
         # XMage asks like the original's once its reflexive trigger has put the copy on the stack.
         self.copy_takes: dict[str, int] = {}
@@ -164,14 +169,6 @@ class Exporter:
 
     def opponent(self, seat: int) -> str:
         return xmage_commander.opponent(self.setup, self.player, seat)
-
-    def most_targets(self, card: str) -> int:
-        """The most targets the first targeted ability of `card` may choose."""
-        for ability in self.cards.abilities(card):
-            targets = cast(list[Json], ability.get("targets", []))
-            if targets:
-                return cast(int, targets[0]["count"])
-        return 0
 
     def turn(self, turn: int) -> int:
         return turn - self.first_turn + 1
@@ -246,6 +243,9 @@ class Exporter:
             for flip in p.flips:
                 won = "true" if flip["won"] else "false"
                 self.emit(f"setFlipCoinResult({self.player(flip['player'])}, {won});")
+            for roll in p.rolls:
+                result = roll["result"]
+                self.emit(f"setDieRollResult({self.player(roll['player'])}, {result});")
             self.reach(p.turn, p.step)
             if action["action"] != "Answer":
                 self.end_scry()
@@ -262,8 +262,7 @@ class Exporter:
         self.end_scry()
         if self.surveil is not None:
             raise Unsupported("an unfinished surveil choice")
-        if self.take_pending is not None:
-            raise Unsupported(f"{self.take_pending} putting cards into a hand unasked")
+        refuse_unfinished_take(self, trace)
         self.stop()
 
     def queue_modes(self, *, skip: bool = False) -> None:
@@ -742,6 +741,7 @@ class Exporter:
             raise Unsupported(f"{card}'s ability {how} {index}")
         self.prepare(who, p, starts=True)
         self.pay(who, p, card)
+        activated_take(self, card, how, index)
         if text.startswith("Plot"):
             self.plotted.add(card)
         # VellumScenarioTest uses the name before the tab to disambiguate shared prefixes.

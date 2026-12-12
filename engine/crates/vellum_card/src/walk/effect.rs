@@ -35,6 +35,7 @@ impl Effect {
                 // A change of color words alone makes no subtype word read otherwise.
                 Effect::ChangeText { .. }
                 | Effect::Sequence(_)
+                | Effect::RollDie(crate::Roll { .. })
                 | Effect::If { .. }
                 | Effect::May { .. }
                 | Effect::Unless { .. }
@@ -183,6 +184,7 @@ impl Effect {
             | Effect::MayPayAnyCounters { .. }
             | Effect::MayPay { .. }
             | Effect::Sequence(_)
+            | Effect::RollDie(crate::Roll { .. })
             | Effect::If { .. }
             | Effect::May { .. }
             | Effect::Unless { .. }
@@ -352,6 +354,11 @@ impl Effect {
             | Branches::ForEachObject(effect)
             | Branches::WhenFound(effect) => {
                 effect.walk(visit);
+            }
+            Branches::Table(rows) => {
+                for effect in rows.iter().flat_map(|row| row.effect) {
+                    effect.walk(visit);
+                }
             }
             Branches::Single => {
                 if let Effect::Reflexive {

@@ -526,6 +526,15 @@ fn walk(effect: &Effect, shape: &Shape, out: &mut Vec<Instruction>) {
                 walk(otherwise, shape, out);
             }
         }
+        // "Roll a d20", then the instructions of every row of its results table.
+        Effect::RollDie(vellum_card::Roll { results, .. }) => {
+            out.push(instruction("RollDie", shape));
+            for row in results {
+                for effect in row.effect {
+                    walk(effect, shape, out);
+                }
+            }
+        }
         Effect::Repeat {
             body,
             stop: vellum_card::Stop::UnlessThen { then, .. },

@@ -1,8 +1,8 @@
 //! Neighbouring values of instructions that may be done, or done again.
 
-use vellum_card::{AbilityIx, Amount, Condition, Effect, Objects, Players, Stop};
+use vellum_card::{AbilityIx, Amount, Condition, DieResult, Effect, Objects, Players, Stop};
 
-use super::{Kind, amounts, chooser, leak, objects, players};
+use super::{Kind, amounts, chooser, leak, leak_slice, objects, players};
 
 /// An [`Effect::May`]'s neighbours: the effect done without the choice, and another player to
 /// choose.
@@ -116,5 +116,35 @@ pub(super) fn reflexive(
                 carrying,
             },
         );
+    }
+}
+
+/// An [`Effect::RollDie`]'s neighbours: each boundary between two rows of its results table
+/// moved one result up or down, where both rows keep a result.
+pub(super) fn roll_die(
+    player: &'static Players,
+    sides: u8,
+    results: &'static [DieResult],
+    add: &mut impl FnMut(Kind, String, Effect),
+) {
+    for i in 1..results.len() {
+        let (below, above) = (results[i - 1], results[i]);
+        for (name, boundary) in [("up", above.low + 1), ("down", above.low - 1)] {
+            if boundary <= below.low || boundary > above.high {
+                continue;
+            }
+            let mut rows = results.to_vec();
+            rows[i - 1].high = boundary - 1;
+            rows[i].low = boundary;
+            add(
+                Kind::EffectCondition,
+                format!("row {i} starts one {name}"),
+                Effect::RollDie(vellum_card::Roll {
+                    player,
+                    sides,
+                    results: leak_slice(rows),
+                }),
+            );
+        }
     }
 }

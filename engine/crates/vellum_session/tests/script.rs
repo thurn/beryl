@@ -577,6 +577,14 @@ fn the_table_sets_and_the_stage_dwells_and_announces() {
         }),
         "announce coin you lost by #4"
     );
+    assert_eq!(
+        announce(Notice::DieRoll {
+            player: Side::YOU,
+            sides: 20,
+            result: 14
+        }),
+        "announce rolled you 14 on d20"
+    );
 }
 
 #[test]

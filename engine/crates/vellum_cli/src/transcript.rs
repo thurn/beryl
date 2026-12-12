@@ -244,6 +244,12 @@ impl Transcript {
                     player.get(),
                     if won { "wins" } else { "loses" }
                 )),
+                Event::DieRolled {
+                    player,
+                    sides,
+                    result,
+                    ..
+                } => Some(format!("P{} rolled {result} on a d{sides}", player.get())),
                 _ => None,
             };
             if let Some(line) = line {

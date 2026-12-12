@@ -519,6 +519,17 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
             won,
             source: ObjectId(source.slot.num()),
         },
+        Event::DieRolled {
+            player,
+            sides,
+            result,
+            source,
+        } => GameEvent::DieRolled {
+            player: side(player),
+            sides,
+            result,
+            source: source.map(|source| ObjectId(source.slot.num())),
+        },
         Event::Lose { player, .. } => GameEvent::Lose {
             player: side(player),
         },

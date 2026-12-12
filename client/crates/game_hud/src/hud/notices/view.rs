@@ -41,6 +41,11 @@ pub(super) fn element(input: &Inputs<'_>) -> Element {
             };
             notice_banner(&title, Some(&words.format(&result)), max_width)
         }
+        // "Rolled 14 (d20)", as a manual roll's banner says it.
+        Notice::DieRoll { sides, result, .. } => banner(Msg::hud_notices_rolled(
+            result.to_string().as_str(),
+            i64::from(*sides),
+        )),
         Notice::Roll { sides, outcomes } => {
             roll(*sides, outcomes, input.roll_seats(), words, max_width)
         }

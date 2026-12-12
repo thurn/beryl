@@ -79,6 +79,10 @@ pub struct Setup {
     pub shared: Option<SharedSetup>,
     /// Whether the game starts as day or night, or neither (CR 732.1).
     pub day_night: TimeOfDay,
+    /// The results of the game's die rolls, in order, whoever rolls and whatever the die: a
+    /// scenario fixes them as a seed fixes its coin flips, but by value. A roll past the last
+    /// is the seed's.
+    pub rolls: &'static [u8],
 }
 
 impl Setup {
@@ -494,6 +498,7 @@ impl Scenario {
                 format: GameFormat::Constructed,
                 shared: None,
                 day_night: TimeOfDay::Neither,
+                rolls: &[],
             },
             actions: &[],
             interaction: &[],
@@ -680,6 +685,13 @@ impl Scenario {
     #[must_use]
     pub const fn library(mut self, player: Seat, cards: &'static [&'static str]) -> Scenario {
         self.setup.players[self.seat(player)].library = cards;
+        self
+    }
+
+    /// The game's die rolls come up `rolls`, in order ([`Setup::rolls`]).
+    #[must_use]
+    pub const fn rolls(mut self, rolls: &'static [u8]) -> Scenario {
+        self.setup.rolls = rolls;
         self
     }
 

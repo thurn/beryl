@@ -110,6 +110,7 @@ impl Effect {
             } => is_target(objects) && modifications.iter().all(Modification::helps_target),
             Effect::Earthbend { target, .. } => is_target(target),
             Effect::Sequence(_)
+            | Effect::RollDie(crate::Roll { .. })
             | Effect::If { .. }
             | Effect::May { .. }
             | Effect::Unless { .. }

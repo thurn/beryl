@@ -1,0 +1,5 @@
+# Dice: a die roll and its results table, where the row the result falls in runs as part of the
+# same ability, one row asking which of three looked-at cards to take.
+cards = [
+    "Arcane Investigator",
+]

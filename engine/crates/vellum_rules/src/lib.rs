@@ -157,7 +157,8 @@
 //!   permanents, mutate, Class levels, solved Cases and prepared permanents (see CR 607,
 //!   see CR 610, see CR 707, see CR 702.26, see CR 702.140, see CR 717, see CR 720,
 //!   see CR 723).
-//! - [`actions`] implements keyword actions and coin flips (see CR 701, see CR 705).
+//! - [`actions`] implements keyword actions, coin flips and die rolls (see CR 701, see CR 705,
+//!   see CR 706).
 //! - [`keywords`] implements flashback (see CR 702.34).
 //! - `engine.rs` and `engine/` build decisions, advance the game and apply answers
 //!   (see CR 117). `sba.rs` checks and performs state-based actions (see CR 704).

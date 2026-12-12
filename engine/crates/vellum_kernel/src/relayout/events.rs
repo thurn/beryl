@@ -326,6 +326,17 @@ impl<L: Layout> Relayout for Event<L> {
                 won,
                 source: source.relayout(),
             },
+            &Event::DieRolled {
+                player,
+                sides,
+                result,
+                source,
+            } => Event::DieRolled {
+                player,
+                sides,
+                result,
+                source: source.map(|source| source.relayout()),
+            },
             &Event::Lose { player, cause } => Event::Lose {
                 player,
                 cause: cause.relayout(),

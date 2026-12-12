@@ -71,6 +71,7 @@ pub(super) fn snapshot_from<L: Layout>(
             .events
             .set_chance(Some(Chance::tracking_discard_candidates()));
     }
+    runner.fix_rolls(scenario);
     let failed = |action, message| Failure {
         scenario: scenario.name,
         action,
@@ -114,6 +115,63 @@ impl<L: Layout> Runner<L> {
         ]
     }
 
+    /// The number of cards in each player's hand, graveyard, exile and library as `shown`, and
+    /// how many of each name where every player knows them, for [`Self::snapshot`].
+    fn zone_counts(&self, shown: &State<L>, out: &mut Vec<Assertion>) {
+        let discard_candidates = self
+            .x
+            .events
+            .chance
+            .as_deref()
+            .and_then(Chance::discard_candidates);
+        let count = |n: usize| u8::try_from(n).unwrap_or(u8::MAX);
+        for player in shown.seated().in_seat_order() {
+            for zone in [Zone::Hand, Zone::Graveyard, Zone::Exile, Zone::Library] {
+                let cards = shown.zone(ZoneKey::Of(player, zone));
+                let names = cards.sorted(|slot| shown.name(&self.t, slot));
+                out.push(Assertion::Count {
+                    player,
+                    zone,
+                    card: None,
+                    count: count(names.len()),
+                });
+                if zone == Zone::Library {
+                    continue;
+                }
+                let shared = zone == Zone::Graveyard && shown.shares_zones();
+                for card in distinct(&names) {
+                    // A partial random discard can leave different names in hand or move
+                    // them to the graveyard or exile. The total count is still compared.
+                    if discard_candidates.is_some_and(|candidates| {
+                        if shared {
+                            shown
+                                .seated()
+                                .in_seat_order()
+                                .any(|seat| candidates.contains(&(seat, card)))
+                        } else {
+                            candidates.contains(&(player, card))
+                        }
+                    }) {
+                        continue;
+                    }
+                    // A card only its owner knows was drawn or searched for, and an oracle may
+                    // have found another.
+                    let known = |slot| shown.seated().in_seat_order().all(|p| shown.knows(p, slot));
+                    let public = cards.all(|slot| shown.name(&self.t, slot) != card || known(slot));
+                    if !public || card.is_empty() {
+                        continue;
+                    }
+                    out.push(Assertion::Count {
+                        player,
+                        zone,
+                        card: Some(card),
+                        count: count(names.iter().filter(|&&n| n == card).count()),
+                    });
+                }
+            }
+        }
+    }
+
     /// Facts about the final public position, while there is an open decision. The oracle
     /// exporters compare these at the positions their harnesses can reach. The snapshot
     /// leaves out the identity of cards drawn in secret and which mana sources paid: it counts
@@ -125,13 +183,11 @@ impl<L: Layout> Runner<L> {
             return Ok(Vec::new());
         }
         let payments_may_differ = self.payments_may_differ();
+        // Cards are counted where the open question shows them, as [`Assertion::Count`] counts
+        // them: a resolution paused at a question has moved cards that the committed state,
+        // from before it began, still has where they were.
+        let shown = vellum_engine::view(&self.s, &self.t, &mut self.x).clone();
         let s = &self.s;
-        let discard_candidates = self
-            .x
-            .events
-            .chance
-            .as_deref()
-            .and_then(Chance::discard_candidates);
         let mut out = Vec::new();
         let count = |n: usize| u8::try_from(n).unwrap_or(u8::MAX);
         if self.t.can(vellum_engine::table::Capability::DayNight) {
@@ -154,50 +210,7 @@ impl<L: Layout> Runner<L> {
                     }),
             );
         }
-        for player in s.seated().in_seat_order() {
-            for zone in [Zone::Hand, Zone::Graveyard, Zone::Exile, Zone::Library] {
-                let cards = s.zone(ZoneKey::Of(player, zone));
-                let names = cards.sorted(|slot| self.name(slot));
-                out.push(Assertion::Count {
-                    player,
-                    zone,
-                    card: None,
-                    count: count(names.len()),
-                });
-                if zone == Zone::Library {
-                    continue;
-                }
-                let shared = zone == Zone::Graveyard && s.shares_zones();
-                for card in distinct(&names) {
-                    // A partial random discard can leave different names in hand or move
-                    // them to the graveyard or exile. The total count is still compared.
-                    if discard_candidates.is_some_and(|candidates| {
-                        if shared {
-                            s.seated()
-                                .in_seat_order()
-                                .any(|seat| candidates.contains(&(seat, card)))
-                        } else {
-                            candidates.contains(&(player, card))
-                        }
-                    }) {
-                        continue;
-                    }
-                    // A card only its owner knows was drawn or searched for, and an oracle may
-                    // have found another.
-                    let known = |slot| s.seated().in_seat_order().all(|p| s.knows(p, slot));
-                    let public = cards.all(|slot| self.name(slot) != card || known(slot));
-                    if !public || card.is_empty() {
-                        continue;
-                    }
-                    out.push(Assertion::Count {
-                        player,
-                        zone,
-                        card: Some(card),
-                        count: count(names.iter().filter(|&&n| n == card).count()),
-                    });
-                }
-            }
-        }
+        self.zone_counts(&shown, &mut out);
         for player in s.seated().in_seat_order() {
             self.battlefield_facts(player, &mut out);
             if let Some(count) = self

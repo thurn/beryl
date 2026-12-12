@@ -216,6 +216,15 @@ pub enum GameEvent {
         /// The permanent whose ability flipped it.
         source: ObjectId,
     },
+    /// `player` rolled a die with `sides` faces, and it came up `result` (see
+    /// [CR 706.2](https://yawgatog.com/resources/magic-rules/#R7062)).
+    DieRolled {
+        player: Side,
+        sides: u8,
+        result: u8,
+        /// The object whose ability rolled it, if any.
+        source: Option<ObjectId>,
+    },
     Lose {
         player: Side,
     },

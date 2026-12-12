@@ -322,6 +322,7 @@ impl Ctx {
             Effect::FlipCoin(player) => {
                 vec![self.clause(player, ("flip", "flips"), |_| "a coin".to_owned())]
             }
+            Effect::RollDie(roll) => vec![self.roll_die(roll)],
             Effect::GainLife { player, amount } => {
                 vec![self.stated(player, ("gain", "gains"), |c| c.quantity(amount, "life"))]
             }

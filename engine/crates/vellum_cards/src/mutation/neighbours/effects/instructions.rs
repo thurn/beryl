@@ -73,6 +73,11 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
             add(Kind::Unless, "without the unless".to_owned(), *effect);
         }
         Effect::Repeat { player, body, stop } => flow::repeat(player, body, stop, &mut add),
+        Effect::RollDie(vellum_card::Roll {
+            player,
+            sides,
+            results,
+        }) => flow::roll_die(player, sides, results, &mut add),
         Effect::ForEachPlayer { players, effect } => flow::for_each_player(players, effect, &mut add),
         Effect::ForEachObject { objects, effect } => flow::for_each_object(objects, effect, &mut add),
         Effect::Choose {

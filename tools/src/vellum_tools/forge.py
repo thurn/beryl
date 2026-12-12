@@ -738,13 +738,19 @@ def export(
                 and steps[0]["op"] in ("cast", "activate", "play_land")
             ):
                 scenario["settle_setup_stack"] = True
-            # The dump's trace records Vellum's coin flips; the harness replays them. Without
-            # a trace, a scenario that flips a coin is unsupported.
+            # The dump's trace records Vellum's coin flips and die rolls; the harness replays
+            # them. Without a trace, a scenario that flips a coin or rolls a die is unsupported.
             if "trace" in entry:
+                positions = cast(list[JsonObject], entry["trace"])
                 scenario["flips"] = [
                     flip
-                    for position in cast(list[JsonObject], entry["trace"])
+                    for position in positions
                     for flip in cast(list[JsonObject], position["flips"])
+                ]
+                scenario["rolls"] = [
+                    roll
+                    for position in positions
+                    for roll in cast(list[JsonObject], position.get("rolls", []))
                 ]
             exported.append(scenario)
         except Unsupported as e:

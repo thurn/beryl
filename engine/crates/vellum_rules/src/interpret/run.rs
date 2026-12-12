@@ -9,7 +9,7 @@ use vellum_kernel::chosen::ChosenValue;
 use vellum_kernel::reference::Permanents;
 
 use crate::bitboard::Bitboard;
-use crate::card::Flow;
+use crate::card::{Flow, Stop};
 use crate::continuous::layers;
 use crate::fixed::Full;
 use crate::game::Game;
@@ -194,6 +194,21 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
     pub(crate) fn carry_out_after(&mut self, before: Outcome<L>, effect: &'static Effect) -> Flow {
         self.registers.outcome = before;
         self.carry_out(effect)
+    }
+
+    /// Carries out `effects` in order as though the instruction before the first had come to
+    /// `before`, and comes to the outcome of the last, or to `before` with none: a results
+    /// table's row run with the die's result ([`vellum_card::Effect::RollDie`]).
+    pub(crate) fn carry_out_sequence_after(
+        &mut self,
+        before: Outcome<L>,
+        effects: &'static [Effect],
+    ) -> Result<Outcome<L>, Stop> {
+        self.registers.outcome = before;
+        for effect in effects {
+            self.carry_out(effect)?;
+        }
+        Ok(self.registers.outcome)
     }
 
     /// Carries out `effect` for each of `players` in turn order (CR 101.4), each of them

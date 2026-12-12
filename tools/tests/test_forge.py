@@ -284,10 +284,21 @@ def test_coin_flips_come_from_the_trace() -> None:
     }
 
 
+def test_die_rolls_come_from_the_trace() -> None:
+    entries = dumped()
+    crypt = next(e for e in entries if e["card"] == "Mana Crypt")
+    trace = cast(list[Json], crypt["trace"])
+    roll = {"player": 0, "sides": 20, "result": 15}
+    trace[-1]["rolls"] = [roll]
+    scenarios, _ = forge.export(entries, card_store.STORE)
+    rolls = {str(s["card"]): s.get("rolls") for s in scenarios}
+    assert rolls["Mana Crypt"] == [roll]
+
+
 def test_without_a_trace_flips_are_unknown() -> None:
     entries = [{k: v for k, v in e.items() if k != "trace"} for e in dumped()]
     scenarios, _ = forge.export(entries, card_store.STORE)
-    assert all("flips" not in s for s in scenarios)
+    assert all("flips" not in s and "rolls" not in s for s in scenarios)
 
 
 def test_forge_advances_to_the_snapshot_after_a_silent_turn_change() -> None:

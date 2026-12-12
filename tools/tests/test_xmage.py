@@ -520,6 +520,39 @@ def test_coin_flips_replay_vellums_results() -> None:
     assert "resolveTop(2, PhaseStep.UPKEEP, playerB);" in lines
 
 
+def test_die_rolls_replay_vellums_results() -> None:
+    dump = json.loads(FIXTURE.read_text())
+    entry = next(
+        e
+        for e in dump
+        if e["name"] == "Mana Crypt's flip lost: 3 damage to its controller"
+    )
+    # A d20 that player B rolled before the action at the third position, as Vellum rolls it.
+    entry["trace"][2]["rolls"] = [{"player": 0, "sides": 20, "result": 15}]
+    faces = xmage_java.Faces.load(card_store.STORE)
+    export = xmage_export.export_one(entry, 1, faces, XMAGE_CARDS)
+    assert export.unsupported is None, export.unsupported
+    assert "setDieRollResult(playerB, 15);" in export.body
+
+
+def test_a_look_at_a_library_left_unordered_at_the_end_is_unsupported() -> None:
+    # A scenario that ends with the order of the cards for the bottom still to choose: XMage's
+    # strict mode would fail the question nothing answers.
+    dump = json.loads(FIXTURE.read_text())
+    entry = next(
+        e
+        for e in dump
+        if e["name"] == "Mana Crypt's flip lost: 3 damage to its controller"
+    )
+    entry["trace"][-1]["kind"] = "ChooseObject"
+    entry["trace"][-1]["purpose"] = "arrange"
+    faces = xmage_java.Faces.load(card_store.STORE)
+    export = xmage_export.export_one(entry, 1, faces, XMAGE_CARDS)
+    assert (
+        export.unsupported == "a look at the top of a library left unordered at the end"
+    )
+
+
 def test_upkeep_payment_granted_to_creatures_is_unsupported_in_turn_1() -> None:
     # XMage plays player A's turn 1 upkeep, where The Tabernacle at Pendrell Vale makes it
     # ask whether to pay for each creature, a choice the exporter cannot script there.

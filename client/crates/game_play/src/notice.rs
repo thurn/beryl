@@ -27,7 +27,8 @@ pub struct NoticeRun {
 /// Where a notice is shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
-    /// Across the middle of the window: the turn banner, and the banner of a roll, a shuffle,
+    /// Across the middle of the window: the turn banner, and the banner of a roll (a manual
+    /// one or a spell's or ability's), a shuffle,
     /// a rewind, a phase, a manual turn or a game's start.
     Banner,
     /// In the pill above the player's life total: what a scry did, or the end of their library
@@ -49,6 +50,7 @@ impl Place {
             Notice::Coin { .. } => Self::Coin,
             Notice::Turn { .. }
             | Notice::Roll { .. }
+            | Notice::DieRoll { .. }
             | Notice::Shuffle
             | Notice::Rewind { .. }
             | Notice::Phase { .. }

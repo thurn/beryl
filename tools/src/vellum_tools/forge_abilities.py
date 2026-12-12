@@ -7,7 +7,7 @@ import re
 from typing import cast
 
 from .card_facts import Cards, Unsupported
-from .mana_symbols import cost_text, keyword_cost, limit_prefix
+from .mana_symbols import cost_text, keyword_cost, limit_prefix, word_prefix
 
 JsonObject = dict[str, object]
 
@@ -67,6 +67,11 @@ def ability_selector(cards: Cards, card: str, how: str, index: int) -> str:
         p[len(keyword) :]
         for p in cards.paragraphs(cards.written_on(card, how))
         if p.startswith(keyword + text)
+    ] + [
+        # A flavor or ability word before the cost, as "Search the Room — {5}{U}:".
+        p[len(word) + len(" \u2014 ") :]
+        for p in cards.paragraphs(cards.written_on(card, how))
+        if not keyword and (word := word_prefix(p, text))
     ]
     if len(written) != 1:
         raise Unsupported("an activated ability not found by its cost in Oracle text")

@@ -84,6 +84,7 @@ fn play_actions<L: Layout>(mut runner: Runner<L>, scenario: &Scenario) -> Result
         action,
         message,
     };
+    runner.fix_rolls(scenario);
     for (i, &action) in scenario.actions.iter().enumerate() {
         runner.upcoming = upcoming(&scenario.actions[i..]);
         runner

@@ -365,6 +365,9 @@ pub enum Notice {
         won: bool,
         source: ObjectId,
     },
+    /// "Rolled 14 on a d20": a die a player rolled for a spell's or ability's effect, as
+    /// that spell or ability resolves.
+    DieRoll { player: Side, sides: u8, result: u8 },
     /// A manual roll. Outcomes are zero-based, with zero meaning heads on a two-sided roll.
     Roll { sides: u32, outcomes: Vec<u32> },
     /// A manual shuffle. A separate `set` carries the library's new order.

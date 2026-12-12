@@ -29,6 +29,36 @@ const fn needs_source(effect: &Effect) -> bool {
     )
 }
 
+/// Whether a results table covers each result of a `sides`-sided die once, its rows in
+/// order ([`Malformed::DieTable`]). An empty table reads the result later, so it passes.
+const fn die_table(sides: u8, results: &[crate::DieResult]) -> Result<(), Malformed> {
+    if sides == 0 {
+        return Err(Malformed::DieTable);
+    }
+    if results.is_empty() {
+        return Ok(());
+    }
+    let mut next = 1;
+    let mut i = 0;
+    while i < results.len() {
+        let row = results[i];
+        if row.low != next || row.high < row.low || (row.high > sides && row.high != u8::MAX) {
+            return Err(Malformed::DieTable);
+        }
+        // Nothing follows a row with no upper end.
+        if row.high == u8::MAX && i + 1 < results.len() {
+            return Err(Malformed::DieTable);
+        }
+        next = row.high.wrapping_add(1);
+        i += 1;
+    }
+    if results[results.len() - 1].high >= sides {
+        Ok(())
+    } else {
+        Err(Malformed::DieTable)
+    }
+}
+
 /// Whether `ability` is ward with a cost its effect can ask for ([`Malformed::WardCost`]).
 const fn ward_cost_ok(ability: &crate::Ability) -> bool {
     use crate::cost::{Chosen, CostAction, CostPart, Measure};
@@ -404,6 +434,7 @@ impl Scope<'_> {
                 }
             }
             Effect::GetEmblem { emblem, .. } => super::check_emblem(emblem),
+            Effect::RollDie(crate::Roll { sides, results, .. }) => die_table(*sides, results),
             Effect::Sequence(_)
             | Effect::If { .. }
             | Effect::May { .. }

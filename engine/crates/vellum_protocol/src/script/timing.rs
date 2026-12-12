@@ -420,14 +420,15 @@ fn motion(
     }
     // An announcement passes over the table while play goes on under it (UI Conventions,
     // Verbs, announce; Arena's cards move under its turn banner, `IEXcjBn3BXk 19:35.7`): its
-    // beat does not wait for it. A coin is waited for: what follows it is what it decided. And
-    // it has the table to itself: it is thrown only once the turn's banner has gone, so that
+    // beat does not wait for it. A coin or a die is waited for: what follows it is what it
+    // decided. And a coin has the table to itself: it is thrown only once the turn's banner has gone, so that
     // its flight is all that moves mid-table (Arena's outlasts its banner,
     // `WCknTZNbraE 17:22.13`).
     if let Act::Announce { notice } = act {
         let coin = matches!(notice, Notice::Coin { .. });
+        let decides = coin || matches!(notice, Notice::DieRoll { .. });
         return StepTiming {
-            passes: !coin,
+            passes: !decides,
             alone: coin,
             ..own
         };

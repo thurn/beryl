@@ -391,6 +391,7 @@ impl<L: Layout> Event<L> {
             | Event::TurnPlanChanged(_)
             | Event::GainControl { .. }
             | Event::CoinFlip { .. }
+            | Event::DieRolled { .. }
             | Event::Lose { .. }
             | Event::LeftGame { .. }
             | Event::Win { .. } => return None,
@@ -448,6 +449,7 @@ impl<L: Layout> Event<L> {
             | Event::TurnPlanChanged(_)
             | Event::GainControl { .. }
             | Event::CoinFlip { .. }
+            | Event::DieRolled { .. }
             | Event::Lose { .. }
             | Event::LeftGame { .. }
             | Event::Targeted { .. }

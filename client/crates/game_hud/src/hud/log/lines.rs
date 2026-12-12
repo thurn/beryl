@@ -403,6 +403,15 @@ impl Lines<'_> {
             // A word, color, type or card name a player chose, so that a player who missed the
             // announcement can still read what was chosen: a text change's two words come as
             // the word replaced, then its replacement.
+            GameEvent::DieRolled {
+                player,
+                sides,
+                result,
+                ..
+            } => {
+                let msg = Msg::log_rolled(who(*player), i64::from(*result), i64::from(*sides));
+                self.say(*player, &msg);
+            }
             GameEvent::ValueChosen { player, value } => {
                 self.say(*player, &Msg::log_chose(who(*player), value.as_str()));
             }

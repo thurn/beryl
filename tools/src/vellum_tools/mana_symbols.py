@@ -73,6 +73,21 @@ def limit_prefix(ability: Json) -> str:
     return f"{keyword} \u2014 " if keyword else ""
 
 
+#: A flavor word or ability word and its dash at the start of an Oracle paragraph, as
+#: "Search the Room — " (CR 207.2c): words without a mana symbol or colon.
+WORD_PREFIX: re.Pattern[str] = re.compile(r"[^{}:\u2014]+ \u2014 ")
+
+
+def word_prefix(paragraph: str, start: str) -> str | None:
+    """The flavor or ability word, without its dash, written before `start` at the start of
+    `paragraph`, as "Search the Room" in "Search the Room — {5}{U}: Roll a d20.", or None
+    where `paragraph` does not start so."""
+    prefix = WORD_PREFIX.match(paragraph)
+    if prefix is None or not paragraph[prefix.end() :].startswith(start):
+        return None
+    return prefix.group()[: -len(" \u2014 ")]
+
+
 def removes_counter(cost: Json) -> bool:
     """Whether a mana ability's `cost` is removing a counter from its source, with or without
     {T}, and no mana."""

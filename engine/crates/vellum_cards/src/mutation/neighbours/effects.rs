@@ -88,6 +88,27 @@ pub(super) fn effect_neighbours(
                 stop,
             });
         }
+        Effect::RollDie(vellum_card::Roll {
+            player,
+            sides,
+            results,
+        }) => {
+            for (row, result) in results.iter().enumerate() {
+                for (i, step) in result.effect.iter().enumerate() {
+                    child(step, format!("{at}, row {row} step {i}"), &|changed| {
+                        let mut steps = result.effect.to_vec();
+                        steps[i] = *changed;
+                        let mut rows = results.to_vec();
+                        rows[row].effect = leak_slice(steps);
+                        Effect::RollDie(vellum_card::Roll {
+                            player,
+                            sides,
+                            results: leak_slice(rows),
+                        })
+                    });
+                }
+            }
+        }
         _ => {}
     }
 }

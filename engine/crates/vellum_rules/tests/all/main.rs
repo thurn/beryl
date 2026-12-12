@@ -71,6 +71,7 @@ mod delayed;
 mod designations;
 mod devoid;
 mod devotion_condition;
+mod dice;
 mod dies_keywords;
 mod discard;
 mod disturb;

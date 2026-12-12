@@ -34,6 +34,7 @@ use vellum_scenario::{Action, Counters, Scenario};
 
 use crate::CARDS;
 
+mod dice;
 mod play;
 mod position;
 mod recipe;
@@ -185,16 +186,19 @@ pub(super) fn for_card_with(cards: &'static CardTable, def: &'static CardDef) ->
         return generated;
     }
     let witnesses = witnesses(def);
-    for (place, witness) in positions(def, &witnesses) {
+    for (place, witness, rolled) in dice::with_rolls(def, positions(def, &witnesses)) {
         // Playing the same actions from a witness can exercise a different ability.
         let mut seen = BTreeSet::new();
-        let start = start(def, place, witness);
+        let start = dice::rolling(&start(def, place, witness), rolled);
         let preamble = preamble(def, place);
         let prelude = witness.map_or(&[][..], |w| w.prelude);
-        let words = match witness {
+        let mut words = match witness {
             Some(w) => format!("{} {}", place.words(), w.words),
             None => place.words(),
         };
+        if let Some(result) = rolled {
+            words = format!("{words} rolling {result}");
+        }
         for (label, stimuli) in openings(cards, def, place, &start, prelude, &preamble) {
             let label = format!("{label} {words}");
             if generator.opening(place, &start, prelude, &label, &stimuli, &mut seen) {

@@ -179,15 +179,24 @@ public final class VellumForgeHarness {
 
     /**
      * Forge's random source, seeded with the scenario's seed, which can be told the next coin
-     * flip's result. Forge flips with {@code MyRandom.getRandom().nextBoolean()} right after the
-     * flipper calls heads or tails, and MyRandom wraps this source in one that draws each value
-     * from {@link #nextInt()}, a boolean from its top bit.
+     * flip's result and which rolls dice as Vellum's did. Forge flips with
+     * {@code MyRandom.getRandom().nextBoolean()} right after the flipper calls heads or tails, and
+     * rolls each die with {@code MyRandom.getRandom().nextInt(sides) + 1} in
+     * {@code RollDiceEffect}, with no question to the player before it. MyRandom wraps this source
+     * in one that draws each value from {@link #nextInt()}: a boolean from its top bit, and a
+     * bounded int from its top 31 bits as {@link Random#nextInt(int)} uses them.
      */
     static final class FlipRandom extends Random {
-        private Boolean next;
+        private static final String ROLLER = "forge.game.ability.effects.RollDiceEffect";
+        private static final StackWalker WALKER = StackWalker.getInstance();
 
-        FlipRandom(long seed) {
+        private Boolean next;
+        // Vellum's die rolls, in order, or null when the dump has no trace of them.
+        private final ArrayDeque<JsonObject> rolls;
+
+        FlipRandom(long seed, ArrayDeque<JsonObject> rolls) {
             super(seed);
+            this.rolls = rolls;
         }
 
         void force(boolean result) {
@@ -201,7 +210,47 @@ public final class VellumForgeHarness {
                 next = null;
                 return value;
             }
+            if (rolling()) {
+                return roll();
+            }
             return super.nextInt();
+        }
+
+        /**
+         * Whether Forge is rolling a die: whether RollDiceEffect itself draws this value, its die
+         * roll being the only draw it makes, rather than code it runs, such as a shuffle.
+         */
+        private static boolean rolling() {
+            return WALKER.walk(frames -> frames
+                    .map(StackWalker.StackFrame::getClassName)
+                    .filter(c -> !c.equals(FlipRandom.class.getName())
+                            && !c.startsWith("forge.util.MyRandom")
+                            && !c.equals("java.util.Random")
+                            && !c.startsWith("jdk.internal.util.random."))
+                    .findFirst()
+                    .map(ROLLER::equals)
+                    .orElse(false));
+        }
+
+        /**
+         * The value that makes {@code nextInt(sides)} come up as Vellum's next roll (CR 706.2).
+         * {@link Random#nextInt(int)} takes {@code u}, the top 31 bits, as {@code u % sides} for
+         * most dice, and as {@code (sides * u) >> 31} for a die whose sides are a power of two.
+         * A die with other sides than Vellum's comes up otherwise, which the scenario's
+         * assertions then report.
+         */
+        private int roll() {
+            if (rolls == null) {
+                throw new Unsupported("a die roll, and the dump has no trace of Vellum's rolls");
+            }
+            JsonObject roll = rolls.poll();
+            if (roll == null) {
+                throw new StepFailed("Forge rolls a die Vellum did not roll");
+            }
+            long sides = roll.get("sides").getAsLong();
+            long result = roll.get("result").getAsLong() - 1;
+            long u = (sides & (sides - 1)) == 0 ? (result << 31) / sides : result;
+            return (int) (u << 1);
         }
     }
 
@@ -251,8 +300,9 @@ public final class VellumForgeHarness {
         // The script's answer to a target requested by the opening stack, if any.
         int setupTarget;
 
-        // Vellum's coin flips, in order, and the random source that replays them.
+        // Vellum's coin flips and die rolls, in order, and the random source that replays them.
         final java.util.ArrayDeque<JsonObject> flips = new java.util.ArrayDeque<>();
+        final java.util.ArrayDeque<JsonObject> rolls = new java.util.ArrayDeque<>();
         FlipRandom random;
         // The keyword cost (offspring) of the spell being cast, which Forge asks about as it casts.
         String keywordCost;
@@ -289,11 +339,16 @@ public final class VellumForgeHarness {
             result.addProperty("name", scenario.get("name").getAsString());
             try {
                 game = newGame();
-                random = new FlipRandom(scenario.get("seed").getAsLong());
+                random = new FlipRandom(scenario.get("seed").getAsLong(), scenario.has("rolls") ? rolls : null);
                 MyRandom.setRandom(random);
                 if (scenario.has("flips")) {
                     for (JsonElement flip : scenario.getAsJsonArray("flips")) {
                         flips.add(flip.getAsJsonObject());
+                    }
+                }
+                if (scenario.has("rolls")) {
+                    for (JsonElement roll : scenario.getAsJsonArray("rolls")) {
+                        rolls.add(roll.getAsJsonObject());
                     }
                 }
                 Setup setup = new Setup();

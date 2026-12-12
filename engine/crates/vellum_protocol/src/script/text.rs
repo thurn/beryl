@@ -473,6 +473,11 @@ impl Display for Notice {
                 sides,
                 ref outcomes,
             } => write!(f, "roll d{sides} {outcomes:?}"),
+            Notice::DieRoll {
+                player,
+                sides,
+                result,
+            } => write!(f, "rolled {} {result} on d{sides}", wire(player)),
             Notice::Shuffle => f.write_str("shuffle"),
             Notice::Rewind { to } => write!(f, "rewind {to}"),
             Notice::Phase { phase } => write!(f, "phase {}", wire(phase)),

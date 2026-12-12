@@ -6,6 +6,17 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A die roll whose result row asked a question rolled again.** While writing
+  die rolls, a roll of 15 for Arcane Investigator paused to ask which of three
+  cards to keep, and could then run the row for a different result. A resolution
+  that pauses for a question runs its effect again from the start after the
+  answer, so the roll drew a fresh number and a save recorded two rolls.
+  `vellum_kernel::chance::roll` now notes its result in the paused resolution's
+  record and a later run reads it back, as a random pick and a coin flip do, so
+  the roll is drawn and recorded once. The guards are
+  `dice::a_row_that_asks_is_asked_once_and_rolls_once` and
+  `dice::a_recorded_roll_replays` in `vellum_rules`' tests.
+
 - **Search answered a paused random pick as if it were another card.** A
   four-seat Commander game aborted with "entered unreachable code: mode" in
   `modal::answer` inside the hidden-information search. Crabomination's trigger
@@ -70,8 +81,9 @@ fixed in the same session. Newest first.
   that ability. Prevention: the checked shift. No test builds a stack of 65
   entries, because only a `Large` game can hold one and no deck produces it.
 
-- **Client tickets that changed a desktop profile could land only on a Mac.**
-  A Linux worker finished a Commander desktop layout change to
+- **Client tickets that changed a desktop profile could land only on a Mac.** A
+  Linux worker finished a Commander desktop layout change to
+
 - **Client tickets that changed a desktop profile could land only on a Mac.** A
   Linux worker finished a Commander desktop layout change to
   `data/client/profiles/desktop.json`, and its landing gate ended incomplete,

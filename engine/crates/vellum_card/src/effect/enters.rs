@@ -100,6 +100,7 @@ impl Effect {
                     && !requires_basic(filter)
             }
             Effect::Sequence(_)
+            | Effect::RollDie(crate::Roll { .. })
             | Effect::If { .. }
             | Effect::May { .. }
             | Effect::Unless { .. }

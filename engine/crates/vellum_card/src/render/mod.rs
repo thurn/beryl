@@ -39,6 +39,7 @@ mod counter_triggers;
 pub use costs::{counter_payment, render_cost, render_cost_permanents};
 mod designations;
 mod devotion;
+mod dice;
 mod each_player;
 mod effects;
 mod filters;

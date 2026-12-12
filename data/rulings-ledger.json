@@ -532,6 +532,63 @@
       "covered": "Condition::Monstrous"
     }
   ],
+  "Arcane Investigator": [
+    {
+      "published_at": "2021-07-23",
+      "hash": "4627b7a4db2b",
+      "scenario": [
+        "Arcane Investigator draws on a 9 and looks at three on a 10"
+      ]
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "0a1cc9fd40fd",
+      "scenario": [
+        "Arcane Investigator draws on a 9 and looks at three on a 10",
+        "A d20 runs the row its result falls in"
+      ]
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "707ca0eabbc6",
+      "covered": "Effect::RollDie"
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "d9d7955e745b",
+      "untestable": "Arcane Investigator's table has no \"roll again\" row, and no implemented card has one"
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "4cbf3ce823a8",
+      "untestable": "no implemented card modifies a die roll, so the natural result is always the result"
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "925e0861a158",
+      "untestable": "Vellum plays no Planechase games, so there is no planar die"
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "27aa450bd876",
+      "untestable": "a tournament rule about physical dice, outside the game's rules"
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "585b3ce08e51",
+      "untestable": "Arcane Investigator's ability has no target, so nothing is chosen before the roll"
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "07ab41abba69",
+      "covered": "Effect::RollDie"
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "88b2938b1978",
+      "untestable": "no implemented card replaces a roll with rolling extra dice"
+    }
+  ],
   "Arcane Proxy": [
     {
       "published_at": "2022-10-14",

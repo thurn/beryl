@@ -33,6 +33,7 @@ mod amount;
 mod asks;
 pub mod build;
 mod condition;
+mod dice;
 mod draws;
 mod enters;
 mod instruction;
@@ -47,6 +48,7 @@ mod traversal;
 
 pub use amount::Amount;
 pub use condition::{Comparison, Condition};
+pub use dice::{DieResult, Roll, row, row_up};
 pub use draws::Drawers;
 pub use instruction::Effect;
 pub use keyword::KeywordEffect;

@@ -37,6 +37,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         // Changing a target moves nothing.
         Effect::OnStack(crate::StackEffect::ChangeTargets { .. })
         | Effect::Sequence(_)
+        | Effect::RollDie(crate::Roll { .. })
         | Effect::If { .. }
         | Effect::May { .. }
         | Effect::Unless { .. }

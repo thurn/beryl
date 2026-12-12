@@ -458,6 +458,20 @@ impl Scope<'_> {
         Ok(scope.moved)
     }
 
+    /// A results table: what whichever row runs may have moved, with what was moved before it.
+    const fn table(self, rows: &[crate::DieResult]) -> Result<Moved, Malformed> {
+        let mut moved = self.moved;
+        let mut row = 0;
+        while row < rows.len() {
+            match self.effects(rows[row].effect) {
+                Ok(row_moved) => moved = moved.or(row_moved),
+                Err(malformed) => return Err(malformed),
+            }
+            row += 1;
+        }
+        Ok(moved)
+    }
+
     /// An instruction: itself, and then the instructions it holds. What it may have moved
     /// by its end, with what was moved before it.
     const fn effect(self, effect: &Effect) -> Result<Moved, Malformed> {
@@ -552,6 +566,9 @@ impl Scope<'_> {
                     after.effect(body)
                 }
             }
+            // Each row is read after what the instructions before the roll moved, and the
+            // answer is what any one of them may have moved.
+            Branches::Table(rows) => self.table(rows),
             Branches::Single => Ok(match moved_by(effect) {
                 Some(objects) => self.moved.with(objects),
                 None => self.moved,

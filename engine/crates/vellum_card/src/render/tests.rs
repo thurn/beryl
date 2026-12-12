@@ -10,6 +10,7 @@ mod commander;
 mod countdowns;
 mod creature_types;
 mod designations;
+mod dice;
 mod dies_keywords;
 mod draws;
 mod dungeons;

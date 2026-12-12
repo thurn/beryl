@@ -37,6 +37,16 @@ impl Effect {
                 }
                 false
             }
+            Effect::RollDie(crate::Roll { results, .. }) => {
+                let mut row = 0;
+                while row < results.len() {
+                    if Effect::Sequence(results[row].effect).takes(target, how) {
+                        return true;
+                    }
+                    row += 1;
+                }
+                false
+            }
             Effect::If {
                 then, otherwise, ..
             } => {

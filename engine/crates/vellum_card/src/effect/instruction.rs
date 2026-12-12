@@ -794,4 +794,6 @@ pub enum Effect {
     /// "The Ring tempts [players]" (see CR 701.54a): each levels up The Ring emblem and chooses
     /// a Ring-bearer. Enraged Huorn, Call of the Ring, Dúnedain Rangers and Sméagol.
     RingTempts(Players),
+    /// "Roll a d[sides]." and its results table, one ability (see CR 706): [`super::dice`].
+    RollDie(super::Roll),
 }

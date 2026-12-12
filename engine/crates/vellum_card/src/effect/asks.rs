@@ -96,6 +96,17 @@ impl Effect {
                     }
             }
             Effect::ExileUntil { when_found, .. } => when_found.asks(),
+            // The roll itself asks nothing: chance decides it (see CR 706.1a).
+            Effect::RollDie(crate::Roll { results, .. }) => {
+                let mut row = 0;
+                while row < results.len() {
+                    if Effect::Sequence(results[row].effect).asks() {
+                        return true;
+                    }
+                    row += 1;
+                }
+                false
+            }
             // The copies' new targets are chosen as they are made (CR 707.10c).
             Effect::CopySpell { new_targets, .. } => new_targets,
             // A source of the controller's choice is chosen as the shield begins.
@@ -222,6 +233,7 @@ impl Effect {
             | Effect::KeepByTypeSacrificeRest { .. }
             | Effect::SacrificeChosen { .. }
             | Effect::Sequence(_)
+            | Effect::RollDie(crate::Roll { .. })
             | Effect::If { .. }
             | Effect::May { .. }
             | Effect::Unless { .. }

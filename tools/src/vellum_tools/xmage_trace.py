@@ -77,6 +77,8 @@ class Position:
     kept: Json | None = None
     # The mana permanents and spells made, in order: `source`, `color` and `restricted`.
     mana: list[Json] = field(default_factory=list)
+    # The die rolls since the previous action began, in order: `player`, `sides` and `result`.
+    rolls: list[Json] = field(default_factory=list)
     # The cards in each seat's graveyard before the cast.
     graveyard_cards: list[int] | None = None
     # The open decision chooses what an entering permanent copies.
@@ -228,6 +230,7 @@ class Position:
             purpose=cast("str | None", t.get("purpose")),
             stack=cast(list[Json], t["stack"]),
             flips=cast(list[Json], t["flips"]),
+            rolls=cast(list[Json], t.get("rolls", [])),
             taps=cast(list[str], t["taps"]),
             mana=cast(list[Json], t.get("mana", [])),
             forced=[
@@ -737,3 +740,28 @@ def resolved_above(
         return []
     spells = sum(1 for item in p.stack if item["spell"])
     return [f"waitStack({at}, {who}, {spells}, {len(p.stack) - spells});"]
+
+
+def activated_take(exporter: Exporter, card: str, how: str, index: int) -> None:
+    """Queues the picks of an activated ability that takes cards for a hand from a look at the
+    top of a library as `take` queues a spell's. Where a die roll decides whether it looks at
+    all, a scenario may end with no pick made, as XMage's game would too."""
+    ability = exporter.cards.ability(card, how, index)
+    instructions = cast(list[Json], (ability or {}).get("instructions", []))
+    dig = next((i for i in instructions if i["kind"] == "Dig"), None)
+    if dig is None or dig.get("top") or not isinstance(dig.get("take"), int):
+        return
+    exporter.take_pending = card
+    if any(i["kind"] == "RollDie" for i in instructions):
+        exporter.rolled_takes.add(card)
+
+
+def refuse_unfinished_take(exporter: Exporter, trace: list[Position]) -> None:
+    """Refuses a scenario that ends with a look at the top of a library unfinished: XMage
+    would still ask the hand pick, or the order of the rest on the bottom, and its strict
+    mode fails a question nothing answers. A die roll can skip the look altogether."""
+    if exporter.take_pending not in (None, *exporter.rolled_takes):
+        raise Unsupported(f"{exporter.take_pending} putting cards into a hand unasked")
+    last = trace[-1] if trace else None
+    if last is not None and last.kind == "ChooseObject" and last.purpose == "arrange":
+        raise Unsupported("a look at the top of a library left unordered at the end")

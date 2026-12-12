@@ -446,6 +446,20 @@ pub enum Event<L: Layout = Small> {
     RingTempted {
         player: Seat,
     },
+    /// `player` rolled a die with `sides` faces and it came up `result` (see [CR 706.2]): "After the
+    /// roll, the number indicated on the top face of the die before any modifiers is the natural
+    /// result." No modifier exists yet, so `result` is the natural result. `source` is the
+    /// object whose ability rolled it, if any. No trigger reads it: the log, the protocol and
+    /// the session's notice do. Appended after the others, so that adding it renumbered none of
+    /// them in a hash.
+    ///
+    /// [CR 706.2]: https://yawgatog.com/resources/magic-rules/#R7062
+    DieRolled {
+        player: Seat,
+        sides: u8,
+        result: u8,
+        source: Option<ObjectRef<L>>,
+    },
 }
 
 impl Copy for Event<Small> {}
