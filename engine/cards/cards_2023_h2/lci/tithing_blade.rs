@@ -74,11 +74,7 @@ pub mod scenarios {
         Scenario::new("Consuming Sepulcher drains each opponent at its controller's upkeep")
             .at(2, P1, TurnStep::End)
             .permanents(P0, &[Permanent::new(BLADE).transformed()])
-            .actions(&[
-                advance_to(3, TurnStep::Draw),
-                ME.life(21),
-                THEM.life(19),
-            ]),
+            .actions(&[advance_to(3, TurnStep::Draw), ME.life(21), THEM.life(19)]),
         // The costs were paid, so Stifle leaves both cards in exile.
         Scenario::new("Countering Tithing Blade's craft leaves it and its material in exile")
             .at(1, P0, TurnStep::PrecombatMain)

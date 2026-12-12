@@ -1,7 +1,5 @@
-//! Craft's keyword line ([CR 702.167a]): "Craft with creature {4}{B}", with the reminder text
-//! Oracle prints after it.
-//!
-//! [CR 702.167a]: https://yawgatog.com/resources/magic-rules/#R702167a
+//! Craft's keyword line, as Tithing Blade's "Craft with creature {4}{B}", with the reminder
+//! text Oracle prints after it.
 
 use super::{Ability, Ctx, Kind, Measure, capitalized, mana_text};
 use crate::render::words::{counted, number};

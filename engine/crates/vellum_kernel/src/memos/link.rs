@@ -262,9 +262,14 @@ impl<L: Layout> crate::state::State<L> {
         if self.memos.kinds.0 & Kinds::EXILED_WITH == 0 {
             return None;
         }
-        self.memos(card).iter().find_map(|memo| match memo {
-            Memo::ExiledWith(link) if link.slot == card => Some(link),
-            _ => None,
+        self.memos(card).iter().find_map(|memo| {
+            if let Memo::ExiledWith(link) = memo
+                && link.slot == card
+            {
+                Some(link)
+            } else {
+                None
+            }
         })
     }
 

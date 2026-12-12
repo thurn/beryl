@@ -297,7 +297,7 @@ fn countering_craft_leaves_both_exiled() {
     let d = g.current();
     g.choose(index_of(&d, Opt::Pass).expect("priority offers passing"));
     g.pick(super::cast::cast(stifle));
-    while g.s.stack().len() > 0 {
+    while !g.s.stack().is_empty() {
         g.pass_both();
     }
     assert_eq!(zone(&g, crafter), Zone::Exile);
