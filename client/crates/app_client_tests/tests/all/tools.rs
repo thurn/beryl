@@ -4,7 +4,7 @@
 use super::amethyst::home;
 use app_client::Input;
 use app_client::command::Request;
-use app_client::driver::Page;
+use app_client::driver::{Duration, Page};
 use app_client::stories::Source;
 use app_screens::screens::{Screen, start};
 use kit_ui::element::Action;
@@ -24,6 +24,31 @@ fn pad(page: &mut Page, button: PadButton) {
     page.pad(PadEvent::Down(button));
     page.pad(PadEvent::Up(button));
     page.still();
+}
+
+#[test]
+fn changing_the_public_screen_retains_the_panel_and_the_departing_rows() {
+    let mut page = directory();
+    page.give_input(Input::Recordings(vec!["sample".to_owned()]));
+    page.still();
+    let panel = page.frame().menu_faces[0].id;
+    page.press("button \"Testing\"");
+    page.step(Duration::from_millis(75));
+    let frame = page.frame();
+    assert_eq!(frame.menu_faces[0].id, panel);
+    assert!(frame.menu_light.is_some());
+    let old = frame
+        .resolved
+        .iter()
+        .find(|node| frame.name(node.name) == "Export Bug Reports")
+        .unwrap();
+    assert!(!old.interactive && old.opacity > 0.0 && old.opacity < 1.0);
+    page.find("region \"testing\"");
+    page.still();
+    page.press("button \"Back\"");
+    page.still();
+    assert_eq!(page.frame().menu_faces[0].id, panel);
+    page.find("region \"start\"");
 }
 
 #[test]

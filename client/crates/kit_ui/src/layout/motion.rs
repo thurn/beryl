@@ -414,6 +414,13 @@ impl Layer {
             return;
         }
         let mut old = self.screen.take();
+        // Gallery and Testing have their own region names. Reconcile the
+        // shared panel under the new name so the old rows can finish fading.
+        if let Some(root) = &mut old
+            && root.element.role == screen.role
+        {
+            root.element.name.clone_from(&screen.name);
+        }
         if let Some(node) = old.as_mut().and_then(panel) {
             let fade = Presence::fade(crate::widgets::screen::screen_timing(100.0));
             for mut child in std::mem::take(&mut node.children) {

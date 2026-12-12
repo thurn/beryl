@@ -287,7 +287,8 @@ impl features::Features {
     ) {
         let live = !reporting || self.bug().card();
         if let Some(menu) = &mut self.menu {
-            if (matches!(self.screen, Screen::Start | Screen::Lobby)
+            if (self.screen == menu.page.screen()
+                || self.screen == Screen::Lobby
                 || self.sheet == Some(Sheet::Analytics))
                 && !self.background.unfocused
                 && !self.background.suspended

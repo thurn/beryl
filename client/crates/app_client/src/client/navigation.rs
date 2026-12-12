@@ -278,6 +278,7 @@ impl Client {
         // A host that does not call `prepare` settles a frame late.
         self.settle_navigation();
         let open = self.features.layer_open;
+        let menu = self.menu_location().is_some();
         let nav = &mut self.features.navigation;
         // A focus the layer took by itself, from Tab or a press on a field.
         let layer_focus = self.layer.focused();
@@ -322,12 +323,7 @@ impl Client {
         }
         // The menu already restored its scoped focus in the retained layer.
         // The table's saved focus must not override it as a sheet closes.
-        if self.features.menu.is_some()
-            && matches!(
-                self.features.screen,
-                app_screens::screens::Screen::Start | app_screens::screens::Screen::Lobby
-            )
-        {
+        if menu {
             if layer_focus.is_none() {
                 nav.focus = None;
             }
