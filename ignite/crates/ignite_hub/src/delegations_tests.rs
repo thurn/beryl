@@ -42,7 +42,7 @@ fn a_machine_that_runs_the_delegate_takes_it_and_its_session_reads_the_result_on
         session("cse_bbbbbbbbbbbbbbbbbbbb"),
     );
     let id = hub
-        .submit(&ticket(), &a, &request("video"), at(0.0))
+        .submit(&ticket(), &a, &request("video"), &[], at(0.0))
         .unwrap();
     assert_eq!(hub.take(&names(&["other"]), "mac", at(1.0)), None);
     let job = hub.take(&names(&["video"]), "mac", at(1.0)).unwrap();
@@ -80,7 +80,7 @@ fn a_read_waiting_for_a_result_returns_when_it_arrives() {
     let hub = Arc::new(Delegations::default());
     let a = session("cse_aaaaaaaaaaaaaaaaaaaa");
     let id = hub
-        .submit(&ticket(), &a, &request("video"), at(0.0))
+        .submit(&ticket(), &a, &request("video"), &[], at(0.0))
         .unwrap();
     hub.take(&names(&["video"]), "mac", at(1.0)).unwrap();
     let sender = {
@@ -105,8 +105,10 @@ fn a_read_waiting_for_a_result_returns_when_it_arrives() {
 fn a_command_nobody_takes_or_finishes_fails_with_the_reason() {
     let hub = Delegations::default();
     let a = session("cse_aaaaaaaaaaaaaaaaaaaa");
+    // A machine that serves `video` asked once, then took nothing.
+    hub.note_ask(&names(&["video"]), "mac", at(0.0));
     let queued = hub
-        .submit(&ticket(), &a, &request("video"), at(0.0))
+        .submit(&ticket(), &a, &request("video"), &[], at(0.0))
         .unwrap();
     let error = result_of(hub.read(&queued, &a, Duration::ZERO, at(QUEUED_FOR_S)))
         .error
@@ -117,7 +119,7 @@ fn a_command_nobody_takes_or_finishes_fails_with_the_reason() {
     );
 
     let running = hub
-        .submit(&ticket(), &a, &request("video"), at(100.0))
+        .submit(&ticket(), &a, &request("video"), &[], at(100.0))
         .unwrap();
     hub.take(&names(&["video"]), "mac", at(100.0)).unwrap();
     let late = at(100.0 + RUNNING_FOR_S);
@@ -132,24 +134,24 @@ fn requests_past_a_sessions_limit_or_malformed_are_refused() {
     let hub = Delegations::default();
     let a = session("cse_aaaaaaaaaaaaaaaaaaaa");
     for _ in 0..MAX_PENDING_PER_SESSION {
-        hub.submit(&ticket(), &a, &request("video"), at(0.0))
+        hub.submit(&ticket(), &a, &request("video"), &[], at(0.0))
             .unwrap();
     }
     assert!(matches!(
-        hub.submit(&ticket(), &a, &request("video"), at(0.0)),
+        hub.submit(&ticket(), &a, &request("video"), &[], at(0.0)),
         Err(Refused::Busy(_))
     ));
     let b = session("cse_bbbbbbbbbbbbbbbbbbbb");
-    hub.submit(&ticket(), &b, &request("video"), at(0.0))
+    hub.submit(&ticket(), &b, &request("video"), &[], at(0.0))
         .unwrap();
     assert!(matches!(
-        hub.submit(&ticket(), &b, &request("Video!"), at(0.0)),
+        hub.submit(&ticket(), &b, &request("Video!"), &[], at(0.0)),
         Err(Refused::Invalid(_))
     ));
     let mut long = request("video");
     long.args.push("x".repeat(MAX_DELEGATE_ARG_BYTES + 1));
     assert!(matches!(
-        hub.submit(&ticket(), &b, &long, at(0.0)),
+        hub.submit(&ticket(), &b, &long, &[], at(0.0)),
         Err(Refused::Invalid(_))
     ));
 }
@@ -165,4 +167,47 @@ fn listeners_of_one_database_share_the_commands() {
         &Delegations::for_database(path),
         &Delegations::for_database(Path::new("/nonexistent/other/hub.db"))
     ));
+}
+
+fn daemon(name: &str, version: &str) -> Daemon {
+    Daemon {
+        name: name.to_owned(),
+        version: version.to_owned(),
+    }
+}
+
+#[test]
+fn a_delegate_no_running_daemon_serves_is_refused_at_once_naming_their_versions() {
+    let hub = Delegations::default();
+    let a = session("cse_aaaaaaaaaaaaaaaaaaaa");
+    let daemons = [daemon("mac", "0be0f08cd"), daemon("mac2", "0be0f08cd")];
+    // Two fake daemons: `mac` asks for `video` only, and `mac2` serves nothing.
+    hub.note_ask(&names(&["video"]), "mac", at(0.0));
+    let later = at(LISTEN_FOR_S + 1.0);
+
+    let refused = hub.submit(&ticket(), &a, &request("efficiency"), &daemons, later);
+    let Err(Refused::Unserved(message)) = refused else {
+        panic!("expected a refusal, got {refused:?}");
+    };
+    assert!(message.contains("`efficiency` delegate yet"), "{message}");
+    assert!(message.contains("0be0f08cd (mac), 0be0f08cd (mac2)"), "{message}");
+    assert!(message.contains("without adding `needs:fleet`"), "{message}");
+
+    let id = hub
+        .submit(&ticket(), &a, &request("video"), &daemons, later)
+        .unwrap();
+    assert!(hub.take(&names(&["video"]), "mac", later).is_some());
+    assert!(matches!(
+        hub.read(&id, &a, Duration::ZERO, later),
+        Read::Pending(_)
+    ));
+}
+
+#[test]
+fn a_hub_that_just_started_does_not_count_a_delegate_as_unserved() {
+    let hub = Delegations::default();
+    let a = session("cse_aaaaaaaaaaaaaaaaaaaa");
+    // Nobody has asked yet, but the hub has only just started listening.
+    hub.submit(&ticket(), &a, &request("video"), &[], at(0.0))
+        .unwrap();
 }

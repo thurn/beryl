@@ -31,6 +31,10 @@ pub const TOKEN_RATE: u32 = 120;
 /// The window the rates count requests in.
 const RATE_WINDOW_MS: i64 = 60_000;
 
+/// A machine whose daemon reported to the hub within this many seconds counts as running when a
+/// refused delegate request lists the versions the daemons run.
+const DAEMON_SEEN_WITHIN_S: f64 = 600.0;
+
 /// The cloud listener's own state.
 pub(super) struct CloudState {
     rates: RateLimit,
@@ -53,6 +57,24 @@ impl CloudState {
             target,
         }
     }
+}
+
+/// The daemons a refused delegate request names (see [`DAEMON_SEEN_WITHIN_S`]), then returns the
+/// connection. The delegation routes keep their state in memory, and a read may wait for a
+/// result, so the connection must go back first; only a submitted request needs the database.
+fn daemons_then_give_back(
+    shared: &Shared,
+    conn: rusqlite::Connection,
+    kind: CloudRouteKind,
+    now: Timestamp,
+) -> Vec<crate::delegations::Daemon> {
+    let daemons = if kind == CloudRouteKind::SubmitDelegation {
+        crate::routes::versions::running_daemons(&conn, now, DAEMON_SEEN_WITHIN_S)
+    } else {
+        Vec::new()
+    };
+    shared.give_back(conn);
+    daemons
 }
 
 pub(super) fn respond(
@@ -94,9 +116,7 @@ pub(super) fn respond(
             CloudRouteKind::SubmitDelegation | CloudRouteKind::ReadDelegation
         )
     {
-        // These routes keep their state in memory, and a read may wait for a result, so the
-        // connection goes back first.
-        shared.give_back(conn);
+        let daemons = daemons_then_give_back(shared, conn, route.kind, now);
         let limit = cloud::cloud_delegation::MAX_REQUEST_BODY;
         let mut body = Vec::new();
         let read = http.as_reader().take(limit + 1).read_to_end(&mut body);
@@ -106,8 +126,12 @@ pub(super) fn respond(
         let query = super::parse_query(query);
         let rest = cloud::rest_of(path);
         let delegations = &shared.delegations;
+        let asker = cloud::cloud_delegation::Asker {
+            grant,
+            daemons: &daemons,
+        };
         let response =
-            cloud::cloud_delegation::cloud(delegations, grant, &method, rest, &query, &body, now);
+            cloud::cloud_delegation::cloud(delegations, &asker, &method, rest, &query, &body, now);
         if method != "GET" {
             crate::routes::feed::notify();
         }

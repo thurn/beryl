@@ -17,7 +17,7 @@ use ignite_core::time::Timestamp;
 use ignite_store::hub::cloud_tokens::Grant;
 
 use super::{failure, unknown};
-use crate::delegations::{Delegations, NotTaken, Read, Refused};
+use crate::delegations::{Daemon, Delegations, NotTaken, Read, Refused};
 use crate::routes::{Request, Response};
 
 /// The largest request body of a delegated command: its name and arguments.
@@ -28,10 +28,16 @@ pub fn is_delegation(path: &str) -> bool {
     path == DELEGATIONS_ROUTE || path.starts_with("/delegations/")
 }
 
+/// The session that made a request, and the daemons that have reported to the hub lately.
+pub struct Asker<'a> {
+    pub grant: &'a Grant,
+    pub daemons: &'a [Daemon],
+}
+
 /// `POST /cloud/v1/delegations` and `GET /cloud/v1/delegations/<id>?wait=<seconds>`.
 pub fn cloud(
     delegations: &Delegations,
-    grant: &Grant,
+    asker: &Asker,
     method: &str,
     path: &str,
     query: &[(String, String)],
@@ -43,10 +49,12 @@ pub fn cloud(
             let Ok(request) = serde_json::from_slice::<DelegationRequest>(body) else {
                 return failure(400, "the body must be a delegation request");
             };
-            match delegations.submit(&grant.ticket, &grant.session, &request, now) {
+            let (grant, daemons) = (asker.grant, asker.daemons);
+            match delegations.submit(&grant.ticket, &grant.session, &request, daemons, now) {
                 Ok(id) => Response::json(200, &json!(DelegationQueued { id })),
                 Err(Refused::Invalid(message)) => failure(400, &message),
                 Err(Refused::Busy(message)) => failure(429, &message),
+                Err(Refused::Unserved(message)) => failure(409, &message),
             }
         }
         "GET" => {
@@ -58,7 +66,7 @@ pub fn cloud(
                 .unwrap_or(0)
                 .min(MAX_WAIT_S);
             let wait = Duration::from_secs(u64::from(wait));
-            match delegations.read(id, &grant.session, wait, now) {
+            match delegations.read(id, &asker.grant.session, wait, now) {
                 Read::Unknown => failure(404, "no delegated command of this session has this id"),
                 Read::Pending(pending) => Response::json(202, &json!(pending)),
                 Read::Done(body) => Response {
@@ -86,7 +94,10 @@ pub fn private(delegations: &Delegations, request: &Request, now: Timestamp) -> 
     let machine = writer.machine.as_str();
     Some(match (request.method.as_str(), request.path.as_str()) {
         ("POST", NEXT_ROUTE) => match serde_json::from_slice::<DelegationAsk>(&request.body) {
-            Ok(ask) => Response::json(200, &json!(delegations.take(&ask.names, machine, now))),
+            Ok(ask) => {
+                delegations.note_ask(&ask.names, machine, now);
+                Response::json(200, &json!(delegations.take(&ask.names, machine, now)))
+            }
             Err(error) => failure(400, &format!("invalid ask: {error}")),
         },
         ("PUT", path) => {

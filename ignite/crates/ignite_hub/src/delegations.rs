@@ -42,6 +42,16 @@ pub const RUNNING_FOR_S: f64 = 300.0;
 /// How long a result is kept for its session to read.
 pub const KEPT_FOR_S: f64 = 600.0;
 
+/// How long a machine counts as serving a delegate after it last asked for one. A machine that
+/// runs a command asks again only when the command ends, so this is longer than
+/// [`RUNNING_FOR_S`].
+pub const SERVED_FOR_S: f64 = RUNNING_FOR_S + 30.0;
+
+/// How long the hub must have been in contact with machines before it concludes that none
+/// serves a delegate. A hub that just started has heard no machine ask yet, and they ask every
+/// few seconds.
+pub const LISTEN_FOR_S: f64 = 15.0;
+
 /// The commands of every hub database open in this process, by the database's path.
 static BY_DATABASE: LazyLock<Mutex<HashMap<PathBuf, Arc<Delegations>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -58,6 +68,23 @@ pub struct Delegations {
 struct State {
     jobs: BTreeMap<String, Job>,
     next: u64,
+    /// The delegates each machine last said it serves, by machine name.
+    served: BTreeMap<String, Served>,
+    /// When the hub first handled a delegated command or a machine's ask.
+    listening_since: Option<Timestamp>,
+}
+
+struct Served {
+    names: Vec<String>,
+    at: Timestamp,
+}
+
+/// A fleet machine's daemon, as the hub's last heartbeat from it reported.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Daemon {
+    pub name: String,
+    /// The Ignite commit it runs.
+    pub version: String,
 }
 
 struct Job {
@@ -82,6 +109,8 @@ pub enum Refused {
     Invalid(String),
     /// The session or the hub has too many commands in flight (429).
     Busy(String),
+    /// No running daemon serves the delegate (409).
+    Unserved(String),
 }
 
 /// Why the hub would not take a result.
@@ -112,12 +141,29 @@ impl Delegations {
             .clone()
     }
 
-    /// Queues `request` from `session`, which works `ticket`, and returns its id.
+    /// Records that `machine` serves the delegates `names`. The
+    /// machines ask every few seconds, so this is what the hub knows of who serves what.
+    pub fn note_ask(&self, names: &[String], machine: &str, now: Timestamp) {
+        let mut state = lock(&self.state);
+        state.listening_since.get_or_insert(now);
+        state.served.insert(
+            machine.to_owned(),
+            Served {
+                names: names.to_vec(),
+                at: now,
+            },
+        );
+    }
+
+    /// Queues `request` from `session`, which works `ticket`, and returns its id. `daemons` are
+    /// the machines whose daemons the hub has heard from lately: when none serves the delegate,
+    /// the request is refused at once and the refusal names the versions they run.
     pub fn submit(
         &self,
         ticket: &TicketId,
         session: &CloudSessionId,
         request: &DelegationRequest,
+        daemons: &[Daemon],
         now: Timestamp,
     ) -> Result<String, Refused> {
         if !is_name(&request.name) {
@@ -139,6 +185,10 @@ impl Delegations {
         }
         let mut state = lock(&self.state);
         state.expire(now);
+        let listening_since = *state.listening_since.get_or_insert(now);
+        if now.seconds_since(listening_since) >= LISTEN_FOR_S && !state.serves(&request.name, now) {
+            return Err(Refused::Unserved(unserved(&request.name, daemons)));
+        }
         let pending = state
             .jobs
             .values()
@@ -267,7 +317,44 @@ impl Delegations {
     }
 }
 
+/// What a session is told when no daemon serves delegate `name`.
+fn unserved(name: &str, daemons: &[Daemon]) -> String {
+    let mut running: Vec<String> = Vec::new();
+    for daemon in daemons {
+        let version = if daemon.version.is_empty() {
+            "an unknown version"
+        } else {
+            &daemon.version
+        };
+        let entry = format!("{version} ({})", daemon.name);
+        if !running.contains(&entry) {
+            running.push(entry);
+        }
+    }
+    let running = if running.is_empty() {
+        "no daemon has reported to the hub lately".to_owned()
+    } else {
+        format!("the daemons run {}", running.join(", "))
+    };
+    format!(
+        "no fleet machine's Ignite has the `{name}` delegate yet: {running}, and the delegate \
+         arrives with the daemon update after the release branch moves. This is not a fleet \
+         outage and waiting here will not help. Keep the ticket and work on the parts that do \
+         not need the delegate, or release it without adding `needs:fleet`, saying the \
+         delegate is pending."
+    )
+}
+
 impl State {
+    /// Whether a machine asked for `name` recently enough to still be serving it. A machine busy
+    /// with a command asks again when it ends, at most [`RUNNING_FOR_S`] later, which
+    /// [`SERVED_FOR_S`] covers.
+    fn serves(&self, name: &str, now: Timestamp) -> bool {
+        self.served
+            .values()
+            .any(|s| now.seconds_since(s.at) < SERVED_FOR_S && s.names.iter().any(|n| n == name))
+    }
+
     fn stored_bytes(&self) -> u64 {
         self.jobs
             .values()

@@ -28,6 +28,25 @@ pub fn handle(conn: &mut Connection, request: &Request, _now: Timestamp) -> Opti
     })
 }
 
+/// The machines whose daemons reported to the hub within `within_s` seconds of `now`, with the
+/// Ignite commit each runs. A cloud session's refused delegate request names them.
+pub fn running_daemons(
+    conn: &Connection,
+    now: Timestamp,
+    within_s: f64,
+) -> Vec<crate::delegations::Daemon> {
+    versions(conn)
+        .map(|fleet| fleet.machines)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|m| now.seconds_since(m.last_seen) < within_s)
+        .map(|m| crate::delegations::Daemon {
+            name: m.name,
+            version: m.version,
+        })
+        .collect()
+}
+
 fn versions(conn: &Connection) -> rusqlite::Result<FleetVersions> {
     let hub_version: Option<String> = conn
         .query_row(
