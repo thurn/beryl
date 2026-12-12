@@ -766,9 +766,8 @@ pub(super) fn target_candidates<L: Layout>(
     Ok(Candidates::Options(list))
 }
 
-/// See [CR 708.6]: players distinguish face-down objects by "the order spells were cast"
-/// and "the order that face-down permanents entered the battlefield". Keep those orders
-/// in the targets so a slot's position never depends on the name on its hidden face.
+/// See [CR 708.6]: players distinguish face-down objects by "the order spells were cast" and
+/// "the order that face-down permanents entered the battlefield", so the targets keep them.
 ///
 /// [CR 708.6]: https://yawgatog.com/resources/magic-rules/#R7086
 fn face_down_targets<L: Layout>(
