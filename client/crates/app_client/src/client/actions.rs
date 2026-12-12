@@ -52,7 +52,15 @@ impl Client {
 
     pub(super) fn set_slider(&mut self, press: &Action, rect: kit_ui::input::Rect, x: f32) {
         use app_screens::screens::{slider_level, slider_to};
-        let to = kit_ui::widgets::level_at(x, rect.x, rect.width);
+        let to = if self
+            .layer
+            .focused()
+            .is_some_and(|id| self.layer.card_slider(id))
+        {
+            kit_ui::widgets::amethyst::level_at(x, rect.x, rect.width)
+        } else {
+            kit_ui::widgets::level_at(x, rect.x, rect.width)
+        };
         if slider_level(press).is_some_and(|level| level != to)
             && let Some(action) = slider_to(press, to)
         {
@@ -62,6 +70,10 @@ impl Client {
 
     /// Closes the open context menu or dropdown list, as a press outside it or Escape does.
     pub(super) fn dismiss_menu(&mut self) {
+        if let Some(toggle) = self.layer.popup_toggle() {
+            self.dispatch(&toggle);
+            return;
+        }
         self.close_table_menu();
         if self.features.start_dropdown_open() {
             self.update_start(&app_screens::screens::start::Message::CloseDropdown);

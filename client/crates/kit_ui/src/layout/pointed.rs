@@ -282,6 +282,15 @@ impl Layer {
         })
     }
 
+    /// Menu sliders have a larger thumb and arbitrate touch drags with the body.
+    #[must_use]
+    pub fn card_slider(&self, id: ElementId) -> bool {
+        self.find(id).is_some_and(|node| {
+            node.element.role == Role::Slider
+                && node.element.style.surface == Some(kit_base::paint::MenuSurface::Field)
+        })
+    }
+
     /// The press and the box on the window of the enabled slider `id`, if the screen shows it.
     #[must_use]
     pub fn slider(&self, id: ElementId) -> Option<(Action, Rect)> {

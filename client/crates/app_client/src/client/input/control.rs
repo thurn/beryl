@@ -13,6 +13,9 @@ use kit_ui::layout::Edit;
 pub(in crate::client) enum Control {
     #[default]
     None,
+    /// Wait for a horizontal drag or tap before changing the level.
+    TouchSlider(ElementId),
+    ScrollThumb(kit_ui::layout::ScrollThumb),
     Slider(ElementId),
     Field(ElementId),
     Card(Hold, Option<Arrange>),

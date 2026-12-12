@@ -124,6 +124,7 @@ impl Layer {
         self.path_to(id, &mut path);
         path.iter()
             .rev()
+            .take_while(|node| !node.card_popup() || node.viewport().is_some())
             .find_map(|node| node.viewport().map(|view| (node.id, view)))
     }
 
@@ -139,11 +140,27 @@ impl Layer {
         // Each node's `rect` is where layout put it, before any scroll: a box inside a scroll
         // area is at `rect - area.rect` in the area's content.
         let mut shown = target.rect;
+        // A dropdown is laid out in its own coordinates and must never
+        // reveal one of its rows by scrolling the field behind it.
+        let start = path.iter().rposition(|node| node.card_popup()).unwrap_or(0);
         let mut offsets = Vec::new();
-        for area in path.iter().rev().skip(1) {
+        for area in path[start..].iter().rev().skip(1) {
+            if area.element.role == kit_frame::frame::Role::Custom("setting") {
+                shown = area.rect;
+            }
             let limit = area.most_scroll();
             if limit == Vec2::ZERO {
                 continue;
+            }
+            // Keep the ring above the fade and inside the popup rim. If a
+            // long explanation cannot fit, reveal the control itself first.
+            if area.card_popup() || area.element.name == crate::widgets::amethyst::BODY {
+                let gap = kit_base::tokens::space::S + kit_base::tokens::size::AMETHYST_HAIRLINE;
+                if shown.height + 2.0 * gap > area.rect.height {
+                    shown = target.rect;
+                }
+                shown.y -= gap;
+                shown.height += 2.0 * gap;
             }
             let start = Vec2::new(shown.x - area.rect.x, shown.y - area.rect.y);
             let end = start + Vec2::new(shown.width, shown.height);
@@ -213,18 +230,30 @@ impl Node {
     pub(super) fn viewport(&self) -> Option<Viewport> {
         let limit = self.most_scroll();
         (limit != Vec2::ZERO && self.element.style.display != Display::None).then(|| {
-            Viewport::points(
+            let view = Viewport::points(
                 self.scroll,
                 limit,
                 Vec2::new(self.rect.width, self.rect.height),
-            )
+            );
+            if self.element.name == crate::widgets::amethyst::BODY {
+                view.directional()
+            } else {
+                view
+            }
         })
     }
 
     fn set_scroll_offset(&mut self, offset: Vec2) -> bool {
+        // A short popup clips its heading by a fixed amount.
+        if self.card_popup() && self.most_scroll() == Vec2::ZERO {
+            return false;
+        }
         let offset = offset.clamp(Vec2::ZERO, self.most_scroll());
         let changed = self.scroll != offset;
         self.scroll = offset;
+        if changed {
+            self.position_bar();
+        }
         changed
     }
 

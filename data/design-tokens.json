@@ -935,6 +935,38 @@
         "value": 12,
         "note": "The corner radius of the reference card."
       },
+      "AMETHYST_ROW": {
+        "value": 54,
+        "note": "The minimum height of a settings row."
+      },
+      "AMETHYST_CHECK": {
+        "value": 26,
+        "note": "The side of a checkbox inside the row."
+      },
+      "AMETHYST_TRACK": {
+        "value": 7,
+        "note": "The height of the filled slider track."
+      },
+      "AMETHYST_THUMB": {
+        "value": 20,
+        "note": "The diameter of the slider thumb."
+      },
+      "AMETHYST_READOUT": {
+        "value": 54,
+        "note": "Space reserved for a level including its percent sign."
+      },
+      "AMETHYST_RULE": {
+        "value": 5,
+        "note": "The width of the scrollbar thumb."
+      },
+      "AMETHYST_POPUP_GAP": {
+        "value": 6,
+        "note": "The clearance between a field and its list."
+      },
+      "AMETHYST_FIELD_RADIUS": {
+        "value": 7,
+        "note": "The corner radius of a menu field."
+      },
       "AMETHYST_HAIRLINE": {
         "value": 1,
         "note": "The silver rim of an Amethyst surface."
@@ -2057,6 +2089,10 @@
       }
     },
     "ratio": {
+      "AMETHYST_FIELD_SHARE": {
+        "value": 0.46,
+        "note": "The share of a settings row reserved for its field."
+      },
       "AMETHYST_ASPECT": {
         "value": 1.4,
         "note": "The card is seven units high for every five units of width."
@@ -2223,6 +2259,10 @@
       }
     },
     "shadow": {
+      "AMETHYST_FOCUS": {
+        "value": "0 0 6px rgb(151 117 255 / 80%), inset 0 0 7px rgb(151 117 255 / 48%)",
+        "note": "The violet halo on a focused card control."
+      },
       "AMETHYST_PANEL": {
         "value": "inset 0 1px 2px rgb(224 224 255 / 34%), 0 12px 32px rgb(0 0 0 / 60%)",
         "note": "The inside bevel and shadow of a card."
@@ -2377,6 +2417,18 @@
       }
     },
     "gradient": {
+      "AMETHYST_RISE": {
+        "value": "linear-gradient(135deg, rgb(255 255 255 / 0%) 34%, #ffffff 42%, #ffffff 58%, rgb(255 255 255 / 0%) 66%)",
+        "note": "The rising stroke of a white check mark."
+      },
+      "AMETHYST_FALL": {
+        "value": "linear-gradient(45deg, rgb(255 255 255 / 0%) 27%, #ffffff 37%, #ffffff 63%, rgb(255 255 255 / 0%) 73%)",
+        "note": "The shorter stroke of a white check mark."
+      },
+      "AMETHYST_RULE": {
+        "value": "linear-gradient(90deg, rgb(214 197 255 / 60%), rgb(214 197 255 / 0%))",
+        "note": "The fading rule after a section title."
+      },
       "AMETHYST_PANEL": {
         "value": "linear-gradient(180deg, #252c3c, #171d28 40%, #101520 85%, #1b2030)",
         "note": "The cool reflection on dark glass."

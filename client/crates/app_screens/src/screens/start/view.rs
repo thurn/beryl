@@ -89,7 +89,7 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
             .color(color::TEXT_DIM)
             .margin([-subtitle_pull, 0.0, 0.0, 0.0]),
     ];
-    let decks = deck_pickers(words, state, None);
+    let decks = deck_pickers(words, state, None, None);
     let seed_row = seed_row(words, &seed_state, seed_ok);
     let buttons = buttons(words, going_on, state, startable, input.session);
     let export_label = words.format(&Msg::screen_export_bug_reports());
@@ -200,7 +200,7 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
         .align_items(Align::Start)
         .justify_content(Justify::End)
         .gap(metrics.agent_gap)
-        .child(deck_pickers(words, state, Some((target, metrics.agent_name))).grow(1.0))
+        .child(deck_pickers(words, state, Some((target, metrics.agent_name)), None).grow(1.0))
         .child(sound);
     let label = TypeStyle {
         size: metrics.label,
@@ -472,7 +472,27 @@ fn deck_title(words: &Words, pick: DeckPick) -> String {
 /// is the one library both players draw from, which leaves its place empty so that the
 /// player's dropdown keeps its width. A fitted column passes its touch target, the least height of
 /// each dropdown and each row of its list, and the size of the deck names on the dropdowns.
-fn deck_pickers(words: &Words, state: &State, compact: Option<(f32, f32)>) -> Element {
+fn deck_pickers(
+    words: &Words,
+    state: &State,
+    compact: Option<(f32, f32)>,
+    card: Option<widgets::amethyst::Card>,
+) -> Element {
+    let decks = |count| {
+        let group = column()
+            .name("decks")
+            .align_self(Align::Stretch)
+            .shrink(0.0)
+            .min_width(0.0);
+        if card.is_some() {
+            group.gap(space::S)
+        } else {
+            group
+                .display(Display::Grid)
+                .grid_template_columns(vec![Track::Fraction(1.0); count])
+                .gap(space::M)
+        }
+    };
     // A Commander deck plays only its own format, against the other decks of it, which the
     // session picks, so the constructed lists leave them out.
     let every = (DECKS.iter().enumerate())
@@ -489,19 +509,13 @@ fn deck_pickers(words: &Words, state: &State, compact: Option<(f32, f32)>) -> El
             .filter(|(_, deck)| deck.format == Some(COMMANDER_FORMAT))
             .map(|(at, _)| DeckPick::At(at))
             .collect();
-        return row()
-            .name("decks")
-            .align_self(Align::Stretch)
-            .shrink(0.0)
-            .min_width(0.0)
-            .display(Display::Grid)
-            .grid_template_columns(vec![Track::Fraction(1.0)])
-            .child(deck_picker(
-                words,
-                (Side::Own, &words.format(&Msg::screen_deck_legend())),
-                (state.commander, &commanders, Message::Deck),
-                (state.open == Some(Side::Own), compact),
-            ));
+        return decks(1).child(deck_picker(
+            words,
+            (Side::Own, &words.format(&Msg::screen_deck_legend())),
+            (state.commander, &commanders, Message::Deck),
+            (state.open == Some(Side::Own), compact),
+            card,
+        ));
     }
     let picker =
         |side, legend: Msg, chosen, offered: &[DeckPick], press: fn(DeckPick) -> Message| {
@@ -510,6 +524,7 @@ fn deck_pickers(words: &Words, state: &State, compact: Option<(f32, f32)>) -> El
                 (side, &words.format(&legend)),
                 (chosen, offered, press),
                 (state.open == Some(side), compact),
+                card,
             )
         };
     let theirs = (!state.deck.deck().is_some_and(|deck| deck.shared)).then(|| {
@@ -521,14 +536,7 @@ fn deck_pickers(words: &Words, state: &State, compact: Option<(f32, f32)>) -> El
             Message::OpponentDeck,
         )
     });
-    row()
-        .name("decks")
-        .align_self(Align::Stretch)
-        .shrink(0.0)
-        .min_width(0.0)
-        .display(Display::Grid)
-        .grid_template_columns(vec![Track::Fraction(1.0); 2])
-        .gap(space::M)
+    decks(2)
         .child(picker(
             Side::Own,
             Msg::screen_deck_legend(),
@@ -546,6 +554,7 @@ fn deck_picker(
     (side, legend): (Side, &str),
     (chosen, offered, press): (DeckPick, &[DeckPick], fn(DeckPick) -> Message),
     (open, compact): (bool, Option<(f32, f32)>),
+    card: Option<widgets::amethyst::Card>,
 ) -> Element {
     let rows: Vec<MenuRow> = (offered.iter())
         .map(|&pick| {
@@ -555,6 +564,17 @@ fn deck_picker(
             row
         })
         .collect();
+    if let Some(card) = card {
+        return card.row(
+            legend,
+            card.dropdown(
+                legend,
+                &deck_title(words, chosen),
+                open.then_some(rows.as_slice()),
+                Action::new(Message::Dropdown(side)),
+            ),
+        );
+    }
     let row_least = compact.map_or(size::MENU_ROW_HEIGHT, |(target, _)| target);
     let mut picker = dropdown(
         legend,

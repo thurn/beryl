@@ -464,7 +464,9 @@ impl Client {
             return;
         }
         if self.carry_item(point) || self.slide(point) {
-            self.routes.scrolling.cancel();
+            if !matches!(self.routes.control, Control::TouchSlider(_)) {
+                self.routes.scrolling.cancel();
+            }
         } else {
             self.press_flat(point);
             if table {
@@ -485,7 +487,7 @@ impl Client {
         let flat = point.flat.as_ref().filter(|_| point.hovering());
         let hovered = flat.filter(|flat| flat.press.is_some()).map(|flat| flat.id);
         let held = match self.routes.control {
-            Control::Slider(id) if !ends_gesture(pointer) => Some(id),
+            Control::TouchSlider(id) | Control::Slider(id) if !ends_gesture(pointer) => Some(id),
             Control::Order(carry) if carry.lifted => None,
             _ => self
                 .routes
@@ -518,9 +520,29 @@ impl Client {
                 let (Some(press), Some(rect)) = (point.action().cloned(), flat.slider) else {
                     return false;
                 };
-                self.routes.control = Control::Slider(flat.id);
                 self.layer.focus(Some(flat.id));
+                if pointer.kind == PointerKind::Touch && self.layer.card_slider(flat.id) {
+                    self.routes.control = Control::TouchSlider(flat.id);
+                    return true;
+                }
+                self.routes.control = Control::Slider(flat.id);
                 (press, rect)
+            }
+            (_, Control::TouchSlider(id)) => {
+                let horizontal = matches!(pointer.phase, PointerPhase::Move | PointerPhase::Up)
+                    && point.drag.is_some_and(|drag| {
+                        drag.direction == kit_scene::input::Direction::Horizontal
+                    });
+                let tapped =
+                    point.drag.is_none() && point.released_by(|target| target.node).is_some();
+                if !(tapped || horizontal) {
+                    return true;
+                }
+                let Some(at) = self.layer.slider(*id) else {
+                    return true;
+                };
+                self.routes.control = Control::Slider(*id);
+                at
             }
             (PointerPhase::Move, Control::Slider(id)) => match self.layer.slider(*id) {
                 Some(at) => at,

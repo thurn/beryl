@@ -1,7 +1,13 @@
 //! A front-facing menu card. The same measured box holds the page chrome,
 //! the scroll viewport and the interactive controls at every screen size.
 
-use crate::element::{Align, Element, Justify, Overflow, TextAlign, column, row, text};
+mod controls;
+mod options;
+
+pub use controls::{checkbox, disclosure, icon, info, section, text_field, with_help};
+pub use options::{list, option};
+
+use crate::element::{Align, Element, Justify, Overflow, Position, TextAlign, column, row, text};
 use crate::widgets::{button, screen::whole_window};
 use kit_base::geometry::Window;
 use kit_base::paint::MenuSurface;
@@ -108,6 +114,7 @@ impl Card {
         let side = size::ICON_BUTTON.max(size::AMETHYST_TARGET);
         row()
             .align_items(Align::Center)
+            .gap(space::S)
             .padding(space::S)
             .child(row().width(side).shrink(0.0))
             .child(
@@ -139,8 +146,15 @@ impl Card {
     /// navigation rings inside the clip.
     #[must_use]
     pub fn assemble(self, header: Element, body: Element, footer: Option<Element>) -> Element {
+        fn has_popup(element: &Element) -> bool {
+            element.style.surface == Some(MenuSurface::Popup)
+                || element.children.iter().any(has_popup)
+        }
+        let bar = (!has_popup(&body)).then(scrollbar);
         let body = body
             .name(BODY)
+            .children(bar)
+            .scroll_fade(space::S)
             .overflow(Overflow::ScrollY)
             .min_height(0.0)
             .grow(1.0)
@@ -171,4 +185,29 @@ impl Card {
         root.style.padding = [safe.top, safe.right, safe.bottom, safe.left];
         whole_window(self.window.size, root)
     }
+}
+
+/// Use exactly the travel of the menu slider's larger thumb.
+#[must_use]
+pub fn level_at(x: f32, left: f32, width: f32) -> u8 {
+    super::slider::level_with_thumb(x, left, width, size::AMETHYST_THUMB)
+}
+
+/// Layout places this last child in the right gutter of the viewport.
+fn scrollbar() -> Element {
+    let mut thumb = row()
+        .position(Position::Absolute)
+        .inset([Some(0.0), Some(0.0), None, None])
+        .width(size::AMETHYST_RULE)
+        .height(0.0)
+        .passes(true)
+        .radius(size::AMETHYST_RULE / 2.0)
+        .background(color::AMETHYST_SILVER)
+        .child(
+            controls::chevron(false)
+                .name("more below")
+                .position(Position::Absolute),
+        );
+    thumb.role = kit_frame::frame::Role::Custom("scrollbar");
+    thumb
 }

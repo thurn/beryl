@@ -6,7 +6,7 @@ use glam::Vec2;
 
 use super::{
     Client,
-    input::{Node, ScenePoint},
+    input::{Control, Node, ScenePoint},
 };
 use app_screens::screens::Screen;
 use game_play::pointer::rows::scroller_of;
@@ -52,6 +52,21 @@ impl Client {
             PointerPhase::Wheel => self.wheel_target(point, rows, &mut pointer.wheel),
             _ => None,
         };
+        if pointer.phase == PointerPhase::Down
+            && let Some((Target::Element(id), _)) = at
+            && let Some(thumb) = self.layer.scroll_thumb(id, pointer.position)
+        {
+            self.routes.control = Control::ScrollThumb(thumb);
+            self.suppress_press();
+        }
+        if point.captured
+            && let Control::ScrollThumb(thumb) = self.routes.control
+        {
+            if matches!(pointer.phase, PointerPhase::Down | PointerPhase::Move) {
+                self.apply_scroll(Target::Element(thumb.id), thumb.offset(pointer.position.y));
+            }
+            return true;
+        }
         if pointer.phase == PointerPhase::Down
             && let Some((Target::Row(row), _)) = at
         {

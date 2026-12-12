@@ -1,14 +1,14 @@
 //! The start feature's menu pages. These reuse the form's actions and fields
 //! so that navigating between pages leaves edits in their owning feature.
 
-use kit_base::tokens::space;
-use kit_ui::element::{Element, column};
-use kit_ui::widgets::amethyst::Card;
+use kit_base::tokens::{color, size, space};
+use kit_ui::element::{Action, Element, column, row};
+use kit_ui::widgets::amethyst::{self, Card};
 use kit_ui::widgets::{icon_button, icons};
 use vellum_messages::Msg;
 
 use super::super::menu::{MenuAction, Page};
-use super::{Chosen, Inputs, LABEL, Message, Screen, SettingsMessage, State, bug_report};
+use super::{Chosen, Inputs, Message, Screen, SettingsMessage, State, bug_report};
 
 pub(super) fn view(page: Page, state: &State, input: &Inputs) -> Element {
     let words = input.words;
@@ -32,7 +32,7 @@ pub(super) fn view(page: Page, state: &State, input: &Inputs) -> Element {
                 ],
             );
         }
-        Page::SinglePlayer => setup(body, state, input),
+        Page::SinglePlayer => setup(card, state, input),
         Page::Multiplayer => body.children(game_manual::screens::table_entries::entries(
             input.entries,
             input.fields,
@@ -60,13 +60,9 @@ pub(super) fn view(page: Page, state: &State, input: &Inputs) -> Element {
     card.assemble(card.header(&title, close), body, None)
 }
 
-fn setup(body: Element, state: &State, input: &Inputs) -> Element {
+fn setup(card: Card, state: &State, input: &Inputs) -> Element {
     let chosen = Chosen::of(state, input);
     let words = input.words;
-    let touch = input.column.map(|layout| layout.target);
-    let compact = input
-        .column
-        .map(|layout| (layout.target, layout.metrics.start.agent_name));
     let (start, back) = super::start_buttons(
         words,
         chosen.going_on,
@@ -74,12 +70,69 @@ fn setup(body: Element, state: &State, input: &Inputs) -> Element {
         chosen.startable,
         input.session,
     );
-    body.child(super::format_row(words, state, LABEL, touch))
-        .child(super::deck_pickers(words, state, compact))
-        .children(super::opponents_row(words, state, LABEL, touch))
-        .child(super::effort_row(words, state.effort(), LABEL))
-        .child(super::seed_row(words, &chosen.seed_state, chosen.seed_ok))
-        .child(super::fair_box(words, state.fair))
-        .children(back)
-        .child(start)
+    let action = |original: Element| {
+        let mut button = card.action(&original.name).enabled(original.enabled);
+        button.press = original.press;
+        button
+    };
+    let choice = |format, name| {
+        let selected = state.format == format;
+        let button = card
+            .action(&words.format(&name))
+            .padding(space::S)
+            .selected(selected)
+            .grow(1.0)
+            .basis(0.0)
+            .on_press(Message::Format(format));
+        if selected {
+            button
+                .background_image(Vec::new())
+                .background(color::AMETHYST_SELECTION)
+        } else {
+            button
+        }
+    };
+    let formats = row()
+        .name(&words.format(&Msg::screen_format()))
+        .gap(space::S)
+        .shrink(0.0)
+        .child(choice(
+            super::FormatPick::Constructed,
+            Msg::screen_constructed(),
+        ))
+        .child(choice(
+            super::FormatPick::Commander,
+            Msg::screen_commander(),
+        ));
+    let label = words.format(&Msg::screen_ai_effort());
+    let level = state.effort();
+    let slider = card.slider(
+        &label,
+        level,
+        &super::effort_label(level),
+        Action::new(Message::Effort(level)),
+    );
+    let mut seed = amethyst::text_field(super::super::SEED, &chosen.seed_state);
+    if !chosen.seed_ok {
+        seed = seed
+            .border((color::EMBER, size::BORDER))
+            .color(color::EMBER);
+    }
+    card.body()
+        .child(formats)
+        .child(super::deck_pickers(words, state, None, Some(card)))
+        .children(super::opponents_row(
+            words,
+            state,
+            super::LABEL,
+            Some(size::AMETHYST_TARGET),
+        ))
+        .child(card.row(&label, slider))
+        .child(card.row(&words.format(&Msg::screen_seed()), seed))
+        .child(
+            amethyst::checkbox(&words.format(&Msg::screen_fair_deal()), state.fair)
+                .on_press(Message::FairDeal),
+        )
+        .children(back.map(action))
+        .child(action(start))
 }

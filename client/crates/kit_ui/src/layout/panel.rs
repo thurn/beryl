@@ -167,7 +167,10 @@ pub(super) fn panel(
     (active, ring): (bool, bool),
     focus_shown: bool,
 ) -> Option<Panel> {
-    let panel = plain_panel(node, top, state, active, focus_shown);
+    // A card uses the same ring for fields, icons and options. Keep
+    // the option's saved fill when a different row takes the focus.
+    let card = node.element.style.surface.is_some();
+    let panel = plain_panel(node, top, state, active && !card, focus_shown);
     if !ring {
         return panel;
     }
@@ -180,7 +183,11 @@ pub(super) fn panel(
         legend: None,
     });
     panel.border = Border {
-        color: [color::GOLD; 4],
+        color: [if card {
+            color::AMETHYST_HEADING
+        } else {
+            color::GOLD
+        }; 4],
         width: panel.border.width.map(|width| width.max(size::BORDER)),
     };
     Some(panel)
@@ -194,9 +201,10 @@ impl Layer {
     pub(super) fn rings(&self, node: &Node, state: StateBits) -> bool {
         self.focus_shown
             && state.has(StateBits::FOCUSED)
-            && node.element.role != Role::MenuItem
-            && !matches!(node.element.shows, Some(Shown::Icon(..)))
-            && self.edited_id() != Some(node.id)
+            && (node.element.style.surface.is_some()
+                || (node.element.role != Role::MenuItem
+                    && !matches!(node.element.shows, Some(Shown::Icon(..)))
+                    && self.edited_id() != Some(node.id)))
     }
 }
 
@@ -309,6 +317,9 @@ pub(super) fn box_shadows(
 ) -> &[Shadow] {
     let element = &node.element;
     let focused = |bits: StateBits| focus_shown && bits.has(StateBits::FOCUSED);
+    if element.style.surface.is_some() && focused(state) {
+        return &shadow::AMETHYST_FOCUS;
+    }
     if (parent_control.has(StateBits::HOVERED) || focused(parent_control))
         && !element.style.parent_highlight_shadow.is_empty()
     {

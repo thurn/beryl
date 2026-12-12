@@ -11,6 +11,8 @@ use glam::Vec2;
 use super::{Layer, Node};
 use crate::element::{Action, Anchor, Display};
 use crate::input::{Key, KeyCode, KeyPhase, Rect, Size};
+use kit_base::paint::MenuSurface;
+use kit_base::tokens::size;
 use kit_frame::frame::{ElementId, Role};
 
 /// What a key did to the list or menu that has the focus (`Layer::navigate`).
@@ -144,6 +146,22 @@ impl Layer {
         self.screen.as_ref().and_then(menu_in).is_some()
     }
 
+    /// The owner controls which field is expanded. Pressing outside an
+    /// open card list runs the same toggle as pressing its field again.
+    #[must_use]
+    pub fn popup_toggle(&self) -> Option<Action> {
+        fn find(node: &Node) -> Option<Action> {
+            if node.element.style.display == Display::None {
+                return None;
+            }
+            if node.children.iter().any(Node::card_popup) {
+                return node.element.press.clone();
+            }
+            node.children.iter().find_map(find)
+        }
+        find(self.keyboard_root(true)?)
+    }
+
     /// Whether a press at `point` falls outside the open context menu and its submenu, and so
     /// closes the menu, as a press on the web's `.table-menu-layer` around it does. `false`
     /// while no menu is open or the screen is not `open`.
@@ -207,12 +225,24 @@ impl Layer {
         self.open_submenu(row);
         let first = self.keyboard_root(true).and_then(menu_in).and_then(|menu| {
             let holds = self.focused.is_some_and(|id| menu.find(id).is_some());
-            (!holds)
-                .then(|| rows_of(menu).first().map(|row| row.id))
-                .flatten()
+            if holds {
+                return None;
+            }
+            let rows = rows_of(menu);
+            let selected = rows
+                .iter()
+                .find(|row| menu.card_popup() && row.element.selected);
+            selected.or_else(|| rows.first()).map(|row| row.id)
         });
-        if first.is_some() {
-            self.focused = first;
+        if let Some(id) = first {
+            self.focused = Some(id);
+            if self
+                .keyboard_root(true)
+                .and_then(menu_in)
+                .is_some_and(Node::card_popup)
+            {
+                self.reveal(id);
+            }
         }
     }
 
@@ -278,6 +308,17 @@ pub(super) fn place_menus(
     window: Size,
     edge: f32,
 ) {
+    let mut panel = panel;
+    let mut tree = tree;
+    if node.element.name == crate::widgets::amethyst::BODY {
+        panel = Some(Rect {
+            x: tree.x + node.rect.x,
+            y: tree.y + node.rect.y,
+            width: node.rect.width,
+            height: node.rect.height,
+        });
+        tree -= node.scroll;
+    }
     // A submenu stands level with its row, which is `node`.
     let row_top = tree.y + node.rect.y;
     for child in &mut node.children {
@@ -287,6 +328,9 @@ pub(super) fn place_menus(
                 open_at(at.x, size.x, window.width, edge),
                 open_at(at.y, size.y, window.height, edge),
             )),
+            Some(Anchor::Dropdown) if child.card_popup() && panel.is_some() => {
+                panel.map(|body| child.place_popup(node.rect, tree, body))
+            }
             Some(Anchor::Dropdown) => {
                 // `node` is the dropdown's button, and its box is in its tree's coordinates.
                 let left = tree.x + node.rect.x;
@@ -337,6 +381,55 @@ pub(super) fn place_menus(
                 height: size.y,
             };
             place_menus(child, corner, Some(rect), window, edge);
+        }
+    }
+}
+
+impl Node {
+    pub(super) fn card_popup(&self) -> bool {
+        self.element.style.surface == Some(MenuSurface::Popup)
+    }
+
+    /// The list has its own layout tree. Crop the heading above its clip
+    /// when the choices fit on one side. Otherwise use the entire height of
+    /// the body and let the player scroll the heading and choices together.
+    fn place_popup(&mut self, field: Rect, origin: Vec2, body: Rect) -> Vec2 {
+        let top = origin.y + field.y;
+        let below = top + field.height + size::AMETHYST_POPUP_GAP;
+        let bottom = body.y + body.height;
+        let left = (origin.x + field.x)
+            .min(body.x + body.width - self.rect.width)
+            .max(body.x);
+        let Some(heading) = self.children.first() else {
+            return Vec2::new(left, body.y);
+        };
+        let skip = heading.rect.height + self.element.style.gap;
+        let height = self
+            .children
+            .iter()
+            .rfind(|child| child.element.role == Role::MenuItem)
+            .map_or(0.0, |row| row.rect.y + row.rect.height + heading.rect.y);
+        let choices = (height - skip).max(0.0);
+        let above = top - size::AMETHYST_POPUP_GAP - choices;
+        let y = if below + choices <= bottom {
+            Some(below)
+        } else if above >= body.y {
+            Some(above)
+        } else {
+            None
+        };
+        if let Some(y) = y {
+            self.rect.height = choices;
+            self.scroll_room = Vec2::ZERO;
+            self.scroll.y = skip;
+            self.position_bar();
+            Vec2::new(left, y)
+        } else {
+            self.rect.height = height.min(body.height);
+            self.scroll_room.y = height - self.rect.height;
+            self.scroll.y = self.scroll.y.min(self.scroll_room.y);
+            self.position_bar();
+            Vec2::new(left, body.y)
         }
     }
 }

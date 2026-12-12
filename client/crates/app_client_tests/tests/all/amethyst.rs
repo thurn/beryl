@@ -225,8 +225,9 @@ fn short_pages_reveal_each_target_and_preserve_group_and_scroll_on_a_return() {
         page.still();
         let focus = page.focus().0.unwrap();
         let body = page.find("region \"menu body\"").rect();
-        assert!(focus.rect.y >= body.y - 1.0);
-        assert!(focus.rect.y + focus.rect.height <= body.y + body.height + 1.0);
+        // The scroll fade occupies the last four points at either end.
+        assert!(focus.rect.y >= body.y + 4.0);
+        assert!(focus.rect.y + focus.rect.height <= body.y + body.height - 4.0);
         if before == focus.id {
             break;
         }
@@ -251,4 +252,266 @@ fn short_pages_reveal_each_target_and_preserve_group_and_scroll_on_a_return() {
             .iter()
             .any(|target| target.id == focus.id)
     );
+}
+
+// A frame check sees focus and selection but cannot tell what typed value
+// Confirm would deliver, or whether cancel preserved the owner's choice.
+#[test]
+fn the_resolution_list_flips_above_the_field_and_confirms_the_focused_value() {
+    use super::flat_layer::{edges, find, write_layer};
+    use kit_ui::element::{Action, column};
+    use kit_ui::layout::{Layer, Navigation};
+    use kit_ui::widgets::{
+        MenuRow,
+        amethyst::{BODY, Card},
+    };
+
+    let window = Window {
+        size: Size {
+            width: 1600.0,
+            height: 900.0,
+        },
+        ..Window::default()
+    };
+    let card = Card::fit(window, false);
+    let mut layer = Layer::new();
+    layer.resize(window);
+    let draw = |open: bool, saved: u8| {
+        let rows = [100_u8, 85, 70, 50].map(|percent| {
+            let mut option = MenuRow::new(&format!("{percent}%"));
+            option.checked = percent == saved;
+            option.action = Some(Action::new(percent));
+            option
+        });
+        let field = card.dropdown(
+            "Resolution",
+            &format!("{saved}%"),
+            open.then_some(rows.as_slice()),
+            Action::new(true),
+        );
+        let body = card
+            .body()
+            .child(column().height(520.0).shrink(0.0))
+            .child(card.row("Resolution", field));
+        card.assemble(column().height(96.0), body, None)
+    };
+    let key = |code| Key {
+        code,
+        phase: KeyPhase::Down,
+        modifiers: Modifiers::default(),
+    };
+    let choose = |layer: &mut Layer| {
+        let Navigation::Press(action) = layer.navigate(&key(KeyCode::Enter), true) else {
+            panic!("the focused row has an action")
+        };
+        *action.downcast_ref::<u8>().unwrap()
+    };
+    layer.show(Some(draw(true, 100)));
+    layer.show_focus(true);
+    let frame = write_layer(&mut layer, true);
+    let (_, top, _, bottom) = edges(&frame, find(&frame, Role::Region, BODY));
+    let (left, field, _, _) = edges(&frame, find(&frame, Role::Button, "Resolution"));
+    let (x, y, _, end) = edges(&frame, find(&frame, Role::List, "Resolution"));
+    assert!((x - left).abs() < 0.1 && y >= top && end < bottom);
+    assert!((field - end - 6.0).abs() < 0.1);
+    assert_eq!(
+        layer.navigate(&key(KeyCode::ArrowDown), true),
+        Navigation::Moved
+    );
+    let frame = write_layer(&mut layer, true);
+    let state = |label| frame.resolved[find(&frame, Role::MenuItem, label)].state;
+    let rim = kit_base::tokens::color::AMETHYST_HEADING.map(u16::from);
+    assert!(
+        frame
+            .draws
+            .iter()
+            .any(|draw| draw.uv == rim && draw.params[3] > 0.0)
+    );
+    assert!(state("100%").has(StateBits::SELECTED));
+    assert!(!state("100%").has(StateBits::FOCUSED));
+    assert!(state("85%").has(StateBits::FOCUSED));
+    assert!(!state("85%").has(StateBits::SELECTED));
+    assert!(layer.close_press(true).is_some());
+    layer.show(Some(draw(false, 100)));
+    layer.show(Some(draw(true, 100)));
+    assert_eq!(choose(&mut layer), 100);
+    layer.navigate(&key(KeyCode::ArrowDown), true);
+    let value = choose(&mut layer);
+    assert_eq!(value, 85);
+    layer.show(Some(draw(false, value)));
+    layer.show(Some(draw(true, value)));
+    assert_eq!(choose(&mut layer), 85);
+}
+
+// The generic reachability checks cannot tell the effect of an adjacent
+// target, or whether a row and its explanation share an action.
+#[test]
+fn a_help_target_never_toggles_its_neighbor() {
+    use super::flat_layer::{centre, edges, find, write_layer};
+    use kit_ui::element::column;
+    use kit_ui::layout::Layer;
+    use kit_ui::widgets::amethyst::{Card, checkbox, info, with_help};
+    let window = Window {
+        size: Size {
+            width: 780.0,
+            height: 360.0,
+        },
+        ..Window::default()
+    };
+    let mut layer = Layer::new();
+    layer.resize(window);
+    let card = Card::fit(window, true);
+    let control = checkbox("Auto Choose Replacement Effects", true).on_press("toggle");
+    let help = info("About Auto Choose", true).on_press("info");
+    let body = card.body().child(with_help(
+        control,
+        help,
+        Some("Automatically choose replacement effects."),
+    ));
+    layer.show(Some(card.assemble(column().height(64.0), body, None)));
+    let frame = write_layer(&mut layer, true);
+    let toggle = find(&frame, Role::Toggle, "Auto Choose Replacement Effects");
+    let info = find(&frame, Role::Button, "About Auto Choose");
+    let (left, top, right, bottom) = edges(&frame, info);
+    assert!(right - left >= 40.0 && bottom - top >= 40.0);
+    assert!(edges(&frame, toggle).2 <= left);
+    for (index, expected) in [(toggle, "toggle"), (info, "info")] {
+        let (_, action, enabled) = layer.press_at(centre(&frame, index), true).unwrap();
+        assert!(enabled);
+        assert_eq!(action.downcast_ref::<&str>(), Some(&expected));
+    }
+}
+
+#[test]
+fn a_compact_deck_list_reveals_every_row_and_returns_to_the_scrolled_field() {
+    let mut page = home();
+    page.nav(Nav::Confirm);
+    page.still();
+    rotate(&mut page);
+    page.nav(Nav::Down);
+    focused(&mut page, "YOUR DECK");
+    page.nav(Nav::Down);
+    focused(&mut page, "OPPONENT'S DECK");
+    let opener = page.focus().0.unwrap().rect;
+    page.nav(Nav::Confirm);
+    page.still();
+    let body = page.find("region \"menu body\"").rect();
+    let count = 1 + vellum_protocol::DECKS
+        .iter()
+        .filter(|deck| deck.format.is_none() && !deck.shared)
+        .count();
+    assert!(count > 3);
+    let mut seen = Vec::new();
+    for _ in 0..=count {
+        let focused = page.focus().0.unwrap();
+        if seen.contains(&focused.id) {
+            break;
+        }
+        seen.push(focused.id);
+        assert!(focused.rect.y >= body.y - 1.0);
+        assert!(focused.rect.y + focused.rect.height <= body.y + body.height + 1.0);
+        page.nav(Nav::Down);
+        page.still();
+    }
+    assert_eq!(seen.len(), count);
+    page.nav(Nav::Cancel);
+    focused(&mut page, "OPPONENT'S DECK");
+    assert!((page.focus().0.unwrap().rect.y - opener.y).abs() < 1.0);
+    page.nav(Nav::Confirm);
+    page.still();
+    pointer(
+        &mut page,
+        PointerKind::Touch,
+        PointerPhase::Down,
+        Vec2::ZERO,
+    );
+    pointer(&mut page, PointerKind::Touch, PointerPhase::Up, Vec2::ZERO);
+    focused(&mut page, "OPPONENT'S DECK");
+}
+
+#[test]
+fn a_vertical_swipe_on_effort_scrolls_without_changing_the_level() {
+    let mut page = home();
+    page.nav(Nav::Confirm);
+    page.still();
+    rotate(&mut page);
+    for _ in 0..3 {
+        page.nav(Nav::Down);
+    }
+    focused(&mut page, "AI effort");
+    let slider = page.focus().0.unwrap().rect;
+    let start = Vec2::new(
+        slider.x + slider.width * 0.25,
+        slider.y + slider.height / 2.0,
+    );
+    let before = page.client_mut().handoff()["start"]["effort"].clone();
+    let up = start - Vec2::new(2.0, 50.0);
+    for (phase, at) in [
+        (PointerPhase::Down, start),
+        (PointerPhase::Move, up),
+        (PointerPhase::Up, up),
+    ] {
+        pointer(&mut page, PointerKind::Touch, phase, at);
+    }
+    page.still();
+    assert_eq!(page.client_mut().handoff()["start"]["effort"], before);
+    let slider = page.find("slider \"AI effort\"").rect();
+    assert!(slider.y < start.y - 30.0);
+    let start = Vec2::new(
+        slider.x + slider.width / 2.0,
+        slider.y + slider.height / 2.0,
+    );
+    let end = Vec2::new(slider.x + slider.width, start.y + 2.0);
+    for (phase, at) in [
+        (PointerPhase::Down, start),
+        (PointerPhase::Move, end),
+        (PointerPhase::Up, end),
+    ] {
+        pointer(&mut page, PointerKind::Touch, phase, at);
+    }
+    page.still();
+    assert_eq!(page.client_mut().handoff()["start"]["effort"], 100);
+    page.key(KeyCode::ArrowLeft);
+    page.still();
+    assert_eq!(page.client_mut().handoff()["start"]["effort"], 95);
+}
+
+#[test]
+fn dragging_the_scrollbar_exposes_start_without_activating_a_control() {
+    let mut page = home();
+    page.nav(Nav::Confirm);
+    page.still();
+    rotate(&mut page);
+    let body = page.find("region \"menu body\"").rect();
+    let start = Vec2::new(body.x + body.width - 8.0, body.y + 11.0);
+    let bottom = Vec2::new(start.x, body.y + body.height - 8.0);
+    for (phase, point) in [
+        (PointerPhase::Down, start),
+        (PointerPhase::Move, bottom),
+        (PointerPhase::Up, bottom),
+    ] {
+        pointer(&mut page, PointerKind::Mouse, phase, point);
+    }
+    page.still();
+    let button = page.find("button \"Start\"").rect();
+    assert!(button.y >= body.y && button.y + button.height <= body.y + body.height + 1.0);
+    assert_eq!(page.client_mut().handoff()["start"]["fair"], true);
+}
+
+#[test]
+fn reflow_preserves_the_active_seed_edit_and_reveals_the_field() {
+    let mut page = home();
+    page.nav(Nav::Confirm);
+    page.still();
+    page.type_text("field \"seed\"", "123");
+    page.key(KeyCode::ArrowLeft);
+    rotate(&mut page);
+    focused(&mut page, "seed");
+    let body = page.find("region \"menu body\"").rect();
+    let field = page.find("field \"seed\"").rect();
+    assert!(field.y >= body.y && field.y + field.height <= body.y + body.height + 1.0);
+    page.key(KeyCode::Backspace);
+    page.still();
+    assert_eq!(page.field("seed").text, "13");
+    assert_eq!(page.client_mut().handoff()["start"]["seed"], "13");
 }

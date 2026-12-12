@@ -24,6 +24,8 @@ mod pointed;
 pub use pointed::PointerTarget;
 mod reconcile;
 mod scroll;
+mod scrollbar;
+pub use scrollbar::ScrollThumb;
 mod shadows;
 mod shake;
 pub use shadows::shape_radius;
@@ -600,6 +602,9 @@ impl Layer {
                 (corner, at_once || reflowed)
             };
             self.place(child, origin, unseen, child_at_once);
+        }
+        if node.is_scroller() {
+            node.position_bar();
         }
     }
 

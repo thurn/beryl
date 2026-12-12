@@ -94,7 +94,15 @@ impl Geometry {
             if node.element.style.overflow == Overflow::Visible {
                 inherited
             } else {
-                Some(ScreenClip::cut(self.painted, inherited))
+                let mut clip = self.painted;
+                if node.card_popup() {
+                    // Rows scroll behind the popup's rim. Leave the opaque
+                    // base in place between the row clip and that rim.
+                    let inset = node.element.style.padding[0];
+                    clip.y += inset;
+                    clip.height = (clip.height - 2.0 * inset).max(0.0);
+                }
+                Some(ScreenClip::cut(clip, inherited))
             }
         })
     }
