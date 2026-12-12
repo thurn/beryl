@@ -437,6 +437,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::encore::SCENARIOS,
     ),
     (
+        "keywords::gift",
+        names::SCRAPSHOOTER,
+        keywords::gift::SCENARIOS,
+    ),
+    (
         "keywords::devoid",
         keywords::devoid::VESTIGE,
         keywords::devoid::SCENARIOS,
