@@ -65,25 +65,37 @@ def format_iso(moment: datetime) -> str:
 
 def instruction_rates(db: sqlite3.Connection) -> tuple[dict[str, float], float]:
     """Per-machine instructions per CPU second for machines that report instructions, and the
-    fleet-wide rate across all such records."""
-    machine_rates: dict[str, float] = {}
-    total_instr = 0.0
-    total_cpu = 0.0
-    for machine, instr, cpu_s in db.execute(
-        """SELECT machine, sum(instructions), sum(cpu_seconds)
-        FROM ignite_records
-        WHERE instructions IS NOT NULL AND instructions > 0 AND cpu_seconds > 0
-        GROUP BY machine"""
-    ):
-        i_val = float(instr)
-        c_val = float(cpu_s)
-        machine_rates[str(machine)] = i_val / c_val
-        total_instr += i_val
-        total_cpu += c_val
-    fleet_rate = (
-        total_instr / total_cpu if total_cpu > 0 else DEFAULT_INSTRUCTIONS_PER_SECOND
-    )
-    return machine_rates, fleet_rate
+    fleet-wide rate across all such records.
+
+    The rates come from `build` rows only. A build's compiler processes live long enough for
+    the sampler to see them, but a `nextest` row's test processes often start and exit between
+    two readings, so its instructions are undercounted (see `record_t_instructions`). Learning
+    the rate from those rows would lower the very threshold that detects them. A store with no
+    `build` rows that report instructions falls back to all rows that do."""
+    for verb_clause in ("AND verb = 'build'", ""):
+        machine_rates: dict[str, float] = {}
+        total_instr = 0.0
+        total_cpu = 0.0
+        for machine, instr, cpu_s in db.execute(
+            f"""SELECT machine, sum(instructions), sum(cpu_seconds)
+            FROM ignite_records
+            WHERE instructions IS NOT NULL AND instructions > 0 AND cpu_seconds > 0
+            {verb_clause}
+            GROUP BY machine"""
+        ):
+            i_val = float(instr)
+            c_val = float(cpu_s)
+            machine_rates[str(machine)] = i_val / c_val
+            total_instr += i_val
+            total_cpu += c_val
+        if total_cpu > 0:
+            return machine_rates, total_instr / total_cpu
+    return {}, DEFAULT_INSTRUCTIONS_PER_SECOND
+
+
+# A row whose instructions are below this share of what its CPU seconds would retire at the
+# machine's rate is treated as having no instructions.
+UNDERCOUNT_SHARE = 0.5
 
 
 def record_t_instructions(
@@ -94,12 +106,16 @@ def record_t_instructions(
     fleet_rate: float,
 ) -> tuple[float, bool]:
     """Instructions retired in trillions for one `ignite_records` row, and whether it was
-    converted from `cpu_seconds`."""
+    converted from `cpu_seconds`. Instructions below `UNDERCOUNT_SHARE` of `cpu_seconds` times
+    the machine's rate are an undercount (macOS gives no total for reaped children, and the
+    process-group sampler misses short-lived test processes), so they are converted too.
+    """
+    rate = machine_rates.get(machine, fleet_rate)
     if instructions is not None and instructions > 0:
-        return instructions / TRILLION, False
+        if cpu_seconds <= 0 or instructions >= UNDERCOUNT_SHARE * cpu_seconds * rate:
+            return instructions / TRILLION, False
     if cpu_seconds <= 0:
         return 0.0, False
-    rate = machine_rates.get(machine, fleet_rate)
     return (cpu_seconds * rate) / TRILLION, True
 
 

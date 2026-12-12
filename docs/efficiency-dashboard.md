@@ -831,6 +831,16 @@ records, otherwise at the fleet's measured rate
 billion instructions per second on 2026-12-06). A store with no instruction
 records falls back to 8.30 billion per second.
 
+A row's instructions are also treated as missing, and the row converted from
+`cpu_seconds`, when they are below half of `cpu_seconds` times its machine's
+rate. On the Macs, macOS gives no instruction total for reaped children and the
+sampler misses test processes that start and exit between two readings, so a
+`nextest` row can read a fiftieth of its real instructions, and its figure
+would depend on how long the test processes lived rather than on the work. To
+keep those rows from lowering the threshold that detects them, the machine and
+fleet rates are learned from `build` rows only (from all rows, when no `build`
+row has instructions).
+
 Every row also falls into one of four parts, so a week can show which part
 moved:
 

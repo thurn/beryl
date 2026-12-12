@@ -590,3 +590,28 @@ def test_fleet_cpu_pitfall4_tip_cpu_is_per_round_not_per_landing(
     assert weeks[0]["tip"] == 10.0
     assert weeks[1]["tip"] == 2.0
     assert fleet_cpu.daily_points is metrics.METRICS["ignite.cpu-per-work"].points
+
+
+def test_fleet_cpu_converts_undercounted_mac_test_rows(
+    tmp_path: Path, cache: Path
+) -> None:
+    """A Mac `rust` test row of 40 CPU seconds with 0.01 T is converted at the machine's rate,
+    which is learned from `build` rows only; a build row's own instructions are kept."""
+    conn = store.open_store(paths.store())
+    with conn:
+        # The Mac's rate: 1e12 instructions in 100 CPU seconds is 10 G per second.
+        _seed_record(
+            conn, 1, verb="build", family="engine", cpu_s=100.0, instructions=1e12
+        )
+        _seed_record(conn, 2, verb="test", cpu_s=40.0, instructions=1e10)
+    rates, fleet = fleet_cpu.instruction_rates(conn)
+    assert rates["m-mac"] == pytest.approx(1e10)
+    assert fleet == pytest.approx(1e10)
+    assert fleet_cpu.record_t_instructions("m-mac", 40.0, 1e10, rates, fleet) == (
+        pytest.approx(0.4),
+        True,
+    )
+    assert fleet_cpu.record_t_instructions("m-mac", 100.0, 1e12, rates, fleet) == (
+        pytest.approx(1.0),
+        False,
+    )
