@@ -3,6 +3,7 @@
 //! that player does not know.
 
 mod decision;
+mod digest;
 mod event;
 mod names;
 mod neutral;
@@ -16,6 +17,7 @@ mod table;
 mod view;
 
 pub use decision::*;
+pub use digest::ViewDigest;
 pub use event::*;
 pub use names::*;
 pub use neutral::MarkerPreview;

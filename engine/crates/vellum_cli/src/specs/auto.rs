@@ -23,7 +23,7 @@ use vellum_engine::TurnStep;
 use vellum_engine::card::CardDef;
 use vellum_scenario::{Action, P0, Permanent, Scenario};
 use vellum_session::prompt::ShapeBody;
-use vellum_session::protocol::{PlayerView, Status};
+use vellum_session::protocol::{PlayerView, Status, ViewDigest};
 
 use super::{Moment, Unreached, View, trace};
 use crate::Catalog;
@@ -65,38 +65,13 @@ pub struct Played {
 
 /// [`Played::digest`]: the views shown, then the reason the play did not reach its decision.
 fn digest(traced: &Result<(PlayerView, Vec<PlayerView>), Unreached>) -> u64 {
-    let mut fnv = Fnv(0xcbf2_9ce4_8422_2325);
+    let mut digest = ViewDigest::default();
     match traced {
-        Ok((_, views)) => {
-            // A view always serializes: it is the protocol message the client reads.
-            let _ = serde_json::to_writer(&mut fnv, views);
-        }
-        Err(Unreached::Panicked(why)) => fnv.add(format!("panicked: {why}").as_bytes()),
-        Err(Unreached::Failed(why)) => fnv.add(format!("failed: {why}").as_bytes()),
+        Ok((_, views)) => digest.add_views(views),
+        Err(Unreached::Panicked(why)) => digest.add(format!("panicked: {why}").as_bytes()),
+        Err(Unreached::Failed(why)) => digest.add(format!("failed: {why}").as_bytes()),
     }
-    fnv.0
-}
-
-/// FNV-1a, 64 bits: stable across runs and platforms, unlike std's hasher.
-struct Fnv(u64);
-
-impl Fnv {
-    fn add(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.0 = (self.0 ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-        }
-    }
-}
-
-impl std::io::Write for Fnv {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.add(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
+    digest.finish()
 }
 
 /// What made a candidate, which decides whether it is kept once recorded.
