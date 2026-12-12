@@ -125,7 +125,10 @@ impl Card {
             .align_items(Align::Center)
             .gap(space::S)
             .padding(space::S)
-            .children((self.width >= 5.0 * side).then(|| row().width(side).shrink(0.0)))
+            .children(
+                (self.width >= ratio::AMETHYST_CENTERED_HEADER * side)
+                    .then(|| row().width(side).shrink(0.0)),
+            )
             .child(
                 text(title)
                     .style(self.display_type(

@@ -2109,6 +2109,10 @@
         "value": 1.4,
         "note": "The card is seven units high for every five units of width."
       },
+      "AMETHYST_CENTERED_HEADER": {
+        "value": 5,
+        "note": "A centered title needs three button widths between Close and its matching spacer."
+      },
       "AMETHYST_SHORT_HEADER": {
         "value": 0.2,
         "note": "Keep a fifth of the height for the wordmark when the body needs to scroll."
