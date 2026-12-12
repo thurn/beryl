@@ -10868,7 +10868,9 @@
     {
       "published_at": "2022-04-29",
       "hash": "be885279c5f5",
-      "covered": "Replacement::enters_with_counters: a shield counter is no ability, and the library scenario \"A shield counter still prevents Lightning Bolt under Dress Down\" shows the counter protecting without any ability"
+      "scenario": [
+        "A shield counter still prevents Lightning Bolt under Dress Down"
+      ]
     },
     {
       "published_at": "2022-04-29",
