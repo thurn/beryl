@@ -275,6 +275,25 @@ fn set_bands(frame: &mut Frame) {
     );
     frame.opaque = super::index(opaque);
     frame.layer = super::index(layer);
+    if !frame.menu_faces.is_empty() {
+        // Each flat band preserves push order. Resolve both ends after the
+        // table and any raised cards have taken their places in the draw list.
+        frame.menu_faces.retain_mut(|face| {
+            let band = face.band as usize;
+            let first = frame.bands[band] as usize;
+            let keys = &frame.scratch.keys[first..frame.bands[band + 1] as usize];
+            let position = |pushed: u32| {
+                super::index(
+                    first + keys.partition_point(|&key| record_index(key) < pushed as usize),
+                )
+            };
+            face.paint = position(face.pushed.start)..position(face.pushed.end);
+            !face.paint.is_empty()
+        });
+        frame
+            .menu_faces
+            .sort_unstable_by_key(|face| face.paint.start);
+    }
     if let Some(backdrop) = &mut frame.backdrop {
         // Within the flat layer's band, records keep their push order (`depth_key`), so the
         // push indexes rise.

@@ -113,3 +113,22 @@ impl Node {
         mask_of(self)
     }
 }
+
+/// A box's corners as a resolved element holds them: bottom left, bottom right, top right and
+/// top left, on screen.
+pub(super) fn corners(rect: Rect, turn: f32) -> [Vec2; 4] {
+    let (right, bottom) = (rect.x + rect.width, rect.y + rect.height);
+    let corners = [
+        Vec2::new(rect.x, bottom),
+        Vec2::new(right, bottom),
+        Vec2::new(right, rect.y),
+        Vec2::new(rect.x, rect.y),
+    ];
+    if turn == 0.0 {
+        return corners;
+    }
+    // A card that takes presses through its host uses the same outline as its settled face.
+    let center = corners[0].midpoint(corners[2]);
+    let rotation = Vec2::from_angle(turn);
+    corners.map(|corner| center + rotation.rotate(corner - center))
+}

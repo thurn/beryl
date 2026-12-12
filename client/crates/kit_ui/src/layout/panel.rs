@@ -377,13 +377,42 @@ fn write_backdrop(
     );
 }
 
+/// Surround only the box paint with a material. Glyphs and child elements
+/// are separate records, even when the label belongs to the same button.
+pub(super) fn write_box(
+    node: &Node,
+    shadows: &[Shadow],
+    panel: Option<&Panel>,
+    (rect, focus_shown): (Rect, bool),
+    look: &Look,
+    builder: &mut FrameBuilder,
+    camera: &ScreenPlane,
+) {
+    let paint = |builder: &mut FrameBuilder| {
+        paint_box(node, shadows, panel, rect, look, builder, camera);
+    };
+    let style = &node.element.style;
+    if let Some(surface) = style.surface {
+        builder.menu_face(
+            surface,
+            look.zoom.rect(rect),
+            style.radius,
+            camera.scale(),
+            focus_shown,
+            paint,
+        );
+    } else {
+        paint(builder);
+    }
+}
+
 /// Writes `node`'s box, which fills `rect`: its outer box shadows (in `state`), its `panel` if
 /// it has one, and its inset box shadows, faded, filtered and clipped by `look`.
 ///
 /// A panel with gradients, or under a blur, is written as layers, as CSS paints a box: its
 /// color, then its gradients last first, then its border over them. A blurred color is drawn as
 /// a gradient of one stop, whose record can blur its edges.
-pub(super) fn write_box(
+fn paint_box(
     node: &Node,
     shadows: &[Shadow],
     panel: Option<&Panel>,

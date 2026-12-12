@@ -7,6 +7,8 @@ mod builder;
 mod draw;
 mod labels;
 mod look;
+mod menu;
+pub use menu::{MenuFace, MenuPaint};
 mod order;
 mod paint;
 mod place;
@@ -383,6 +385,8 @@ pub struct Frame {
     pub names: String,
     /// In drawing order.
     pub draws: Vec<Draw>,
+    /// Material replacements in drawing order. Empty outside the menu.
+    pub menu_faces: Vec<MenuFace>,
     /// Parallel to `draws`: whether each record came from a tier-only layer (`baseline_only` or
     /// `enhanced_only`) so cross-tier parity checks can compare only shared records.
     pub tier_only: Vec<bool>,
@@ -496,6 +500,7 @@ impl Frame {
             drop_regions: Vec::with_capacity(8),
             names: String::with_capacity(name_bytes),
             draws: Vec::with_capacity(draws),
+            menu_faces: Vec::with_capacity(elements.min(LAYER_ELEMENTS)),
             tier_only: Vec::with_capacity(draws),
             opaque: 0,
             layer: 0,

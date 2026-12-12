@@ -795,5 +795,6 @@ fn a_saved_game_before_the_agents_replaces_a_preview() {
         FixtureMessage::game_update(&update),
     ]);
     assert_eq!(page.client_mut().screen(), Screen::Game);
+    assert!(page.frame().menu_faces.is_empty());
     assert!(page.try_find("button \"Single Player\"").is_err());
 }

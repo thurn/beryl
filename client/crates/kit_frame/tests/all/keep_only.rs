@@ -111,3 +111,57 @@ fn keeping_a_subtree_drops_everything_else_and_its_bands_follow() {
     assert_eq!(frame.bands[cover]..frame.bands[cover + 1], 0..3);
     assert_eq!(frame.layer, 0);
 }
+
+#[test]
+fn popup_paint_covers_earlier_labels_and_filtering_keeps_the_draw_ranges_valid() {
+    use kit_base::geometry::Rect;
+    use kit_base::paint::MenuSurface;
+    use kit_frame::frame::MenuPaint;
+
+    let mut frame = Frame::with_capacity(4, 12, 64);
+    frame.looking = true;
+    let mut builder = FrameBuilder::new(&mut frame, Tier::Enhanced, crate::card());
+    let rect = Rect {
+        x: 7.0,
+        y: 3.0,
+        width: 120.0,
+        height: 44.0,
+    };
+    builder.with_layer_band(Band::Foreground, |builder| {
+        builder.resolved("list", element(2, u32::MAX));
+        builder.menu_face(MenuSurface::Popup, rect, 0.0, 1.0, false, |b| {
+            b.draw(Band::Layer, quad(3));
+        });
+        builder.draw(Band::Layer, quad(4));
+    });
+    builder.resolved("row", element(1, u32::MAX));
+    builder.menu_face(MenuSurface::Button, rect, 0.0, 1.0, false, |b| {
+        b.draw(Band::Layer, quad(1));
+    });
+    builder.draw(Band::Layer, quad(2));
+    builder.draw(Band::Opaque, quad(0));
+    builder.finish();
+    let [row, list] = frame.menu_faces.as_slice() else {
+        panic!("missing faces")
+    };
+    assert!(list.elevation > row.elevation);
+    assert_eq!(row.paint, 1..2);
+    assert_eq!(list.paint, 3..4);
+    assert_eq!(tags(&frame), [0, 1, 2, 3, 4]);
+    assert_eq!(
+        frame.menu_paint(frame.layer..5).collect::<Vec<_>>(),
+        [
+            MenuPaint::Face(row),
+            MenuPaint::Records(2..3),
+            MenuPaint::Face(list),
+            MenuPaint::Records(4..5),
+        ]
+    );
+    frame.keep_only(|owner| owner == 0);
+    assert_eq!(tags(&frame), [3, 4]);
+    assert_eq!(frame.menu_faces.len(), 1);
+    assert_eq!(frame.menu_faces[0].paint, 0..1);
+    let mut builder = FrameBuilder::new(&mut frame, Tier::Baseline, crate::card());
+    builder.draw(Band::Opaque, quad(5));
+    assert!(builder.finish().menu_faces.is_empty());
+}

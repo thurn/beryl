@@ -401,3 +401,54 @@ fn scrolling_the_card_keeps_the_heading_and_footer_in_place() {
     let [_, last, _, h] = find(&after, Role::Button, "Item 19").1;
     assert!(last >= top && close(last + h, top + height));
 }
+
+#[test]
+fn a_clipped_menu_button_keeps_one_stationary_target_during_a_press() {
+    use kit_base::paint::MenuSurface;
+    use kit_frame::frame::StateBits;
+    use kit_ui::widgets::amethyst::Card;
+
+    let card = Card::fit(window(), false);
+    let mut layer = layer();
+    layer.show(Some(
+        column()
+            .width(240.0)
+            .height(50.0)
+            .overflow(Overflow::ScrollY)
+            .child(card.action("Select").on_press(1_u8)),
+    ));
+    let before = write(&mut layer);
+    let (id, bounds) = find(&before, Role::Button, "Select");
+    layer.point_at(Some(id), Some(id));
+    let held = write(&mut layer);
+    assert_eq!(find(&held, Role::Button, "Select"), (id, bounds));
+    let [face] = held.menu_faces.as_slice() else {
+        panic!("expected one material for the button");
+    };
+    assert_eq!(face.material, MenuSurface::Button);
+    assert_eq!(face.id, id);
+    assert!(close(face.scale, SCALE));
+    assert!(face.state.has(StateBits::HELD));
+    let pressed: Vec<_> = held
+        .resolved
+        .iter()
+        .filter(|node| node.interactive)
+        .collect();
+    assert_eq!(pressed.len(), 1);
+    assert_eq!(pressed[0].id, id);
+    assert_eq!(face.clip, pressed[0].clip);
+    let clip = face.clip.expect("scroll clip");
+    assert!(face.rect.height > clip.height);
+    assert_eq!(
+        layer
+            .press_at(Vec2::new(clip.x + 1.0, clip.y + 1.0), true)
+            .unwrap()
+            .0,
+        id
+    );
+    assert!(
+        layer
+            .press_at(Vec2::new(clip.x + 1.0, clip.y + clip.height + 1.0), true)
+            .is_none()
+    );
+}

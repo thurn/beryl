@@ -17,6 +17,8 @@ fn card() -> glam::Vec2 {
 }
 
 mod common;
+#[path = "frame_allocation/layer.rs"]
+mod layer;
 
 use game_hud::hud::anchors::anchor_target;
 use kit_ui::input::Input as DeviceInput;
@@ -33,12 +35,12 @@ use game_table::table::Place;
 use game_table::table::Table;
 use glam::Vec2;
 use kit_frame::frame::{Frame, FrameBuilder, Material, Role, StateBits, Vfx, sprites};
-use kit_ui::element::{Anchor, floats, row, text};
+use kit_ui::element::{Anchor, row, text};
 use kit_ui::input::{
     AssetReady, Button, GlyphCell, Insets, Modifiers, Pointer, PointerKind, PointerPhase, Size,
     Tier,
 };
-use kit_ui::layout::{FloatLook, Layer};
+use kit_ui::layout::Layer;
 use vellum_protocol::GameUpdate;
 use vellum_protocol::prompt::{ButtonId, PromptButton, Purpose, ShapeBody};
 use vellum_protocol::protocol::{
@@ -257,7 +259,8 @@ fn a_frame_with_a_prompt_bar_allocates_nothing() {
 
     tables_allocate_nothing();
 
-    a_moved_float_allocates_nothing();
+    layer::a_moved_float_allocates_nothing();
+    layer::menu_frames_allocate_nothing();
     an_anchored_element_allocates_nothing();
     a_transition_allocates_nothing();
     changing_the_look_of_a_grid_allocates_nothing();
@@ -572,38 +575,6 @@ fn a_rising_hand_card_allocates_nothing() {
             );
         }
     }
-}
-
-/// A float moved and faded by a new look, then written into a frame.
-fn a_moved_float_allocates_nothing() {
-    let mut layer = Layer::new();
-    layer.float(floats::LIFE[0], Some(text("20")));
-    let mut frame = Frame::with_capacity(64, 256, 1024);
-    let table = Table::new(
-        crate::test_data::data(),
-        game_table::table::Window::default(),
-    );
-    let before = ALLOCATIONS.load(Ordering::Relaxed);
-    layer.set_float_look(
-        floats::LIFE[0],
-        FloatLook {
-            point: Vec2::new(100.0, 50.0),
-            anchor: Vec2::new(0.5, 0.5),
-            opacity: 0.5,
-            tint: Some([255, 0, 0, 255]),
-            ..FloatLook::default()
-        },
-    );
-    let mut builder = FrameBuilder::new(&mut frame, Tier::Baseline, card());
-    layer.write(&mut builder, &table.camera().screen_plane(), false);
-    let elements = builder.finish().resolved.len();
-    let after = ALLOCATIONS.load(Ordering::Relaxed);
-    assert_eq!(elements, 1, "the frame holds the float");
-    assert_eq!(
-        after - before,
-        0,
-        "allocations setting a float's look and writing it"
-    );
 }
 
 /// The frames while a card flies with an element of the flat layer anchored to it: each one

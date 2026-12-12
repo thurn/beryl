@@ -11,6 +11,7 @@ use std::cell::Cell;
 use glam::{Affine3A, Vec2};
 
 use super::edit::Marks;
+use super::geometry::corners;
 use super::panel::{Chain, Panel, box_shadows, ink, look_of, panel, write_box};
 use super::shadows::write_icon_shadows;
 use super::{Layer, Node, text_top};
@@ -126,6 +127,10 @@ impl Layer {
 
     /// A held button sinks a point, and a refused press can shake its control.
     pub(super) fn node_sink(&self, node: &Node, state: StateBits) -> Vec2 {
+        if node.element.style.surface.is_some() {
+            // Menu presses lower the material, leaving its hit rectangle fixed.
+            return Vec2::ZERO;
+        }
         let sink = if state.has(StateBits::HELD) && sinks(node) {
             Vec2::Y
         } else {
@@ -212,18 +217,20 @@ impl Layer {
         {
             builder.shows(index, show.object_id());
         }
+        let panel = panel.as_ref();
         if builder.looking() {
             let ink = ink(node, state, look.tint, self.focus_shown);
             look_of(
                 node,
                 (index, state),
-                (panel.as_ref(), mask.as_ref()),
+                (panel, mask.as_ref()),
                 shadows,
                 ink,
                 builder,
             );
         }
-        write_box(node, shadows, panel.as_ref(), rect, &look, builder, camera);
+        let bounds = (rect, self.focus_shown);
+        write_box(node, shadows, panel, bounds, &look, builder, camera);
         let shown = Look {
             point: look.point + node.offset() + geometry.sink,
             ..look
@@ -763,25 +770,6 @@ pub(super) fn moved(rect: Rect, offset: Vec2) -> Rect {
         y: rect.y + offset.y,
         ..rect
     }
-}
-
-/// A box's corners as a resolved element holds them: bottom left, bottom right, top right and
-/// top left, on screen.
-fn corners(rect: Rect, turn: f32) -> [Vec2; 4] {
-    let (right, bottom) = (rect.x + rect.width, rect.y + rect.height);
-    let corners = [
-        Vec2::new(rect.x, bottom),
-        Vec2::new(right, bottom),
-        Vec2::new(right, rect.y),
-        Vec2::new(rect.x, rect.y),
-    ];
-    if turn == 0.0 {
-        return corners;
-    }
-    // A card that takes presses through its host uses the same outline as its settled face.
-    let center = corners[0].midpoint(corners[2]);
-    let rotation = Vec2::from_angle(turn);
-    corners.map(|corner| center + rotation.rotate(corner - center))
 }
 
 /// The filter functions drawn on the element and its children. A backdrop filter applies

@@ -903,6 +903,18 @@
       }
     },
     "size": {
+      "AMETHYST_FIELD_DEPTH": {
+        "value": 1,
+        "note": "The height of an inset field above the panel in logical points."
+      },
+      "AMETHYST_BUTTON_DEPTH": {
+        "value": 3,
+        "note": "The height of a raised face before a press."
+      },
+      "AMETHYST_POPUP_DEPTH": {
+        "value": 8,
+        "note": "The height of a popup above the controls it covers."
+      },
       "AMETHYST_REFERENCE": {
         "value": 708.75,
         "note": "The card height at the reference desktop size of 1600 by 900."
