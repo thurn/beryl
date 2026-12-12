@@ -202,13 +202,7 @@ impl Ctx {
             {
                 self.put_from_hand.clone().unwrap_or_default()
             }
-            Objects::Carried | Objects::CarriedYouControl => match self.carried_tokens_plural {
-                Some(false) => "it",
-                Some(true) => "them",
-                None if self.carried_noun() == "creature" => "that creature",
-                None => "that card",
-            }
-            .to_owned(),
+            Objects::Carried | Objects::CarriedYouControl => self.carried_reference(),
             Objects::All { zone, filter } => self.all_objects(zone, filter),
             Objects::InZoneOf {
                 zone,
@@ -242,6 +236,18 @@ impl Ctx {
                 format!("{} other than {}", self.objects(*objects), self.this)
             }
         }
+    }
+
+    /// How a carried object is named once the carried tokens are known: "it", "them",
+    /// "that creature" or "that card".
+    fn carried_reference(&self) -> String {
+        match self.carried_tokens_plural {
+            Some(false) => "it",
+            Some(true) => "them",
+            None if self.carried_noun() == "creature" => "that creature",
+            None => "that card",
+        }
+        .to_owned()
     }
 
     /// A player's whole zone or the matching cards in it.
