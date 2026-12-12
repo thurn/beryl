@@ -372,6 +372,22 @@ pub(in crate::casting) fn hit_granted_escape<L: Layout>(
     }
 }
 
+/// Whether the face's own permission to cast it from its graveyard using the casting option of
+/// kind `kind` ("You may cast this card from your graveyard using its blitz ability.") is what
+/// a cast for that option relies on; notes the permission as done ([`crate::coverage`]).
+pub(in crate::casting) fn uses_self_cast_permission(face: &Face, kind: OptionKind) -> bool {
+    let permission = face.abilities.iter().find(|a| {
+        a.self_cast_using()
+            .is_some_and(|(zone, option)| zone == Zone::Graveyard && option == kind)
+    });
+    if cfg!(debug_assertions)
+        && let Some(ability) = permission
+    {
+        crate::coverage::hit(ability);
+    }
+    permission.is_some()
+}
+
 /// Which graveyard permissions this card may use: a permanent's permission, a printed
 /// alternative cost, or its own static ability. Each requires the caster's graveyard.
 #[cold]

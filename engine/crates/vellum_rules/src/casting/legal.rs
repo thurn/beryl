@@ -48,7 +48,9 @@ use refusal::keep_furthest;
 pub(crate) use refusal::refusal;
 pub use ways::castable_from_graveyard;
 use ways::{Ways, cast_sources, higher_x_is_payable};
-pub(super) use ways::{hit_granted_escape, use_self_graveyard_permission};
+pub(super) use ways::{
+    hit_granted_escape, use_self_graveyard_permission, uses_self_cast_permission,
+};
 
 // Only a face with one of these keywords can pay with objects, even when another card
 // in the same game enables the capability.

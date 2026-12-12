@@ -442,20 +442,6 @@ impl Ctx {
         clauses
     }
 
-    /// Whether an instruction, or one it may do, creates a token: what "if you didn't create a
-    /// token this way" after it asks about.
-    fn creates_tokens(effect: &Effect) -> bool {
-        match effect {
-            Effect::CreateCopies { .. }
-            | Effect::CreateTokens { .. }
-            | Effect::CreateTappedTokens { .. }
-            | Effect::CreateAttackingTokens { .. } => true,
-            Effect::Sequence(effects) => effects.iter().any(Ctx::creates_tokens),
-            Effect::If { then, .. } => Ctx::creates_tokens(then),
-            _ => false,
-        }
-    }
-
     /// Render an instruction whose wording can depend on the preceding instruction.
     fn sequence_step(&mut self, previous: Option<&Effect>, effect: &Effect) -> Vec<String> {
         match (previous, effect) {

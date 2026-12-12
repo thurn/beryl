@@ -71,7 +71,7 @@ pub(crate) fn begin_cast<L: Layout>(
             costs.pays_printed_flashback(cast_face),
             costs.paid(cast_face).any(|option| {
                 option.from_graveyard()
-                    || cast_face.casts_self_using(Zone::Graveyard, option.option_kind())
+                    || super::legal::uses_self_cast_permission(cast_face, option.option_kind())
             }),
         )
     } else {

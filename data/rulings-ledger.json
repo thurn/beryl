@@ -8523,7 +8523,7 @@
     {
       "published_at": "2024-06-07",
       "hash": "21a3d4d90bab",
-      "covered": "CastingOption::Bestow is a casting option, so a permanent that enters any other way is the printed face"
+      "covered": "CastingOption::Bestow"
     },
     {
       "published_at": "2024-06-07",
@@ -8555,7 +8555,7 @@
     {
       "published_at": "2024-11-08",
       "hash": "7e5f9c02980a",
-      "covered": "Trigger::of(TriggerEvent::Enters, ..) watches only entering the battlefield, and a permanent that becomes a land does not enter"
+      "untestable": "No card the scenarios can use makes a permanent already on the battlefield become a land, so the absence of the trigger cannot be shown"
     },
     {
       "published_at": "2024-11-08",
@@ -9329,7 +9329,7 @@
     {
       "published_at": "2022-04-29",
       "hash": "be228f714e8a",
-      "covered": "Ability::BLITZ_SACRIFICE sacrifices only an object still on the battlefield; the rules test a_blitzed_creature_that_dies_early_draws_a_card in vellum_rules tests/all/blitz.rs shows it staying where it died"
+      "covered": "Ability::BLITZ_SACRIFICE"
     },
     {
       "published_at": "2022-04-29",
@@ -9348,12 +9348,12 @@
     {
       "published_at": "2022-04-29",
       "hash": "afa4a625f7a0",
-      "covered": "Ability::blitz and Ability::BLITZ_DRAW read Condition::Paid of the permanent itself, which a copy does not inherit"
+      "covered": "Ability::blitz"
     },
     {
       "published_at": "2022-04-29",
       "hash": "33dbaf894762",
-      "covered": "Ability::blitz grants haste only; nothing in the vocabulary requires the creature to attack, so the attack is the controller's decision"
+      "untestable": "Nothing requires a creature with blitz to attack, so a scenario can only show that attacking is optional by an attack not being declared, which every creature already shows"
     }
   ],
   "Tendrils of Agony": [

@@ -26,6 +26,7 @@
 //! - [`card`]: a face's paragraphs, in Oracle's order.
 
 mod abilities;
+mod attached;
 mod attack_keywords;
 mod auras;
 mod block_keywords;
