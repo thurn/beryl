@@ -265,7 +265,7 @@ pub fn keeps_paid_object(a: &Ability) -> bool {
                 ..
             },
         ) => Some(Some(action)),
-        CostPart::Chosen(..) => Some(None),
+        CostPart::Chosen(..) | CostPart::Materials(_) => Some(None),
         CostPart::This(_)
         | CostPart::Loyalty(_)
         | CostPart::Life(_)
