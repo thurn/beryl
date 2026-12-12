@@ -101,7 +101,9 @@ impl Client {
         } else if key.phase == KeyPhase::Down
             && !self.layer.menu_open()
             && self.features.sheet.is_none()
-            && let Some(KeyResponse::Action(action)) = self.declared_shortcut(key, Reach::App)
+            && let Some(KeyResponse::Action(action)) = self
+                .feature_shortcut("start", key)
+                .or_else(|| self.declared_shortcut(key, Reach::App))
         {
             self.begin_menu_press(source, None, action);
         }

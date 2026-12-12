@@ -4,13 +4,14 @@
 //! the desktop the keys of `lobby.host` (Cmd+N) open the host form, as the web's start screen
 //! binds them. Escape goes back to the start screen from the gallery.
 
-use game_manual::screens::table_entries::{HOST, host_press};
+use game_manual::screens::table_entries::{EntryMode, HOST, host_press};
 use kit_scene::Shortcut;
 use kit_ui::element::Action;
 use vellum_messages::MessageId;
 use vellum_protocol::SessionId;
 
 use super::Message;
+use super::menu::{MenuAction, Page};
 use crate::screens::Screen;
 
 /// The shortcuts, in the order `press` reads their indexes.
@@ -26,6 +27,7 @@ pub const SHORTCUTS: [Shortcut; 5] = [
 #[derive(Clone, Copy, Debug)]
 pub struct KeyInputs {
     pub screen: Screen,
+    pub page: Option<Page>,
     /// Whether an engine game goes on (`in_progress`).
     pub in_progress: bool,
     pub session: Option<SessionId>,
@@ -40,6 +42,13 @@ pub struct KeyInputs {
 /// nothing on the screen shown.
 #[must_use]
 pub fn press(index: usize, input: KeyInputs) -> Option<Action> {
+    if let Some(page) = input.page {
+        return (page == Page::Multiplayer && index == 3 && can_host(input.in_column)).then(|| {
+            Action::new(Message::Menu(MenuAction::Visit(Page::TableForm(
+                EntryMode::Host,
+            ))))
+        });
+    }
     let start = input.screen == Screen::Start;
     Some(match index {
         0 if start && input.in_progress => Action::new(Message::Open(Screen::Game)),
@@ -50,4 +59,9 @@ pub fn press(index: usize, input: KeyInputs) -> Option<Action> {
         4 if input.screen == Screen::Gallery => Action::new(Message::Open(Screen::Start)),
         _ => return None,
     })
+}
+
+/// A tablet can have room for a desktop column even though it cannot host.
+pub(super) const fn can_host(compact: bool) -> bool {
+    !compact && !cfg!(any(target_os = "android", target_os = "ios"))
 }

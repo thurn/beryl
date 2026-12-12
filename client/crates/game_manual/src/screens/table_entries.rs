@@ -41,7 +41,7 @@ impl TableEntries {
             mode: None,
             local_only: false,
             saved: Vec::new(),
-            saved_error: false,
+            saved_error: None,
             error: None,
             asked: false,
         }
@@ -68,8 +68,8 @@ pub struct TableEntries {
     pub local_only: bool,
     /// The tables that can be resumed, the last joined table first.
     pub saved: Vec<SavedTable>,
-    /// Whether the session could not read the saved tables.
-    pub saved_error: bool,
+    /// Why the session could not read the saved tables.
+    pub saved_error: Option<String>,
     /// Why the last table did not open, which the screen shows until the next attempt.
     pub error: Option<String>,
     /// Whether the saved tables have been asked for since the start screen last opened.
@@ -137,7 +137,7 @@ pub fn entries(
             .map(|mode| form(fields, mode, entries.local_only, layout, words)),
     );
     if !entries.saved.is_empty() {
-        let rows = (0u16..).zip(&entries.saved).map(|(at, saved)| {
+        let rows = entries.saved.iter().map(|saved| {
             let names = match &saved.guest {
                 Some(guest) => say(Msg::table_entry_saved_names(
                     saved.host.as_str(),
@@ -151,7 +151,7 @@ pub fn entries(
                     .style(BODY)
                     .color(color::TEXT_DIM),
                 None => button(&say(Msg::table_entry_resume()))
-                    .on_press(Message::Entry(EntryMessage::Resume(at))),
+                    .on_press(Message::Entry(EntryMessage::Resume(saved.id.clone()))),
             };
             row()
                 .name(&names)
@@ -169,7 +169,7 @@ pub fn entries(
                 .children(rows),
         );
     }
-    if entries.saved_error {
+    if entries.saved_error.is_some() {
         shown.push(
             text(&say(Msg::table_entry_saved_error()))
                 .style(BODY)

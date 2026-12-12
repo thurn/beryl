@@ -6,6 +6,8 @@ mod input;
 
 use app_screens::screens::Screen;
 use app_screens::screens::start::menu::{BODY, MenuAction, Page};
+use game_manual::features::lobby::{EntryMessage, Message as LobbyMessage};
+use game_manual::screens::table_entries::EntryMode;
 use glam::Vec2;
 use kit_frame::frame::{ElementId, Role};
 use kit_ui::element::Action;
@@ -38,6 +40,24 @@ pub(super) struct Position {
 }
 
 impl Menu {
+    fn back(&mut self) -> bool {
+        let Some((page, position)) = self.parents.pop() else {
+            return false;
+        };
+        self.page = page;
+        self.arriving = Some(position);
+        true
+    }
+
+    /// On success Leave returns to Multiplayer. A refusal instead uncovers
+    /// the same fields and submit button that opened the lobby.
+    pub(super) fn table_opened(&mut self) {
+        if matches!(self.page, Page::TableForm(_)) {
+            self.covered = None;
+            self.back();
+        }
+    }
+
     fn position(&self, layer: &Layer) -> Position {
         let Some(id) = layer.focused() else {
             return Position::default();
@@ -154,7 +174,8 @@ impl Client {
                     (
                         Page::Home,
                         Page::SinglePlayer | Page::Multiplayer | Page::About
-                    ) | (Page::About, Page::DeveloperTools)
+                    ) | (Page::Multiplayer, Page::TableForm(_))
+                        | (Page::About, Page::DeveloperTools)
                 ) {
                     return false;
                 }
@@ -163,14 +184,19 @@ impl Client {
                 menu.arriving = Some(Position::default());
             }
             MenuAction::Back => {
-                let Some((page, position)) = menu.parents.pop() else {
+                if !menu.back() {
                     return false;
-                };
-                menu.page = page;
-                menu.arriving = Some(position);
+                }
             }
             MenuAction::Preview | MenuAction::Quit => unreachable!(),
         }
+        let entry = match (parent, menu.page) {
+            (_, Page::TableForm(EntryMode::Host)) => EntryMessage::Host,
+            (_, Page::TableForm(EntryMode::Join)) => EntryMessage::Join,
+            (Page::TableForm(_) | Page::Multiplayer, _) => EntryMessage::CancelEntry,
+            _ => return true,
+        };
+        self.update_lobby(&LobbyMessage::Entry(entry));
         true
     }
 

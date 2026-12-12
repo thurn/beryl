@@ -58,6 +58,9 @@ pub enum Message {
 pub struct State {
     pub lobby: Lobby,
     pub entries: TableEntries,
+    /// Session replies are ordered. A list from a previous visit can arrive
+    /// after the player has already opened Multiplayer again.
+    pending_lists: usize,
 }
 
 pub enum Command {

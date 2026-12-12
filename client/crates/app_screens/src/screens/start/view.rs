@@ -5,6 +5,7 @@
 //! bug reports, and the sound button in the corner.
 
 mod menu;
+mod multiplayer;
 
 use vellum_messages::Msg;
 use vellum_protocol::SessionId;

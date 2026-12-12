@@ -1,6 +1,6 @@
 //! Adapts lobby events and replies from the session to feature messages.
 
-use app_screens::screens::{Screen, could_not_open};
+use app_screens::screens::{Screen, could_not_open, start::menu::Page};
 use game_manual::features::{
     context_menu,
     lobby::{EntryMessage, Message},
@@ -15,9 +15,17 @@ use crate::command::Reply;
 
 impl Client {
     pub(super) fn ask_saved_tables(&mut self) {
-        self.update_lobby(&Message::Entry(EntryMessage::StartVisible(
-            self.features.screen == Screen::Start,
-        )));
+        // Keep the current visit while a connection is being attempted.
+        // A refusal uncovers the form without requesting the same list again.
+        if self.features.menu.is_some() && self.opening_table() {
+            return;
+        }
+        let visible = self.features.screen == Screen::Start
+            && matches!(
+                self.menu_page(),
+                None | Some(Page::Multiplayer | Page::TableForm(_))
+            );
+        self.update_lobby(&Message::Entry(EntryMessage::StartVisible(visible)));
     }
 
     pub(super) fn take_entry_reply(&mut self, reply: Reply) {
@@ -25,12 +33,18 @@ impl Client {
             Reply::TableSaved(saved) => {
                 EntryMessage::SavedTables(saved.map_err(|reason| self.words.format(&reason)))
             }
-            Reply::TableOpen(Ok(())) => EntryMessage::TableOpened,
+            Reply::TableOpen(Ok(())) => {
+                if let Some(menu) = &mut self.features.menu {
+                    menu.table_opened();
+                }
+                EntryMessage::TableOpened
+            }
             Reply::TableOpen(Err(reason)) => return self.table_failed(self.words.format(&reason)),
             _ => return,
         };
-        self.update_lobby(&Message::Entry(message));
-        self.show_screen();
+        if self.update_lobby(&Message::Entry(message)) {
+            self.show_screen();
+        }
     }
 
     pub(super) fn table_failed(&mut self, reason: String) {

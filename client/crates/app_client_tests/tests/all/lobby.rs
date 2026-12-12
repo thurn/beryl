@@ -3,6 +3,8 @@
 //! its game starts and comes back when a game ends. The deck picker loads a saved deck or a
 //! pasted decklist, and the sideboard swap moves cards between the main deck and sideboard.
 
+mod multiplayer;
+
 use app_client::Input;
 use app_client::command::{Reply, Request, SessionCommand};
 use app_client::{Client, Config};
@@ -20,6 +22,12 @@ use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, lobby, table};
 
 /// A client on the Mac in a 1600 by 900 window, on the start screen.
 fn client_on_start() -> Client {
+    let mut client = client_at_launch();
+    client.handle(Input::Agents(Vec::new()));
+    client
+}
+
+fn client_at_launch() -> Client {
     let mut client = Client::new(
         crate::test_data::data(),
         Config {
@@ -37,7 +45,6 @@ fn client_on_start() -> Client {
         scale: 2.0,
         safe_area: Insets::default(),
     }));
-    client.handle(Input::Agents(Vec::new()));
     client
 }
 

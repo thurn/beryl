@@ -24,6 +24,12 @@ table-entry-solo-table = Solo table
 # Composed: the button that opens a table against the computer.
 table-entry-play-ai = Play against AI
 
+# Composed: groups the manual table options apart from engine games.
+table-entry-manual = Manual tables
+
+# Composed: the tables the player can reopen.
+table-entry-saved = Saved tables
+
 # Composed: the button that resumes a saved table.
 table-entry-resume = Resume table
 

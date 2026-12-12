@@ -209,12 +209,13 @@ pub(super) fn lobby(client: &mut Client, pressed: Pressed) -> Option<KeyResponse
 
 pub(super) fn start(client: &mut Client, pressed: Pressed) -> Option<KeyResponse<Action>> {
     let screen = client.features.screen;
-    if !client.screen_shown(screen) || client.menu_page().is_some() {
+    if !client.screen_shown(screen) {
         return None;
     }
     let in_progress = start::in_progress(client.show.latest().map(|update| &update.view));
     let input = start::KeyInputs {
         screen,
+        page: client.menu_page(),
         in_progress,
         session: client.session,
         has_recordings: !(client.features)

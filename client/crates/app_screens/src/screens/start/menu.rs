@@ -1,6 +1,7 @@
 //! Destinations inside the start screen. The client owns the return path. Form
 //! edits stay in their feature slots for the lifetime of the visit.
 
+use game_manual::screens::table_entries::EntryMode;
 use vellum_messages::Msg;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -8,6 +9,7 @@ pub enum Page {
     Home,
     SinglePlayer,
     Multiplayer,
+    TableForm(EntryMode),
     About,
     DeveloperTools,
 }
@@ -20,6 +22,8 @@ impl Page {
             Self::Home => Msg::screen_vellum(),
             Self::SinglePlayer => Msg::screen_single_player(),
             Self::Multiplayer => Msg::screen_multiplayer(),
+            Self::TableForm(EntryMode::Host) => Msg::table_entry_host_table(),
+            Self::TableForm(EntryMode::Join) => Msg::table_entry_join_table(),
             Self::About => Msg::screen_about(),
             Self::DeveloperTools => Msg::screen_developer_tools(),
         }

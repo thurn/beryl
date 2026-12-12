@@ -23,8 +23,8 @@ pub enum EntryMessage {
         name: String,
         invite: String,
     },
-    /// Resume the saved table at this index of the start screen's list.
-    Resume(u16),
+    /// The save's identity stays stable across a refresh of the list.
+    Resume(String),
     /// Resume the saved table with this id or invite text, as a library does that took over
     /// a hosted table's lobby when the app updated itself.
     Reopen(String),
@@ -65,18 +65,22 @@ pub(super) fn update(state: &mut State, message: &EntryMessage, effects: &mut Ef
             };
             open(state, effects, command);
         }
-        EntryMessage::Resume(at) => {
-            let Some(saved) = entries.saved.get(usize::from(*at)) else {
+        EntryMessage::Resume(id) => {
+            if !entries
+                .saved
+                .iter()
+                .any(|row| row.id == *id && row.unreadable.is_none())
+            {
                 return false;
-            };
-            let id = saved.id.clone();
-            open(state, effects, Command::Resume(id));
+            }
+            open(state, effects, Command::Resume(id.clone()));
         }
         EntryMessage::Reopen(id) => open(state, effects, Command::Resume(id.clone())),
         EntryMessage::Solo => open(state, effects, Command::Change(LobbyChange::Solo)),
         EntryMessage::Ai => open(state, effects, Command::Change(LobbyChange::Ai)),
         EntryMessage::StartVisible(visible) => {
             if *visible && !entries.asked {
+                state.pending_lists += 1;
                 effects.command(Command::SavedTables);
             }
             let changed = entries.asked != *visible;
@@ -84,8 +88,14 @@ pub(super) fn update(state: &mut State, message: &EntryMessage, effects: &mut Ef
             return changed;
         }
         EntryMessage::SavedTables(result) => {
+            if state.pending_lists > 0 {
+                state.pending_lists -= 1;
+                if state.pending_lists != 0 || !entries.asked {
+                    return false;
+                }
+            }
             entries.saved = result.as_ref().cloned().unwrap_or_default();
-            entries.saved_error = result.is_err();
+            entries.saved_error = result.as_ref().err().cloned();
         }
         EntryMessage::TableOpened => {
             entries.mode = None;

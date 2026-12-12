@@ -40,12 +40,8 @@ pub(super) fn view(page: Page, state: &State, input: &Inputs) -> Element {
             };
         }
         Page::SinglePlayer => setup(card, state, input),
-        Page::Multiplayer => body.children(game_manual::screens::table_entries::entries(
-            input.entries,
-            input.fields,
-            input.column,
-            words,
-        )),
+        Page::Multiplayer => super::multiplayer::tables(card, input),
+        Page::TableForm(mode) => super::multiplayer::form(card, input, mode),
         Page::About => body.child(link(Page::DeveloperTools)),
         Page::DeveloperTools => body
             .child(
