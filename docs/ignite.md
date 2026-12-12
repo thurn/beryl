@@ -7433,12 +7433,12 @@ assumptions in its module's `//!` header.
 - `--fast`, accepted by `run`, `sweep`, `ablate` and `validate`, models each
   family's checks as at most eight cost buckets instead of one by one: the
   two-week snapshot to 2026-12-10 has 286,350 checks, which become 648 units.
-  Use it for sweeps and quick looks: `validate ignite/sim/validation/held-out.toml
-  --fast --seed 0` replays the whole window in about 12 seconds of wall time
-  (release build, on jarvis, 2026-12-12), where one seed without it takes about
-  20 minutes. Per-check mode stays the default, and `ablate --checks` refuses
-  `--fast`. The module header of `ignite_sim::snapshot::buckets` lists what it
-  simplifies.
+  Use it for sweeps and quick looks:
+  `validate ignite/sim/validation/held-out.toml --fast --seed 0` replays the
+  whole window in about 12 seconds of wall time (release build, on jarvis,
+  2026-12-12), where one seed without it takes about 20 minutes. Per-check mode
+  stays the default, and `ablate --checks` refuses `--fast`. The module header
+  of `ignite_sim::snapshot::buckets` lists what it simplifies.
 
 Without `--snapshot`, a verb reads the newest file in `$IGNITE_HOME/sim/`.
 `--jobs N` runs N simulations at once, one thread each. A run goes through the
