@@ -44,7 +44,7 @@ impl<L: Layout> ActivationPayment<L> {
         entry: &StackEntry<L>,
         cost: PaymentCost<L>,
     ) -> Option<Self> {
-        let StackItem::Activated { of } = entry.item else {
+        let StackItem::Activated { of, .. } = entry.item else {
             return None;
         };
         if !needs_planner(t) {

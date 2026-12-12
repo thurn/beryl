@@ -1,7 +1,7 @@
 //! A permanent's statuses, a bit each in one memo ([`Memo::Marks`]).
 //! Implements: none. Stores statuses for the rules to read.
 
-use super::{Full, Kinds, Layout, Memo, Queue, State};
+use super::{Ended, Full, Kinds, Layout, Memo, Memos, Queue, State};
 use crate::bitboard::Bitboard;
 
 /// Statuses of a permanent, a bit each. A status ends with its object, as every memo does
@@ -144,5 +144,30 @@ impl<L: Layout> State<L> {
                 .end(|e| !(e.slot == slot && matches!(e.memo, Memo::Marks(m) if m.is_empty())));
             self.settle_ended(done);
         }
+    }
+}
+
+impl<L: Layout> Memos<L> {
+    /// Ends every permanent's saddled status (see [CR 702.171b]): "Once a permanent has become
+    /// saddled, it stays saddled until the end of the turn or it leaves the battlefield."
+    ///
+    /// [CR 702.171b]: https://yawgatog.com/resources/magic-rules/#R702171b
+    #[cold]
+    #[inline(never)]
+    pub(super) fn unsaddle(&mut self) -> Ended {
+        let mut done = Ended::default();
+        for e in self.entries.as_mut_slice() {
+            if let Memo::Marks(marks) = e.memo
+                && marks.intersects(ObjectMarks::SADDLED)
+            {
+                e.memo = Memo::Marks(marks.minus(ObjectMarks::SADDLED));
+                done.any = true;
+                done.layer_input = true;
+            }
+        }
+        if done.any {
+            done = done.and(self.end(|e| !matches!(e.memo, Memo::Marks(m) if m.is_empty())));
+        }
+        done
     }
 }

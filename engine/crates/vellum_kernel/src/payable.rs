@@ -28,7 +28,10 @@ pub enum Unpayable {
     /// optional {T}, or exiling its card from its owner's hand.
     ManaAbility,
     /// An effect or an intervening "if" names what a cost took
-    /// ([`vellum_card::Objects::Paid`]), which the engine does not keep.
+    /// ([`vellum_card::Objects::Paid`]) where the engine does not keep it: the engine keeps
+    /// the one object of an activated ability's cost whose only chosen part takes exactly
+    /// one object, with the action the effect names ([`keeps_paid_object`]), and nothing a
+    /// spell's, a mana ability's or a triggered ability's cost took.
     Named,
     /// A face with improvise and another keyword that pays for mana with objects. The
     /// casting steps only combine delve and convoke when sharing out the total cost.
@@ -238,10 +241,42 @@ fn ability(a: &Ability) -> Result<(), Unpayable> {
     if let Some(part) = a.cost().parts().iter().filter(substitutes).nth(1) {
         return Err(Unpayable::Part(*part));
     }
-    if a.names_paid() {
+    if a.names_paid() && !keeps_paid_object(a) {
         return Err(Unpayable::Named);
     }
     Ok(())
+}
+
+/// Whether the engine keeps what `a`'s cost took for its effect to read
+/// ([`vellum_card::Objects::Paid`]): `a` is an activated ability whose cost has one chosen
+/// part, which takes exactly one object (station's "Tap another untapped creature you
+/// control", "Sacrifice a creature"), and every reference to what the cost took names that
+/// part's action. The casting steps record that object on the ability's stack entry.
+pub fn keeps_paid_object(a: &Ability) -> bool {
+    if a.kind() != AbilityKind::Activated {
+        return false;
+    }
+    let mut chosen = a.cost().parts().iter().filter_map(|part| match *part {
+        CostPart::Chosen(
+            action,
+            Chosen {
+                measure: Measure::Count(1),
+                ..
+            },
+        ) => Some(Some(action)),
+        CostPart::Chosen(..) => Some(None),
+        _ => None,
+    });
+    let (Some(Some(action)), None) = (chosen.next(), chosen.next()) else {
+        return false;
+    };
+    let mut named = true;
+    a.walk(&mut |node| {
+        if let vellum_card::Node::Objects(vellum_card::Objects::Paid(paid)) = node {
+            named &= *paid == action;
+        }
+    });
+    named
 }
 
 /// Whether the casting steps can pay for `face` with objects as its keywords say. Delve

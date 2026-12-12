@@ -48,12 +48,60 @@ pub struct LastKnown<L: Layout = Small> {
     pub object: ObjectRef<L>,
     pub derived: Derived<L>,
     pub counters: Counters<L>,
-    pub token: bool,
+    /// Whether it was a token and was saddled.
+    pub flags: KnownFlags,
     pub copiable: Copiable<L>,
     pub attached_to: Option<ObjectRef<L>>,
 }
 
+/// What else a [`LastKnown`] row says of the permanent, a bit each in one byte: the byte a
+/// `bool` of whether it was a token took, which it hashes as.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct KnownFlags(u8);
+
+impl KnownFlags {
+    pub const NONE: KnownFlags = KnownFlags(0);
+    /// It was a token.
+    pub const TOKEN: KnownFlags = KnownFlags(1 << 0);
+    /// It was saddled (see CR 702.171b), which the rulings of a saddled Mount's attack
+    /// trigger read from a Mount that has left the battlefield.
+    pub const SADDLED: KnownFlags = KnownFlags(1 << 1);
+
+    /// Whether every flag of `other` is set.
+    #[inline]
+    #[must_use]
+    pub const fn contains(self, other: KnownFlags) -> bool {
+        self.0 & other.0 == other.0
+    }
+
+    /// The flags of both.
+    #[inline]
+    #[must_use]
+    pub const fn union(self, other: KnownFlags) -> KnownFlags {
+        KnownFlags(self.0 | other.0)
+    }
+
+    /// `flag` if `on`, else none.
+    #[inline]
+    #[must_use]
+    pub const fn when(on: bool, flag: KnownFlags) -> KnownFlags {
+        if on { flag } else { KnownFlags::NONE }
+    }
+}
+
 impl<L: Layout> LastKnown<L> {
+    /// Whether it was a token.
+    #[inline]
+    pub fn is_token(&self) -> bool {
+        self.flags.contains(KnownFlags::TOKEN)
+    }
+
+    /// Whether it was saddled (see CR 702.171b).
+    #[inline]
+    pub fn is_saddled(&self) -> bool {
+        self.flags.contains(KnownFlags::SADDLED)
+    }
+
     /// Whether two rows say the same of the objects they are about, whichever those are:
     /// two triggers of one ability on two such objects are alike in what they read.
     #[inline]
@@ -267,11 +315,20 @@ impl<L: Layout> State<L> {
             object,
             derived,
             counters: o.counters,
-            token: o.is_token(),
+            flags: KnownFlags::when(o.is_token(), KnownFlags::TOKEN)
+                .union(self.known_marks(slot)),
             copiable: self.copiable(slot),
             attached_to: o.attached_to.map(|to| self.object_ref(to)),
         };
         self.last_known.push(row)
+    }
+
+    /// The statuses of the permanent in `slot` a row keeps: whether it is saddled. With no
+    /// marked permanent in the game, one AND ([`State::marks`]).
+    #[inline]
+    fn known_marks(&self, slot: L::Slot) -> KnownFlags {
+        let saddled = self.marks(slot).contains(crate::memos::ObjectMarks::SADDLED);
+        KnownFlags::when(saddled, KnownFlags::SADDLED)
     }
 
     /// What `spell`, a spell that left the stack without resolving, was there, if an ability
@@ -396,7 +453,9 @@ impl<L: Layout> State<L> {
                     .iter()
                     .any(|tr| names(tr.of.source, tr.info.object))
                 || self.stack.iter().any(|entry| {
-                    entry.source() == Some(r) || entry.info().is_some_and(|i| i.object == Some(r))
+                    entry.source() == Some(r)
+                        || entry.info().is_some_and(|i| i.object == Some(r))
+                        || entry.paid() == Some(r)
                 })
         };
         let mut kept: L::Queue<LastKnown<L>, LAST_KNOWN> = Default::default();

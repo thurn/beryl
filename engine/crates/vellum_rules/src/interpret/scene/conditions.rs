@@ -201,7 +201,7 @@ impl<L: Layout> Scene<'_, L> {
             let source = self.subject.of.source;
             return source
                 .and_then(|r| self.s.last_known(r))
-                .is_some_and(|row| row.token);
+                .is_some_and(vellum_kernel::state::LastKnown::is_token);
         }
         !objects.is_empty() && objects.all(|slot| self.s.object(slot).is_token())
     }
