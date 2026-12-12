@@ -151,6 +151,13 @@ impl Ctx {
             {
                 "at the beginning of combat on your turn".to_owned()
             }
+            // "Destroy that creature at end of combat": the next end of combat step, which Oracle
+            // text words without "the beginning of" or "step".
+            TriggerEvent::Step(TurnStep::EndOfCombat)
+                if trigger.delayed && trigger.whose == Players::EachPlayer =>
+            {
+                "at end of combat".to_owned()
+            }
             TriggerEvent::Step(step) => format!(
                 "at the beginning of {}",
                 self.whose_step(trigger, step_name(step))
