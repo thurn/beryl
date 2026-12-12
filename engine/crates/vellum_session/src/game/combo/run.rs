@@ -101,9 +101,10 @@ pub(in crate::game) fn answer<L: Layout>(
             }
             ComboStep::TapForMana { card } => {
                 progress.step += 1;
-                return find(d, |o| {
-                    matches!(o, Opt::Mana { slot, .. } if s.name(t, slot) == card)
-                })
+                return find(
+                    d,
+                    |o| matches!(o, Opt::Mana { slot, .. } if s.name(t, slot) == card),
+                )
                 .ok_or(Stop::Failed);
             }
             ComboStep::Activate { card, ability } => {
