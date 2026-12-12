@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use vellum_cards::names::{
-    ACERERAK_THE_ARCHLICH, ALUREN, FOREST, ISLAND, KIKI_JIKI_MIRROR_BREAKER, NATURALIZE,
-    OMNISCIENCE, PESTERMITE,
+    ACERERAK_THE_ARCHLICH, ALUREN, FOREST, GRIM_MONOLITH, ISLAND, KIKI_JIKI_MIRROR_BREAKER,
+    NATURALIZE, OMNISCIENCE, PESTERMITE, POWER_ARTIFACT,
 };
 use vellum_cards::{CARDS, COMBOS};
 use vellum_engine::card::Purpose;
@@ -128,7 +128,12 @@ fn decision(view: &PlayerView) -> &DecisionView {
 
 /// The offer of the Acererak combo in `view`, if it has one.
 fn offer(view: &PlayerView) -> Option<&ComboOffer> {
-    (decision(view).combos.iter()).find(|o| o.card == ACERERAK_THE_ARCHLICH)
+    offer_of(view, ACERERAK_THE_ARCHLICH)
+}
+
+/// The offer of the combo of `card` in `view`, if it has one.
+fn offer_of<'a>(view: &'a PlayerView, card: &str) -> Option<&'a ComboOffer> {
+    (decision(view).combos.iter()).find(|o| o.card == card)
 }
 
 /// Starts the offer of `view` and plays the run on to where the human decides again or the
@@ -251,6 +256,98 @@ fn an_opponent_who_acts_in_the_first_iteration_stops_the_run() {
         .count();
     assert_eq!(hand, 1);
     assert!(offer(&back).is_some());
+}
+
+/// Grim Monolith untapped in the human's main phase, with Power Artifact cast onto it, played
+/// to the human's priority after it resolves. The offer is made to the same game as a save of
+/// it replays.
+fn monolith_with_power_artifact() -> (Game, PlayerView) {
+    let scenario = Scenario::new("Grim Monolith and Power Artifact")
+        .at(3, P0, TurnStep::Upkeep)
+        .battlefield(P0, &[GRIM_MONOLITH, ISLAND, ISLAND])
+        .hand(P0, &[POWER_ARTIFACT])
+        .library(P0, &[ISLAND; 5])
+        .library(P1, &[ISLAND; 5]);
+    let (mut game, mut view) = recorded(&scenario);
+    let on_battlefield = |view: &PlayerView| {
+        (view.objects.iter())
+            .any(|o| o.name.as_deref() == Some(POWER_ARTIFACT) && o.zone == ZoneName::Battlefield)
+    };
+    let mut steps = 0;
+    while !on_battlefield(&view) {
+        steps += 1;
+        assert!(steps < 20, "Power Artifact never resolves");
+        let d = decision(&view);
+        let cast = (d.candidates.iter())
+            .position(|c| matches!(c.option, Candidate::Cast { .. }))
+            .filter(|_| d.kind == Kind::Priority && view.stack.is_empty());
+        let index = cast.unwrap_or_else(|| {
+            // Pass priority to resolve the spell, or answer its prompts with the first candidate.
+            if d.kind == Kind::Priority {
+                (d.candidates.iter())
+                    .position(|c| matches!(c.option, Candidate::Pass))
+                    .unwrap_or(0)
+            } else {
+                0
+            }
+        });
+        let answer = game
+            .answer(decision(&view).id, CandidateIndex(index as u16))
+            .unwrap();
+        game.choose(answer);
+        view = to_human_or(&mut game, view);
+    }
+    (game, view)
+}
+
+/// With Power Artifact on it, Grim Monolith taps for {C}{C}{C} and untaps for {2}, a net {C}
+/// each time around, which the run repeats as often as the player asks.
+#[test]
+fn grim_monolith_with_power_artifact_nets_one_mana_each_time() {
+    let (mut game, view) = monolith_with_power_artifact();
+    let found = offer_of(&view, GRIM_MONOLITH)
+        .unwrap_or_else(|| panic!("the combo is offered: {:#?}", decision(&view).candidates));
+    assert_eq!(
+        found.outcome,
+        ComboRun::Times {
+            default: 100,
+            max: 1_000_000
+        }
+    );
+    let pool = |v: &PlayerView| v.players.at(Side::YOU).mana.colorless;
+    let before = pool(&view);
+    game.combo(found.offer, 10).unwrap();
+    let end = to_human_or(&mut game, view.clone());
+    // Ten iterations leave the pool 10 larger, and the hand holds priority: the 11 colorless
+    // mana is the ten the run netted and the one the last tap left over.
+    assert_eq!(pool(&end) - before, 10, "{:?}", end.players.at(Side::YOU).mana);
+    assert!(matches!(end.status, Status::Deciding { .. }));
+    let runs = combo_entries(&game);
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].count, Some(10));
+    assert_eq!(runs[0].ran, 10);
+
+    let bytes = game.replay().to_bytes().unwrap();
+    let file: ReplayFile =
+        vellum_session::migrate::to_current(serde_json::from_slice(&bytes).unwrap(), &CARDS)
+            .unwrap();
+    let (again, reloaded) =
+        Game::replay_exactly_with_combos(&CARDS, &file, SESSION, COMBOS).unwrap();
+    assert_eq!(reloaded.players, end.players);
+    assert_eq!(again.state_hash(), game.state_hash());
+}
+
+/// Three hundred iterations pass the 255 that `Small`'s `u8` mana pool holds, so the game
+/// switches to `Large` partway and still ends with every iteration's mana in the pool.
+#[test]
+fn grim_monolith_with_power_artifact_outgrows_a_small_pool() {
+    let (mut game, view) = monolith_with_power_artifact();
+    let offer = offer_of(&view, GRIM_MONOLITH).expect("the combo is offered").offer;
+    let before = view.players.at(Side::YOU).mana.colorless;
+    game.combo(offer, 300).unwrap();
+    let end = to_human_or(&mut game, view);
+    assert_eq!(end.players.at(Side::YOU).mana.colorless - before, 300);
+    assert_eq!(combo_entries(&game)[0].ran, 300);
 }
 
 /// A version 17 save reads unchanged but for its version: no older file has a combo's run.
