@@ -17,6 +17,9 @@ impl Ctx {
         if let Some((per, filter)) = ability.replacement().and_then(devour_of) {
             return Some(self.devour_line(per, filter, reminder));
         }
+        if let Some(line) = self.backup_line(ability, reminder) {
+            return Some(line);
+        }
         let enters = ability
             .trigger()
             .is_some_and(|trigger| trigger.is_this(TriggerEvent::Enters));
