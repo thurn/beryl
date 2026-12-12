@@ -3007,7 +3007,9 @@
     {
       "published_at": "2024-06-07",
       "hash": "46a1e9606d20",
-      "covered": "`CounterKind::Finality`: a finality counter is one replacement effect on the permanent, not an ability, so losing abilities, extra counters and moves to other zones change nothing about it."
+      "scenario": [
+        "Adapting puts the exiled creature onto the battlefield with haste and finality"
+      ]
     },
     {
       "published_at": "2024-06-07",
@@ -3019,7 +3021,9 @@
     {
       "published_at": "2024-06-07",
       "hash": "fd7d5f476150",
-      "covered": "`CounterKind::Finality`: a finality counter is one replacement effect on the permanent, not an ability, so losing abilities, extra counters and moves to other zones change nothing about it."
+      "scenario": [
+        "Adapting puts the exiled creature onto the battlefield with haste and finality"
+      ]
     },
     {
       "published_at": "2024-06-07",
@@ -3031,12 +3035,14 @@
     {
       "published_at": "2024-06-07",
       "hash": "051e994c0e90",
-      "covered": "`CounterKind::Finality`: a finality counter is one replacement effect on the permanent, not an ability, so losing abilities, extra counters and moves to other zones change nothing about it."
+      "scenario": [
+        "Adapting puts the exiled creature onto the battlefield with haste and finality"
+      ]
     },
     {
       "published_at": "2024-06-07",
       "hash": "3e93f8442fbf",
-      "covered": "`Effect::Adapt`: adapt reads the +1/+1 counters on the creature when it resolves, so a creature without them adapts again."
+      "covered": "Effect::Adapt"
     }
   ],
   "Emrakul, the Aeons Torn": [
@@ -5951,7 +5957,7 @@
     {
       "published_at": "2024-04-12",
       "hash": "1d0240047ae6",
-      "covered": "`Trigger::YOU_COMMIT_A_CRIME`: one crime is raised for each spell or ability however many of its targets qualify."
+      "covered": "Trigger::YOU_COMMIT_A_CRIME"
     }
   ],
   "Magical Hack": [
