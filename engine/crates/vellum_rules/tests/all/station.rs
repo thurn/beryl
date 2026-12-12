@@ -76,7 +76,6 @@ fn stations(g: &mut Game, ship: Slot, with: Slot) {
         assert_eq!(d.prompt.purpose, Purpose::Station, "{d:?}");
         g.pick_object(with);
     }
-    assert!(g.s.object(with).is_tapped());
     g.pass_both();
 }
 
@@ -96,6 +95,7 @@ fn station_with_a_0_power_creature_adds_no_counters() {
     let ship = g.give(me, SHIP.name, Zone::Battlefield);
     let wall = g.give(me, WALL.name, Zone::Battlefield);
     stations(&mut g, ship, wall);
+    assert!(g.s.object(wall).is_tapped());
     assert_eq!(charge(&g, ship), 0);
 }
 

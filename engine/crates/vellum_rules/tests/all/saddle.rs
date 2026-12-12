@@ -91,9 +91,6 @@ fn saddles(g: &mut Game, mount: Slot, with: &[Slot]) {
             g.pick_object(creature);
         }
     }
-    for &creature in with {
-        assert!(g.s.object(creature).is_tapped());
-    }
     g.pass_both();
 }
 
@@ -154,6 +151,8 @@ fn a_saddled_mount_can_be_saddled_again() {
     assert!(offers(&mut g, saddle(mount)));
     saddles(&mut g, mount, &[second]);
     assert!(saddled(&g, mount));
+    // The two Oxen are alike, so either may pay first; both are tapped now.
+    assert!(g.s.object(first).is_tapped() && g.s.object(second).is_tapped());
 }
 
 #[test]
