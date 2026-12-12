@@ -127,8 +127,10 @@ fn a_resumed_game_wins_over_the_menu_in_either_arrival_order() {
     for first in [true, false] {
         let mut client = client();
         let preview = Action::new(Message::Menu(MenuAction::Preview));
+        let saved = json!({"screen":"start","menu":{"route":"about"}});
         if first {
             client.dispatch(&preview);
+            client.apply_handoff(&saved);
             client.frame(2_000_000);
             assert_eq!(client.screen(), Screen::Start);
         }
@@ -139,9 +141,67 @@ fn a_resumed_game_wins_over_the_menu_in_either_arrival_order() {
         client.handle(Input::Update(Box::new(update)));
         if !first {
             client.dispatch(&preview);
+            client.apply_handoff(&saved);
         }
         client.frame(3_000_000);
         assert_eq!(client.screen(), Screen::Game);
         assert!(!client.sheet_open());
     }
+}
+
+// The visible frame cannot tell us whether a library swap also sent a
+// command. A legacy form should open the draft without submitting it.
+#[test]
+fn legacy_setup_opens_its_seed_and_a_new_handoff_survives_changed_labels() {
+    use kit_ui::input::Nav;
+    let mut first = super::amethyst::home();
+    let legacy = json!({"screen":"start","start":{"seed":"716","effort":40},"focus":"seed"});
+    first.client_mut().apply_handoff(&legacy);
+    first.still();
+    first.find("field \"seed\"");
+    let mut saved = first.client_mut().handoff();
+    assert_eq!(saved["menu"]["route"], "single-player");
+    assert_eq!(saved["menu"]["control"], "seed");
+    assert!(saved["menu"]["top"].is_number());
+    assert_eq!(saved["start"]["effort"], 40);
+    saved["focus"] = json!("obsolete translation");
+    let mut next = super::amethyst::home();
+    next.client_mut().apply_handoff(&saved);
+    next.still();
+    assert_eq!(next.field("seed").text, "716");
+    assert_eq!(next.client_mut().handoff()["menu"], saved["menu"]);
+    assert!(next.client_mut().next_command().is_none());
+    next.nav(Nav::Cancel);
+    next.still();
+    assert_eq!(next.client_mut().handoff()["focus"], "Single Player");
+}
+
+#[test]
+fn a_missing_control_returns_to_the_first_action_and_preserves_the_way_back() {
+    use kit_ui::input::Nav;
+    let mut page = super::amethyst::home();
+    page.client_mut().apply_handoff(&json!({
+        "screen":"start","focus":"Quit Game",
+        "menu":{"route":"developer-tools","control":"removed","top":-99999}
+    }));
+    page.still();
+    assert_eq!(page.client_mut().handoff()["menu"]["control"], "gallery");
+    page.nav(Nav::Cancel);
+    page.still();
+    assert_eq!(
+        page.client_mut().handoff()["menu"]["control"],
+        "developer-tools"
+    );
+    page.nav(Nav::Cancel);
+    page.still();
+    assert_eq!(page.client_mut().handoff()["menu"]["control"], "about");
+}
+
+#[test]
+fn a_handoff_before_the_first_session_message_keeps_the_draft() {
+    let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
+    client.apply_handoff(&json!({"screen":"start", "start":{"seed":"912", "fair":false}}));
+    client.handle(Input::Agents(Vec::new()));
+    assert_eq!(client.field("seed").text, "912");
+    assert_eq!(client.handoff()["start"]["fair"], false);
 }

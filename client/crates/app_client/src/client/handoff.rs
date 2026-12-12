@@ -42,6 +42,9 @@ impl Client {
         if let Some(name) = self.focused_name() {
             handoff.insert("focus".to_owned(), json!(name));
         }
+        if let Some(menu) = self.menu_handoff() {
+            handoff.insert("menu".to_owned(), menu);
+        }
         self.handoff_table(&mut handoff);
         Value::Object(handoff)
     }
@@ -53,6 +56,16 @@ impl Client {
         let Some(handoff) = handoff.as_object() else {
             return;
         };
+        // A late library handoff cannot displace an actual game or
+        // reissue an invite while the session already owns a table.
+        if self.game_in_progress()
+            || self.table_connected()
+            || (self.screen() == Screen::Game && self.views != 0)
+            || matches!(self.screen(), Screen::Table | Screen::Lobby)
+        {
+            return;
+        }
+        let defaults = self.features.start_form();
         if let Some(form) = handoff.get("start").filter(|form| form.is_object()) {
             self.restore_form(form);
         }
@@ -66,6 +79,9 @@ impl Client {
         self.features.handoff_focus = (handoff.get("focus").and_then(Value::as_str))
             .filter(|name| !name.is_empty())
             .map(str::to_owned);
+        let configured = self.features.start_form() != defaults
+            || self.features.handoff_focus.as_deref() == Some(start::SEED);
+        self.restore_menu(handoff, configured);
         self.reopen_table(handoff);
         self.show_screen();
     }

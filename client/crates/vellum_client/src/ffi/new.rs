@@ -120,7 +120,6 @@ impl VellumClient {
         client.set_build_commit(env!("VELLUM_COMMIT"));
         client.handle(app_client::Input::Stories(app_client::stories::embedded()));
         let handoff = handoff.unwrap_or(serde_json::Value::Null);
-        client.apply_handoff(&handoff);
         let resume = crate::audio::handoff::read(&handoff);
         let installed = load_player_settings(
             &mut client,
@@ -132,6 +131,9 @@ impl VellumClient {
         if let Some(tag) = language {
             client.handle(app_client::Input::Device(DeviceInput::Language(tag)));
         }
+        // The handoff describes the visible form. Load persisted defaults
+        // first so they cannot overwrite the effort the player was looking at.
+        client.apply_handoff(&handoff);
         let monitor_version = version_dir
             .as_ref()
             .filter(|_| watch_crashes && computer && !data_dir.as_os_str().is_empty())

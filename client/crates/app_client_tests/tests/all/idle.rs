@@ -148,6 +148,8 @@ fn accessors_report_lobby_and_connected_table() {
     assert_eq!(client.screen(), Screen::Table);
     assert!(!client.game_in_progress());
     assert!(client.table_connected());
+    client.apply_handoff(&serde_json::json!({"screen":"start","menu":{"route":"about"}}));
+    assert_eq!(client.screen(), Screen::Table);
 
     // Moving to the manual table's lobby changes the screen to `Screen::Lobby`.
     client.handle(Input::Lobby(Box::new(lobby(true))));
@@ -220,4 +222,25 @@ fn menu_dust_uses_display_ticks_and_freezes_across_suspension() {
         assert!(page.frame().menu_faces.is_empty());
         assert!(page.frame().menu_light.is_none());
     }
+}
+
+// A swap while Confirm is down loses its release. A swap inside an editor
+// loses the selection, even though the string itself can be restored.
+#[test]
+fn only_an_unoccupied_menu_can_swap_while_the_particles_move() {
+    use kit_ui::input::{KeyCode, PadButton, PadEvent};
+    let mut page = super::amethyst::home();
+    assert!(page.client_mut().ready_for_swap());
+    page.pad(PadEvent::Down(PadButton::South));
+    assert!(!page.client_mut().ready_for_swap());
+    page.pad(PadEvent::Up(PadButton::South));
+    page.still();
+    assert!(page.client_mut().ready_for_swap());
+    page.press("button \"Advanced\"");
+    page.still();
+    page.press("field \"seed\"");
+    assert!(!page.client_mut().ready_for_swap());
+    page.key(KeyCode::Escape);
+    page.still();
+    assert!(page.client_mut().ready_for_swap());
 }

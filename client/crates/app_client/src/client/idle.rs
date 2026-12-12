@@ -31,6 +31,28 @@ impl Client {
         self.features.table_connected
     }
 
+    /// Swapping discards transient input state. A held press, an editor or a
+    /// pending action must finish first. The menu's light and particles never
+    /// make it busy, even when the display is drawing every frame.
+    #[must_use]
+    pub fn ready_for_swap(&self) -> bool {
+        !self.sheet_open()
+            && !self.game_in_progress()
+            && !self.table_connected()
+            && !self.quit_pending()
+            && !self.features.start_dealing()
+            && !self.features.start_dropdown_open()
+            && !self.layer.menu_open()
+            && self.layer.edited_id().is_none()
+            && !self.routes.manipulating()
+            && !self.routes.scrolling.moving(self.now, &self.data().pointer)
+            && self
+                .features
+                .menu
+                .as_ref()
+                .is_none_or(|menu| menu.can_swap(self.features.retry.reopen.is_some()))
+    }
+
     /// Whether `Request::Quit` is queued to be drained by the host.
     #[must_use]
     pub fn quit_pending(&self) -> bool {

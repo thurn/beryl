@@ -460,6 +460,12 @@ impl State {
             .unwrap_or(DEFAULT_EFFORT)
     }
 
+    /// Whether the extra form controls are visible.
+    #[must_use]
+    pub fn advanced(&self) -> bool {
+        self.advanced
+    }
+
     /// Whether the screen starts a Commander game.
     #[must_use]
     pub fn commander_game(&self) -> bool {

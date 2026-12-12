@@ -381,3 +381,23 @@ fn the_next_library_says_it_updated_only_when_it_is_newer_than_the_one_it_follow
     assert_eq!(updated_to(412, &serde_json::Value::Null), None);
     assert_eq!(updated_to(0, &handoff), None);
 }
+
+// The update source can finish between keystrokes. The host must wait
+// for the edit to end, then request the new library on the next frame.
+#[test]
+fn an_update_waits_for_the_player_to_leave_the_seed_editor() {
+    let fake = FakeUpdater::with_ready("new-sha");
+    let mut watch = SwapWatch::new(Box::new(fake), "old-sha", None);
+    let mut client = client_on_start();
+    client.apply_handoff(&serde_json::json!({
+        "screen":"start", "start":{"seed":"820"}, "focus":"seed"
+    }));
+    assert_eq!(step(&mut client, &mut watch, 0), None);
+    assert_eq!(step(&mut client, &mut watch, IDLE_INTERVAL_NS), None);
+    give(&mut client, &mut watch, key_down(KeyCode::Tab, false));
+    assert_eq!(
+        step(&mut client, &mut watch, IDLE_INTERVAL_NS + SEC),
+        Some(Request::SwapLibrary("new-sha".to_owned()))
+    );
+    assert_eq!(client.handoff()["start"]["seed"], "820");
+}

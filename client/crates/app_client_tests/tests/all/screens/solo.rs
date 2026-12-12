@@ -155,7 +155,6 @@ fn a_restored_invalid_seed_stays_exposed_until_repaired() {
         .apply_handoff(&serde_json::json!({"start":{
             "seed":"4294967296", "deck":"commander-urza", "opponentDeck":"forgetful-fish"
         }}));
-    page.press("button \"Single Player\"");
     page.still();
     page.find(SEED);
     assert!(page.find(ADVANCED).states().has(StateBits::SELECTED));

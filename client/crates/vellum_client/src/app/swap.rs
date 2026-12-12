@@ -2,12 +2,10 @@
 //! version of the library (`Request::SwapLibrary`), and tells the client while an update is on
 //! its way (`Input::Updating`).
 //!
-//! A safe moment is when the start screen is showing, no sheet is open, no engine game is in
-//! progress, no manual table is connected, and `Request::Quit` is not pending. A ready version is
-//! requested at the first safe frame: the start screen says it is updating while the version
-//! downloads, and the handoff keeps the screen's form and focus across the swap, so the player
-//! loses nothing by the swap happening while they look at it. The updater wakes the app when a
-//! download starts or ends and when a version becomes ready, so the watch needs no timer for it.
+//! The first safe frame on Start is one with no live session, active
+//! control, pending decision or unsaved edit (`Client::ready_for_swap`).
+//! The library handoff keeps the player's draft and place on the menu.
+//! The updater wakes the app when a download starts, ends or becomes ready.
 //!
 //! A manual table refused for a version mismatch (`Input::VersionMismatch`) also starts a check:
 //! the watch asks the updater to poll now. If the updater downloads a newer version, the watch
@@ -285,10 +283,7 @@ impl SwapWatch {
             self.seen_game && self.previous_screen == Some(Screen::Game) && screen == Screen::Start;
         self.previous_screen = Some(screen);
 
-        let safe = screen == Screen::Start
-            && !client.sheet_open()
-            && !playing
-            && !client.table_connected();
+        let safe = screen == Screen::Start && client.ready_for_swap();
         if !safe {
             self.last_check = None;
             self.next_wake = Wake::Never;
@@ -368,10 +363,8 @@ impl SwapWatch {
             mismatch.announced = true;
             self.inputs.push(Input::UpdateCheck(UpdateCheck::Updating));
         }
-        let safe = matches!(client.screen(), Screen::Start | Screen::Lobby)
-            && !client.sheet_open()
-            && !client.game_in_progress()
-            && !client.table_connected();
+        let safe =
+            matches!(client.screen(), Screen::Start | Screen::Lobby) && client.ready_for_swap();
         if let Some(commit) = ready {
             if safe {
                 self.mismatch = None;

@@ -39,6 +39,10 @@ impl Features {
         self.state_of::<StartScreen>().form()
     }
 
+    pub fn start_advanced(&self) -> bool {
+        self.state_of::<StartScreen>().advanced()
+    }
+
     /// Whether the start screen waits for a fair deal's game to start.
     pub fn start_dealing(&self) -> bool {
         self.state_of::<StartScreen>().dealing()

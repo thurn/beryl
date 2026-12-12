@@ -90,6 +90,12 @@ pub(super) struct Routes {
     pub tray_slider: Option<game_table::table::TrayScroll>,
 }
 
+impl Routes {
+    pub(super) fn manipulating(&self) -> bool {
+        self.router.pressed().is_some() || !matches!(self.control, Control::None)
+    }
+}
+
 /// The current screen over the last drawn table.
 pub(super) struct PointerScene<'a> {
     layer: &'a Layer,

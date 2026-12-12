@@ -2,6 +2,7 @@
 //! including rows which scroll out of the frame. The page, its sheet and a
 //! dropdown each have their own return position.
 
+mod handoff;
 mod input;
 
 use app_screens::screens::Screen;
@@ -47,6 +48,7 @@ pub(super) struct Position {
     id: Option<ElementId>,
     action: Option<Action>,
     name: Option<String>,
+    semantic: Option<String>,
     index: Option<usize>,
     top: Option<f32>,
 }
@@ -81,6 +83,7 @@ impl Menu {
         });
         Position {
             id: Some(id),
+            semantic: None,
             action: layer.press_of(id).cloned(),
             name: layer
                 .name_of(id)
@@ -96,6 +99,12 @@ impl Menu {
         let target = position
             .id
             .and_then(find)
+            .or_else(|| {
+                let key = position.semantic.as_deref()?;
+                self.stops
+                    .iter()
+                    .find(|stop| handoff::control(layer, stop.id) == Some(key))
+            })
             .or_else(|| {
                 let action = position.action.as_ref()?;
                 self.stops
@@ -127,7 +136,12 @@ impl Menu {
         layer.focus(target.map(|stop| stop.id));
         if let Some(stop) = target {
             if let Some((area, y)) = stop.area {
-                if let Some(top) = position.top {
+                if let Some(top) = position.top.filter(|_| {
+                    position
+                        .semantic
+                        .as_deref()
+                        .is_none_or(|key| handoff::control(layer, stop.id) == Some(key))
+                }) {
                     layer.set_scroll_offset(area, Vec2::new(0.0, y - top));
                 } else if position.id.is_none() {
                     layer.set_scroll_offset(area, Vec2::ZERO);
