@@ -61,8 +61,7 @@ impl Tip {
             .map(CommitId)
             .find(|&candidate| {
                 round
-                    .required
-                    .iter()
+                    .required()
                     .all(|check| self.passes_at(check, candidate, state, parts))
             });
         if let Some(candidate) = found {

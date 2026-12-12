@@ -619,6 +619,19 @@ fn probability(input: &GateInput<'_>, check: &GateCheck) -> f64 {
     probability_over_areas(&areas, check.family_rate)
 }
 
+/// What the greedy selection reads of `check` as a unit of its own: its score, and the cost of
+/// running it, without its family's start-up. Tip verification's split uses it to leave out of
+/// [`plan`] the checks that `choose` cannot pick.
+pub(crate) fn alone(input: &GateInput<'_>, check: &GateCheck) -> (f64, f64) {
+    let unit = unit(input, vec![check]);
+    (unit.score(), unit.run_cost)
+}
+
+/// The cost of one run of `check` in billions of instructions, as a [`Left`] of the plan has it.
+pub(crate) fn run_cost(input: &GateInput<'_>, check: &GateCheck) -> f64 {
+    cost(input, check)
+}
+
 fn unit<'a>(input: &GateInput<'a>, members: Vec<&'a GateCheck>) -> Unit<'a> {
     let probability = members
         .iter()

@@ -273,3 +273,90 @@ fn spans_serialise_in_lower_case_and_are_left_out_when_empty() {
     let round = serde_json::to_value(round(10.0, 0.0)).unwrap();
     assert!(round.get("spans").is_none(), "{round}");
 }
+
+/// `select` leaves out of `gate::plan` the checks that cannot be chosen; the split must be the
+/// one the whole list gives, over budgets from none to more than every check costs.
+#[test]
+fn leaving_out_checks_that_cannot_be_chosen_keeps_the_split() {
+    use crate::budget::Budget;
+    use crate::gate::{GateCheck, History};
+    use crate::score::{AreaRecord, Cost};
+    let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut next = |n: u64| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (seed >> 33) % n
+    };
+    let start = Timestamp::parse("2026-12-10T12:00:00Z").unwrap();
+    let areas = vec!["a".to_owned(), "b".to_owned()];
+    for round in 0..40 {
+        let count = 50 + next(300) as usize;
+        let names: Vec<CheckName> = (0..count)
+            .map(|i| CheckName::new(format!("f{}:c{i:04}", next(4))).unwrap())
+            .collect();
+        let scored: Vec<GateCheck> = names
+            .iter()
+            .map(|name| {
+                let runs = next(60);
+                let failures = next(runs + 1) / 3;
+                let area = |runs: u64, failures: u64| AreaRecord {
+                    runs: u32::try_from(runs).unwrap(),
+                    failures: u32::try_from(failures).unwrap(),
+                };
+                let median = next(4) as f64 * next(200) as f64;
+                let history = (next(5) > 0).then(|| History {
+                    areas: [
+                        ("a".to_owned(), area(runs, failures)),
+                        ("c".to_owned(), area(9, 2)),
+                    ]
+                    .into_iter()
+                    .collect(),
+                    median_cost: Cost::Billions(median),
+                });
+                let ago = next(40_000);
+                GateCheck {
+                    check: name.clone(),
+                    always: next(40) == 0,
+                    edited: false,
+                    inputs_changed: false,
+                    digest_changed: false,
+                    cached: false,
+                    history,
+                    family_rate: 0.01 * next(5) as f64,
+                    family_median_cost: Cost::Billions(30.0),
+                    family_startup: Cost::Billions(next(3) as f64 * 40.0),
+                    needs: Vec::new(),
+                    group: (next(30) == 0).then_some(format!("g{}", next(3))),
+                    regression: None,
+                    held: next(25) == 0,
+                    last_result: (next(4) > 0).then_some(start.plus_seconds(-(ago as f64))),
+                }
+            })
+            .collect();
+        let to_run: Vec<ToRun<'_>> = names
+            .iter()
+            .map(|check| ToRun {
+                check,
+                portable: next(2) == 0,
+                eligible: next(20) > 0,
+                carried: next(50) == 0,
+            })
+            .collect();
+        let recheck: Vec<&CheckName> = names.iter().take(next(3) as usize).collect();
+        let budget = Budget {
+            threshold: 0.0,
+            seconds: f64::from(round) * 25.0,
+            rate: 1.0,
+        };
+        let whole = select::select_with(&to_run, &recheck, &areas, &scored, &budget, start, false);
+        let narrow = select::select_with(&to_run, &recheck, &areas, &scored, &budget, start, true);
+        assert_eq!(narrow.after, whole.after, "round {round}");
+        assert_eq!(narrow.budget.within, whole.budget.within);
+        assert_eq!(narrow.budget.stale, whole.budget.stale);
+        assert_eq!(narrow.budget.after, whole.budget.after);
+        assert_eq!(narrow.budget.unrun, whole.budget.unrun);
+        assert!((narrow.budget.after_billions - whole.budget.after_billions).abs() < 1e-6);
+        assert!((narrow.portable_billions - whole.portable_billions).abs() < 1e-6);
+    }
+}

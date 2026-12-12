@@ -257,7 +257,7 @@ fn file_regression(
             ticket,
         },
     );
-    if deferred && let Some(record) = state.checks.get_mut(check) {
-        record.on = false;
+    if deferred {
+        state.checks.set_on(check, false);
     }
 }

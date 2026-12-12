@@ -62,6 +62,20 @@ pub fn select(
     budget: &Budget,
     start: Timestamp,
 ) -> Selection {
+    select_with(to_run, recheck, areas, scored, budget, start, true)
+}
+
+/// [`select`], with `narrow` saying whether to leave out of [`gate::plan`] the candidates it
+/// cannot choose ([`could_matter`]). The tests compare the two.
+pub(super) fn select_with(
+    to_run: &[ToRun<'_>],
+    recheck: &[&CheckName],
+    areas: &[String],
+    scored: &[GateCheck],
+    budget: &Budget,
+    start: Timestamp,
+    narrow: bool,
+) -> Selection {
     let record: HashMap<&CheckName, &GateCheck> = scored.iter().map(|c| (&c.check, c)).collect();
     let mut figures = RoundBudget {
         seconds: budget.seconds,
@@ -70,7 +84,7 @@ pub fn select(
     };
     let mut forced: HashSet<&CheckName> = HashSet::new();
     let mut portable: HashSet<&CheckName> = HashSet::new();
-    let mut candidates: Vec<GateCheck> = Vec::new();
+    let mut eligible: Vec<&GateCheck> = Vec::new();
     for check in recheck {
         figures.forced += 1;
         figures.forced_billions += record.get(check).map_or(0.0, |c| cost(c));
@@ -86,14 +100,7 @@ pub fn select(
                 if run.portable {
                     portable.insert(run.check);
                 }
-                candidates.push(GateCheck {
-                    edited: false,
-                    inputs_changed: false,
-                    digest_changed: false,
-                    cached: false,
-                    needs: Vec::new(),
-                    ..(*scored).clone()
-                });
+                eligible.push(scored);
             }
             found => {
                 figures.carried += u32::from(run.carried);
@@ -103,19 +110,30 @@ pub fn select(
             }
         }
     }
-    let plan = gate::plan(
-        &GateInput {
-            areas,
-            checks: &candidates,
-            unbuilt: &BTreeSet::new(),
-            landing: None,
-            deleted_inputs: &BTreeSet::new(),
-            recent_product_catches: &[],
-            paid: &BTreeSet::new(),
-            billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
-        },
-        budget,
-    );
+    let empty = Empty::default();
+    let input = |checks| plan_input(areas, checks, &empty);
+    // The candidates `plan` could choose; the others are past the budget whatever it decides.
+    let (kept, past) = if narrow {
+        split_out(&input(&[]), eligible, budget, start)
+    } else {
+        (eligible, Vec::new())
+    };
+    let candidates: Vec<GateCheck> = kept
+        .into_iter()
+        .map(|scored| GateCheck {
+            edited: false,
+            inputs_changed: false,
+            digest_changed: false,
+            cached: false,
+            needs: Vec::new(),
+            ..scored.clone()
+        })
+        .collect();
+    let plan = gate::plan(&input(&candidates), budget);
+    let past: Vec<(&CheckName, f64)> = past
+        .into_iter()
+        .map(|c| (&c.check, gate::run_cost(&input(&[]), c)))
+        .collect();
     figures.within = count(plan.run.len());
     figures.within_billions = plan.scored_cost;
     let stale = stale(&plan, &record, budget, start);
@@ -131,10 +149,12 @@ pub fn select(
     let after_master = || {
         plan.after_master()
             .filter(|left| !stale_names.contains(&left.check))
+            .map(|left| (&left.check, left.cost))
+            .chain(past.iter().copied())
     };
-    let after_names: HashSet<&CheckName> = after_master().map(|left| &left.check).collect();
+    let after_names: HashSet<&CheckName> = after_master().map(|(check, _)| check).collect();
     figures.after = count(after_names.len());
-    figures.after_billions = after_master().map(|left| left.cost).sum();
+    figures.after_billions = after_master().map(|(_, cost)| cost).sum();
     let after: BTreeSet<CheckName> = after_names
         .into_iter()
         .filter(|name| !forced.contains(name))
@@ -152,6 +172,119 @@ pub fn select(
         budget: figures,
         portable_billions,
     }
+}
+
+/// Empty sets for the parts of a [`GateInput`] a split leaves empty.
+#[derive(Default)]
+struct Empty {
+    products: BTreeSet<String>,
+    checks: BTreeSet<CheckName>,
+}
+
+/// What the split asks of `gate::plan` over `checks`: no landing, and nothing unbuilt, deleted or
+/// paid.
+fn plan_input<'a>(areas: &'a [String], checks: &'a [GateCheck], empty: &'a Empty) -> GateInput<'a> {
+    GateInput {
+        areas,
+        checks,
+        unbuilt: &empty.products,
+        landing: None,
+        deleted_inputs: &empty.checks,
+        recent_product_catches: &[],
+        paid: &empty.checks,
+        billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
+    }
+}
+
+/// `eligible` split into those that could change the split ([`could_matter`]) and the rest.
+fn split_out<'c>(
+    input: &GateInput<'_>,
+    eligible: Vec<&'c GateCheck>,
+    budget: &Budget,
+    start: Timestamp,
+) -> (Vec<&'c GateCheck>, Vec<&'c GateCheck>) {
+    let keep = could_matter(input, &eligible, budget, start);
+    let (kept, past): (Vec<_>, Vec<_>) = eligible.into_iter().zip(keep).partition(|(_, k)| *k);
+    (
+        kept.into_iter().map(|(c, _)| c).collect(),
+        past.into_iter().map(|(c, _)| c).collect(),
+    )
+}
+
+/// Which of `eligible` could change the split: those `gate::plan` might choose by score, and
+/// those [`stale`] might move before `master`. The rest are past the budget whatever the others
+/// are, so leaving them out of `plan` gives the same split, and a round of tens of thousands of
+/// checks does not score and sort them all in `plan`.
+///
+/// `plan`'s greedy choice takes units best first until one would pass the budget, and after that
+/// only units that add nothing. So a check alone in its unit (no `group`), that costs something,
+/// and that comes after the point where the running costs, without start-ups, already pass the
+/// budget, is never chosen: the true running cost, which adds start-ups and grouped units, passes
+/// the budget no later. `stale` walks the checks past the budget oldest first until one does not
+/// fit in its share; counting only the checks left out by score, which are surely past the budget,
+/// gives a walk that stops no earlier, so every check it could reach is kept. Grouped and held
+/// checks are always kept.
+fn could_matter(
+    input: &GateInput<'_>,
+    eligible: &[&GateCheck],
+    budget: &Budget,
+    start: Timestamp,
+) -> Vec<bool> {
+    let mut keep = vec![false; eligible.len()];
+    let mut order: Vec<(f64, f64, usize)> = Vec::new();
+    for (index, check) in eligible.iter().enumerate() {
+        if check.group.is_some() || check.held {
+            keep[index] = true;
+            continue;
+        }
+        let (score, run_cost) = gate::alone(input, check);
+        if run_cost <= 0.0 {
+            keep[index] = true;
+        }
+        order.push((score, run_cost, index));
+    }
+    order.sort_by(|a, b| {
+        b.0.total_cmp(&a.0)
+            .then_with(|| eligible[a.2].check.cmp(&eligible[b.2].check))
+    });
+    let limit = budget.billions();
+    let mut spent = 0.0;
+    for (_, run_cost, index) in order {
+        keep[index] = true;
+        spent += run_cost;
+        if spent > limit {
+            break;
+        }
+    }
+    let mut old: Vec<(Option<Timestamp>, usize)> = eligible
+        .iter()
+        .enumerate()
+        .filter(|(_, check)| {
+            check.history.is_some()
+                && !check.held
+                && check
+                    .last_result
+                    .is_none_or(|at| start.seconds_since(at) > STALE_S)
+        })
+        .map(|(index, check)| (check.last_result, index))
+        .collect();
+    old.sort_by(|(a, x), (b, y)| {
+        a.cmp(b)
+            .then_with(|| eligible[*x].check.cmp(&eligible[*y].check))
+    });
+    let stale_limit = budget.seconds * budget.rate / 4.0;
+    let mut spent = 0.0;
+    for (_, index) in old {
+        let surely_left = !keep[index];
+        keep[index] = true;
+        if surely_left {
+            spent += gate::run_cost(input, eligible[index]);
+            if spent > stale_limit {
+                break;
+            }
+        }
+    }
+    keep
 }
 
 fn count(n: usize) -> u32 {

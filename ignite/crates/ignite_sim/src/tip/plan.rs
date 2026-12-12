@@ -102,13 +102,13 @@ impl Catalog {
         }
     }
 
-    pub(super) fn family(&self, state: &State, check: &str) -> String {
+    pub(super) fn family<'a>(&'a self, state: &'a State, check: &'a str) -> &'a str {
         state
             .checks
             .get(check)
-            .map(|r| r.family.clone())
-            .or_else(|| self.families.get(check).cloned())
-            .unwrap_or_else(|| check.split_once(':').map_or("", |(f, _)| f).to_owned())
+            .map(|r| r.family.as_str())
+            .or_else(|| self.families.get(check).map(String::as_str))
+            .unwrap_or_else(|| check.split_once(':').map_or("", |(f, _)| f))
     }
 
     pub(super) fn needs(&self, family: &str) -> &[String] {
@@ -203,7 +203,7 @@ impl Catalog {
                 let family = families
                     .entry(record.family.as_str())
                     .or_insert_with(|| FamilyFigures::new(frozen, state, &record.family, self));
-                Some(scored(state, name, record, ran, family))
+                Some(scored(state, name, record, ran, family, areas))
             })
             .collect();
         let budget = Budget {
@@ -227,19 +227,33 @@ impl Catalog {
     }
 }
 
-/// The checks of `verifiable` a round at `commit` runs: those with no cached result there, and
-/// those whose last verdict failed, which run again whatever the cache says.
+/// The checks of `verifiable` (in name order) a round at `commit` runs: those with no cached
+/// result there, and those whose last verdict failed, which run again whatever the cache says.
+/// At the newest commit, the usual case, it reads the cache's pending checks rather than asking
+/// about each verifiable check.
 pub(super) fn to_verify(
     verifiable: &[String],
     commit: CommitId,
     cache: &ResultCache,
     ran: &BTreeMap<String, Ran>,
 ) -> Vec<String> {
-    verifiable
-        .iter()
-        .filter(|name| ran.get(*name).is_some_and(|r| r.failing) || !cache.cached(name, commit))
-        .cloned()
-        .collect()
+    let failing = |name: &String| ran.get(name).is_some_and(|r| r.failing);
+    let Some(pending) = cache.pending(commit) else {
+        return verifiable
+            .iter()
+            .filter(|name| failing(name) || !cache.cached(name, commit))
+            .cloned()
+            .collect();
+    };
+    let listed = |name: &&String| verifiable.binary_search(name).is_ok();
+    let mut out: BTreeSet<&String> = pending.iter().filter(listed).collect();
+    out.extend(
+        ran.iter()
+            .filter(|(_, r)| r.failing)
+            .map(|(name, _)| name)
+            .filter(listed),
+    );
+    out.into_iter().cloned().collect()
 }
 
 /// One run's CPU seconds on a machine of speed 1.0, under `checks.replace`.
@@ -294,13 +308,16 @@ impl FamilyFigures {
     }
 }
 
-/// `record` as the gate's scorer reads it, with its family's figures.
+/// `record` as the gate's scorer reads it, with its family's figures. Its history keeps only the
+/// round's `areas`, the only ones `gate::plan` reads, so that a round with thousands of checks
+/// does not copy every check's record of every area.
 fn scored(
     state: &State,
     name: &CheckName,
     record: &CheckRecord,
     ran: &BTreeMap<String, Ran>,
     family: &FamilyFigures,
+    areas: &[String],
 ) -> GateCheck {
     let share = state.scenario.checks.cost_share(&record.family);
     let placed = state.scenario.stage.get(&record.family);
@@ -312,7 +329,10 @@ fn scored(
         digest_changed: false,
         cached: false,
         history: (!record.areas.is_empty()).then(|| History {
-            areas: record.areas.clone(),
+            areas: areas
+                .iter()
+                .filter_map(|area| Some((area.clone(), *record.areas.get(area)?)))
+                .collect(),
             median_cost: Cost::Billions(record.cost.billions(BILLIONS_PER_CPU_SECOND) * share),
         }),
         family_rate: family.rate,

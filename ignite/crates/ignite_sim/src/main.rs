@@ -109,12 +109,19 @@ struct Common {
     /// Prints JSON instead of text.
     #[arg(long)]
     json: bool,
-    /// Runs this many simulations at once, each on its own thread.
-    #[arg(long, default_value_t = 1)]
-    jobs: usize,
+    /// Runs up to this many simulations at once, each on its own thread; by default, and at
+    /// most, one per available core.
+    #[arg(long)]
+    jobs: Option<usize>,
 }
 
 impl Common {
+    /// The threads to run simulations on: `--jobs`, at most one per available core.
+    fn jobs(&self) -> usize {
+        let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+        self.jobs.unwrap_or(cores).clamp(1, cores)
+    }
+
     fn snapshot(&self) -> Result<Snapshot, Box<dyn Error>> {
         let path = match &self.snapshot {
             Some(path) => path.clone(),
@@ -232,7 +239,7 @@ fn stem(path: &Path) -> String {
 fn report(snapshot: &Snapshot, named: &[Named], common: &Common) -> Result<(), Box<dyn Error>> {
     let first = named.first().ok_or("no scenario to run")?;
     let (from, to) = first.scenario.window()?;
-    let runs = batch::run_all(snapshot, named, common.seed, common.jobs)?;
+    let runs = batch::run_all(snapshot, named, common.seed, common.jobs())?;
     let report = ignite_sim::metrics::Report::new(from, to, &runs);
     if common.json {
         println!("{}", report.json());

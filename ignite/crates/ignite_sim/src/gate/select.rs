@@ -152,23 +152,30 @@ impl Gate {
             .filter(|e| e.revision == req.revision && e.base == req.base);
         let landing = core_ticket(req.ticket);
 
-        let mut by_family: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-        for (name, record) in state.checks.iter() {
-            if runs(state, name, &record.family) {
-                by_family.entry(&record.family).or_default().push(name);
-            }
-        }
         let mut gate_checks = Vec::new();
         let mut chances: BTreeMap<&str, f64> = BTreeMap::new();
-        for (family, names) in &by_family {
-            let place = match state.scenario.stage.get(*family) {
+        for family in state.checks.family_names() {
+            let family = family.as_str();
+            let place = match state.scenario.stage.get(family) {
                 None => StagePlace::Score,
                 Some(StageRule::At(place)) => *place,
                 Some(StageRule::Every { .. }) => StagePlace::Tip,
             };
-            if place == StagePlace::Off || carried(req, builds, state, family) {
+            // A family the change does not touch has no affected check (`affected_by`): it is
+            // passed over before its checks are visited, as a snapshot can hold hundreds of
+            // thousands.
+            if place == StagePlace::Off
+                || !builds.cache.inputs().family_touched(family, &changed)
+                || carried(req, builds, state, family)
+            {
                 continue;
             }
+            let names: Vec<&str> = state
+                .checks
+                .family(family)
+                .filter(|(name, _)| runs(state, name, family))
+                .map(|(name, _)| name.as_str())
+                .collect();
             let affected = builds
                 .cache
                 .affected_by(key, &changed, family, names.iter().copied());
@@ -181,7 +188,7 @@ impl Gate {
             };
             let (rate, family_median) = family_stats(state, family);
             let startup = self.costs.family(family).min_cpu_s;
-            let facts = self.families.get(*family);
+            let facts = self.families.get(family);
             for name in names.iter().filter(|n| affected.contains(**n)) {
                 let (Some(record), Ok(check)) = (state.checks.get(name), CheckName::new(*name))
                 else {
@@ -204,8 +211,14 @@ impl Gate {
                     inputs_changed: false,
                     digest_changed: false,
                     cached: earned.is_some_and(|e| e.passed.contains(*name)),
+                    // Only the change's areas: they are all `plan` reads of a history, and a
+                    // gate over thousands of checks should not copy each one's every area.
                     history: (!record.areas.is_empty()).then(|| History {
-                        areas: record.areas.clone(),
+                        areas: req
+                            .areas
+                            .iter()
+                            .filter_map(|a| Some((a.clone(), *record.areas.get(a)?)))
+                            .collect(),
                         median_cost: Cost::Billions(
                             record.cost.billions(BILLIONS_PER_CPU_SECOND) * share,
                         ),

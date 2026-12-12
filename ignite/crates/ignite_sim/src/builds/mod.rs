@@ -67,6 +67,19 @@ pub struct Builds {
     shared: bool,
 }
 
+/// `cache` with a result from before the run for each check with a recorded median cost (see
+/// `cache`'s assumptions).
+fn seeded_cache(snapshot: &Snapshot, mut cache: ResultCache) -> ResultCache {
+    cache.seed_results(
+        snapshot
+            .checks
+            .iter()
+            .filter(|c| c.median_cost.is_some())
+            .map(|c| c.name.as_str()),
+    );
+    cache
+}
+
 impl Builds {
     pub fn new(snapshot: &Snapshot, scenario: &Scenario, seed: u64) -> Self {
         let warmup = SimTime::from_timestamp(snapshot.meta.warmup_from);
@@ -91,7 +104,10 @@ impl Builds {
                     .collect::<Vec<_>>(),
             ),
             costs: fit_build_costs(snapshot, fit),
-            cache: ResultCache::new(seed, inputs, measure_probability(snapshot, fit), families),
+            cache: seeded_cache(
+                snapshot,
+                ResultCache::new(seed, inputs, measure_probability(snapshot, fit), families),
+            ),
             kinds: snapshot.machines.iter().map(|m| m.kind.clone()).collect(),
             shared: scenario.tip.shared_builds,
         }

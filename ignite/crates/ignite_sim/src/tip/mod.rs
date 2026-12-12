@@ -92,6 +92,7 @@ mod round;
 mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use ignite_core::protocol::Class;
 use ignite_core::time::Timestamp;
@@ -196,6 +197,19 @@ pub struct Tip {
     stalls: Vec<Stall>,
     /// When each family on a schedule runs next.
     schedule: BTreeMap<String, SimTime>,
+    /// The checks each platform's rounds verify, by platform and whether it runs portable checks,
+    /// with what they were derived from. They change only when a check is switched on or off or
+    /// the scenario's deletions or stages change, and a snapshot can hold hundreds of thousands.
+    verifiable: BTreeMap<(String, bool), Verifiable>,
+}
+
+/// One platform's verifiable checks and what they were derived from.
+#[derive(Debug)]
+struct Verifiable {
+    book: u64,
+    delete: Vec<String>,
+    stage: BTreeMap<String, StageRule>,
+    checks: Arc<Vec<String>>,
 }
 
 impl Tip {
@@ -235,7 +249,46 @@ impl Tip {
             reverted: BTreeSet::new(),
             stalls: Vec::new(),
             schedule: BTreeMap::new(),
+            verifiable: BTreeMap::new(),
         }
+    }
+
+    /// The checks a round on `platform` verifies when nothing is cached
+    /// ([`Catalog::verifiable`]), derived again only when what they depend on changed. The result
+    /// cache is told the family of any it does not know, so that its pending checks cover them.
+    fn verifiable(
+        &mut self,
+        state: &State,
+        platform: &str,
+        portable: bool,
+        parts: &mut TipParts<'_>,
+    ) -> Arc<Vec<String>> {
+        let key = (platform.to_owned(), portable);
+        let scenario = &state.scenario;
+        if let Some(v) = self.verifiable.get(&key)
+            && v.book == state.checks.version()
+            && v.delete == scenario.checks.delete
+            && v.stage == scenario.stage
+        {
+            return Arc::clone(&v.checks);
+        }
+        let checks = Arc::new(self.catalog.verifiable(state, platform, portable));
+        for check in checks.iter() {
+            if !parts.builds.cache.knows(check) {
+                let family = self.catalog.family(state, check).to_owned();
+                parts.builds.cache.add_check(check, &family);
+            }
+        }
+        self.verifiable.insert(
+            key,
+            Verifiable {
+                book: state.checks.version(),
+                delete: scenario.checks.delete.clone(),
+                stage: scenario.stage.clone(),
+                checks: Arc::clone(&checks),
+            },
+        );
+        checks
     }
 
     /// Handles one event, asking `parts` whether checks fail and what builds cost.

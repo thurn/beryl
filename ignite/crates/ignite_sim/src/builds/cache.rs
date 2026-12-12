@@ -30,8 +30,16 @@
 //!   run in `check_days`. A family with no such round or no checks has probability 1, so its
 //!   checks never keep a result across a landing that touches the family.
 //! - A check's inputs are its family's: per-check inputs are not in the snapshot.
+//! - **Results at the start.** A check with a recorded median cost (`checks.median_cost`, the
+//!   median of its last runs) has a cached result when the run starts, which any landing of the
+//!   run may affect; a check with none has never run and has no result. The hub kept results
+//!   from before the snapshot, and without them every check that a round leaves until after
+//!   `master` moves stays uncached for the whole run: in the 2026-11-26 snapshot, 285,999 of
+//!   its 286,270 checks have a median cost, and about 245,000 of them, most of
+//!   `client-interface`, were otherwise left uncached at every tip.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
 use ignite_core::inputs::ChangedPaths;
@@ -100,6 +108,12 @@ pub fn measure_probability(
 }
 
 /// The cache's view of `staging` and of where each check last ran.
+///
+/// A snapshot can hold hundreds of thousands of checks and a run a thousand landings, and a tip
+/// round asks about every check, so the cache keeps its answers indexed: the landings that touch
+/// each family, the first landing that can affect each check's newest result, and the checks with
+/// no cached result at the newest landing ([`ResultCache::pending`]), which each landing updates
+/// with its own draws.
 #[derive(Debug, Default)]
 pub struct ResultCache {
     seed: u64,
@@ -107,10 +121,32 @@ pub struct ResultCache {
     probability: BTreeMap<String, f64>,
     /// Each check's family.
     families: BTreeMap<String, String>,
+    /// The checks of each family of `families`, in name order.
+    members: BTreeMap<String, BTreeSet<String>>,
     /// The changed paths of each commit on `staging`, by index.
     changed: Vec<ChangedPaths>,
-    /// The commit each check's newest result was earned at.
-    last_run: BTreeMap<String, CommitId>,
+    /// For each family of `inputs`, the indexes of the commits that touch it, in order, so that
+    /// a question about a range of landings visits only those that touch the family.
+    touching: BTreeMap<String, Vec<u32>>,
+    /// For each check with a result, the first landing that can affect it: the one after the
+    /// commit its newest result was earned at, or 0 for a result from before the run.
+    since: BTreeMap<String, u32>,
+    /// The checks of `families` with no cached result at the newest commit noted.
+    pending: BTreeSet<String>,
+    /// For each check asked about by [`ResultCache::cached`], the first landing since its result
+    /// that affected it, as far as it has looked.
+    first_affected: RefCell<HashMap<String, Scanned>>,
+}
+
+/// How far [`ResultCache::cached`] has looked for a landing that affected a check's result.
+#[derive(Clone, Copy, Debug)]
+struct Scanned {
+    /// The check's `since` when the search started; a newer result starts it again.
+    since: u32,
+    /// The landings before this one have been looked at.
+    to: u32,
+    /// The first landing from `since`, before `to`, that affected the check.
+    hit: Option<u32>,
 }
 
 impl ResultCache {
@@ -120,13 +156,24 @@ impl ResultCache {
         probability: BTreeMap<String, f64>,
         families: BTreeMap<String, String>,
     ) -> Self {
+        let mut members: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for (check, family) in &families {
+            members
+                .entry(family.clone())
+                .or_default()
+                .insert(check.clone());
+        }
         ResultCache {
             seed,
             inputs,
             probability,
+            pending: families.keys().cloned().collect(),
             families,
+            members,
             changed: Vec::new(),
-            last_run: BTreeMap::new(),
+            touching: BTreeMap::new(),
+            since: BTreeMap::new(),
+            first_affected: RefCell::new(HashMap::new()),
         }
     }
 
@@ -139,14 +186,97 @@ impl ResultCache {
         &self.changed
     }
 
-    /// Notes the next commit on `staging`, which changed `files`.
-    pub fn note_commit(&mut self, files: &[String]) {
-        self.changed.push(ChangedPaths::new(files));
+    /// The number of commits noted, as a landing index.
+    fn noted(&self) -> u32 {
+        u32::try_from(self.changed.len()).unwrap_or(u32::MAX)
     }
 
-    /// Adds a check the snapshot does not list, such as one an exploration family printed.
+    /// Notes the next commit on `staging`, which changed `files`, and adds the checks it affects
+    /// to [`ResultCache::pending`].
+    pub fn note_commit(&mut self, files: &[String]) {
+        let changed = ChangedPaths::new(files);
+        let index = self.noted();
+        for family in self.inputs.families.keys() {
+            if self.inputs.family_touched(family, &changed) {
+                self.touching.entry(family.clone()).or_default().push(index);
+            }
+        }
+        self.changed.push(changed);
+        let touched: Vec<&String> = self
+            .members
+            .keys()
+            .filter(|family| self.family_touched(CommitId(index), family))
+            .collect();
+        let mut affected = Vec::new();
+        for family in touched {
+            if self.probability(family) <= 0.0 {
+                continue;
+            }
+            for check in &self.members[family] {
+                // A result earned at this commit or later is not affected by its landing.
+                let earlier = self.since.get(check).is_none_or(|&since| since <= index);
+                if earlier
+                    && !self.pending.contains(check)
+                    && self.draw(CommitId(index), family, check)
+                {
+                    affected.push(check.clone());
+                }
+            }
+        }
+        self.pending.extend(affected);
+    }
+
+    /// The landings from `from` up to `to`, both included, that touch an input of `family`, in
+    /// order. An unknown family is touched by every landing, as [`Inputs::family_touched`] says.
+    fn touching(&self, family: &str, from: u32, to: u32) -> Vec<u32> {
+        let to = to.min(self.noted().saturating_sub(1));
+        if self.changed.is_empty() || from > to {
+            return Vec::new();
+        }
+        if !self.inputs.families.contains_key(family) {
+            return (from..=to).collect();
+        }
+        let list = self.touching.get(family).map_or(&[][..], Vec::as_slice);
+        let start = list.partition_point(|&c| c < from);
+        let end = list.partition_point(|&c| c <= to);
+        list[start..end].to_vec()
+    }
+
+    /// Adds a check the snapshot does not list, such as one an exploration family printed. It
+    /// has no result yet.
     pub fn add_check(&mut self, check: &str, family: &str) {
-        self.families.insert(check.to_owned(), family.to_owned());
+        if let Some(old) = self.families.insert(check.to_owned(), family.to_owned())
+            && let Some(names) = self.members.get_mut(&old)
+        {
+            names.remove(check);
+        }
+        self.members
+            .entry(family.to_owned())
+            .or_default()
+            .insert(check.to_owned());
+        if !self.since.contains_key(check) {
+            self.pending.insert(check.to_owned());
+        }
+    }
+
+    /// Whether the cache knows `check`'s family.
+    pub fn knows(&self, check: &str) -> bool {
+        self.families.contains_key(check)
+    }
+
+    /// Gives each of `checks` a result from before the run, which every landing of the run may
+    /// affect.
+    pub fn seed_results<'a>(&mut self, checks: impl IntoIterator<Item = &'a str>) {
+        for check in checks {
+            self.since.insert(check.to_owned(), 0);
+            self.pending.remove(check);
+        }
+    }
+
+    /// The checks the cache knows that have no cached result at `commit`, when it is the newest
+    /// commit noted (or no commit is noted yet), in name order; `None` for an older commit.
+    pub fn pending(&self, commit: CommitId) -> Option<&BTreeSet<String>> {
+        (commit.0 + 1 >= self.noted()).then_some(&self.pending)
     }
 
     /// The probability that a landing touching `family` affects one of its checks.
@@ -156,9 +286,15 @@ impl ResultCache {
 
     /// Whether the landing at `landing` touches an input of `family`.
     pub fn family_touched(&self, landing: CommitId, family: &str) -> bool {
-        self.changed
-            .get(landing.0 as usize)
-            .is_some_and(|c| self.inputs.family_touched(family, c))
+        if landing.0 >= self.noted() {
+            return false;
+        }
+        if !self.inputs.families.contains_key(family) {
+            return true;
+        }
+        self.touching
+            .get(family)
+            .is_some_and(|list| list.binary_search(&landing.0).is_ok())
     }
 
     /// The checks of `family`, among `checks`, that the landing at `landing` affects.
@@ -197,16 +333,60 @@ impl ResultCache {
 
     /// Records that `check` ran at `commit`, so its result is cached there.
     pub fn record_run(&mut self, check: &str, commit: CommitId) {
-        self.last_run.insert(check.to_owned(), commit);
+        let since = commit.0 + 1;
+        self.since.insert(check.to_owned(), since);
+        if !self.families.contains_key(check) {
+            return;
+        }
+        let newest = self.noted().saturating_sub(1);
+        if since > newest || self.clean(check, since, newest) {
+            self.pending.remove(check);
+        } else {
+            self.pending.insert(check.to_owned());
+        }
     }
 
     /// Whether `check` has a cached result at `commit`: it last ran at or before `commit`, and
     /// no landing since affected it.
     pub fn cached(&self, check: &str, commit: CommitId) -> bool {
-        let Some(&ran) = self.last_run.get(check) else {
+        let Some(&since) = self.since.get(check) else {
             return false;
         };
-        ran <= commit && self.unchanged(check, ran, commit)
+        if since > commit.0 + 1 {
+            return false;
+        }
+        let mut memo = self.first_affected.borrow_mut();
+        let scanned = memo.entry(check.to_owned()).or_insert(Scanned {
+            since,
+            to: since,
+            hit: None,
+        });
+        if scanned.since != since {
+            *scanned = Scanned {
+                since,
+                to: since,
+                hit: None,
+            };
+        }
+        // Only noted landings are looked at, so a landing noted later is looked at then.
+        let to = (commit.0 + 1).min(self.noted());
+        if scanned.hit.is_none() && to > scanned.to {
+            let family = self.families.get(check).map_or("", String::as_str);
+            scanned.hit = self
+                .touching(family, scanned.to, to - 1)
+                .into_iter()
+                .find(|&landing| self.draw(CommitId(landing), family, check));
+            scanned.to = to;
+        }
+        scanned.hit.is_none_or(|hit| hit > commit.0)
+    }
+
+    /// Whether no landing from `from` up to `to` affected `check`.
+    fn clean(&self, check: &str, from: u32, to: u32) -> bool {
+        let family = self.families.get(check).map_or("", String::as_str);
+        self.touching(family, from, to)
+            .into_iter()
+            .all(|landing| !self.draw(CommitId(landing), family, check))
     }
 
     /// Whether `check` reads the same inputs at commits `a` and `b`: no landing after the older
@@ -214,15 +394,19 @@ impl ResultCache {
     /// commit's exact inputs, as the hub's results are keyed by input hash.
     pub fn unchanged(&self, check: &str, a: CommitId, b: CommitId) -> bool {
         let (from, to) = (a.min(b), a.max(b));
-        let family = self.families.get(check).map_or("", String::as_str);
-        (from.0 + 1..=to.0).all(|landing| {
-            let landing = CommitId(landing);
-            !(self.family_touched(landing, family) && self.draw(landing, family, check))
-        })
+        from == to || self.clean(check, from.0 + 1, to.0)
     }
 
     /// Whether `check` of the touched `family` is affected at `landing`.
     fn draw(&self, landing: CommitId, family: &str, check: &str) -> bool {
+        // `chance` compares a draw in [0, 1) with the probability, so these need no draw.
+        let p = self.probability(family);
+        if p >= 1.0 {
+            return true;
+        }
+        if p <= 0.0 {
+            return false;
+        }
         let name = format!("result-cache {} {check}", landing.0);
         Rng::stream(self.seed, &name).chance(self.probability(family))
     }

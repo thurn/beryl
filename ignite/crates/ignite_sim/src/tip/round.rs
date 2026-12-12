@@ -2,6 +2,7 @@
 //! that a passed step makes.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use ignite_core::protocol::Outcome;
 use ignite_core::score::BILLIONS_PER_CPU_SECOND;
@@ -49,13 +50,24 @@ pub(super) struct Round {
     pub(super) last_master: Option<CommitId>,
     /// Billions of instructions of the checks run before `master` moves.
     billions_before: f64,
-    /// The checks that must pass at a commit for `master` to move there: every check the round
-    /// verifies on its platform except those it runs after `master` moves, cached ones included.
-    pub(super) required: Vec<String>,
+    /// The checks the round verifies on its platform, cached ones included, in name order.
+    verifiable: Arc<Vec<String>>,
+    /// The checks of `verifiable` it runs after `master` moves.
+    after_master: BTreeSet<String>,
     /// What each of the round's culprit searches named, `None` for a search that named none.
     pub(super) culprits: Vec<Option<CommitId>>,
     /// How many landings the round has reverted.
     pub(super) reverts: usize,
+}
+
+impl Round {
+    /// The checks that must pass at a commit for `master` to move there: every check the round
+    /// verifies on its platform except those it runs after `master` moves, cached ones included.
+    pub(super) fn required(&self) -> impl Iterator<Item = &String> {
+        self.verifiable
+            .iter()
+            .filter(|c| !self.after_master.contains(*c))
+    }
 }
 
 impl Tip {
@@ -76,11 +88,11 @@ impl Tip {
             .machines
             .first()
             .is_some_and(|m| m.platform == platform);
-        let verifiable = self.catalog.verifiable(state, &platform, portable);
+        let verifiable = self.verifiable(state, &platform, portable, parts);
         let checks = plan::to_verify(&verifiable, commit, &parts.builds.cache, &self.ran);
         let (build_checks, others): (Vec<String>, Vec<String>) = checks
             .into_iter()
-            .partition(|c| self.catalog.is_build(&self.catalog.family(state, c)));
+            .partition(|c| self.catalog.is_build(self.catalog.family(state, c)));
         let first = state.master.map_or(0, |m| m.0 as usize + 1);
         let areas: Vec<String> = state
             .staging
@@ -98,15 +110,11 @@ impl Tip {
         });
         let (later, before): (Vec<String>, Vec<String>) =
             others.into_iter().partition(|c| after.contains(c));
-        let required: Vec<String> = verifiable
-            .into_iter()
-            .filter(|c| !after.contains(c))
-            .collect();
         let mut after_families: BTreeMap<String, Vec<String>> = BTreeMap::new();
         if state.scenario.tip.post_master == PostMaster::Run {
             for check in later {
                 after_families
-                    .entry(self.catalog.family(state, &check))
+                    .entry(self.catalog.family(state, &check).to_owned())
                     .or_default()
                     .push(check);
             }
@@ -115,7 +123,7 @@ impl Tip {
         let families: BTreeSet<String> = build_checks
             .iter()
             .chain(&before)
-            .map(|c| self.catalog.family(state, c))
+            .map(|c| self.catalog.family(state, c).to_owned())
             .collect();
         let round = Round {
             commit,
@@ -129,7 +137,8 @@ impl Tip {
             areas,
             last_master: state.master,
             billions_before: 0.0,
-            required,
+            verifiable,
+            after_master: after,
             culprits: Vec::new(),
             reverts: 0,
         };
@@ -357,7 +366,7 @@ impl Tip {
         let mut families: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for check in checks {
             families
-                .entry(self.catalog.family(state, check))
+                .entry(self.catalog.family(state, check).to_owned())
                 .or_default()
                 .push(check.clone());
         }

@@ -12,6 +12,10 @@
 //! gates, the tip part (through [`Tip::step`], which needs the defects and builds parts), defects
 //! (which introduce the defects of commits that landed in this event) and upkeep.
 //!
+//! Every run prints one line on stderr: its wall time, the events it handled and the wall time
+//! each part's `handle` took, so a slow part shows on every run. It is the only use of wall time,
+//! and it never reaches the log or the metrics.
+//!
 //! Assumptions:
 //!
 //! - **The check book as it stood.** Each check of the snapshot is in the book with its
@@ -29,6 +33,7 @@ mod gates;
 pub mod validate;
 
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 use ignite_core::score::{AreaRecord, Cost};
 
@@ -83,35 +88,86 @@ impl Parts {
         }
     }
 
-    /// Hands `event` to every part in order.
-    fn handle(&mut self, now: SimTime, event: &Event, state: &mut State, fx: &mut Effects) {
-        self.world.handle(now, event, state, fx);
-        self.builds.handle(now, event, state, fx);
-        self.agents.handle(now, event, state, fx);
-        self.gates.take(
-            now,
-            &mut self.gate,
-            &mut self.builds,
-            &mut self.defects,
-            state,
-            fx,
-        );
-        self.gate.handle(now, event, state, fx);
-        self.gates.poll(
-            now,
-            &mut self.gate,
-            &mut self.builds,
-            &mut self.defects,
-            state,
-            fx,
-        );
+    /// Hands `event` to every part in order, adding the wall time each part takes to `clock`.
+    fn handle(
+        &mut self,
+        now: SimTime,
+        event: &Event,
+        state: &mut State,
+        fx: &mut Effects,
+        clock: &mut PartClock,
+    ) {
+        clock.time(0, || self.world.handle(now, event, state, fx));
+        clock.time(1, || self.builds.handle(now, event, state, fx));
+        clock.time(2, || self.agents.handle(now, event, state, fx));
+        clock.time(3, || {
+            self.gates.take(
+                now,
+                &mut self.gate,
+                &mut self.builds,
+                &mut self.defects,
+                state,
+                fx,
+            );
+        });
+        clock.time(4, || self.gate.handle(now, event, state, fx));
+        clock.time(5, || {
+            self.gates.poll(
+                now,
+                &mut self.gate,
+                &mut self.builds,
+                &mut self.defects,
+                state,
+                fx,
+            );
+        });
         let mut parts = TipParts {
             defects: &mut self.defects,
             builds: &mut self.builds,
         };
-        self.tip.step(now, event, state, &mut parts, fx);
-        self.defects.handle(now, event, state, fx);
-        self.upkeep.handle(now, event, state, fx);
+        clock.time(6, || self.tip.step(now, event, state, &mut parts, fx));
+        clock.time(7, || self.defects.handle(now, event, state, fx));
+        clock.time(8, || self.upkeep.handle(now, event, state, fx));
+    }
+}
+
+/// The wall time each part's `handle` took over a run, for the line [`run`] prints on stderr.
+/// Wall time never reaches the log or the metrics, so a run's output does not depend on it.
+struct PartClock {
+    spent: [Duration; PartClock::NAMES.len()],
+}
+
+impl PartClock {
+    /// The parts, in the order [`Parts::handle`] calls them: `take` and `poll` are the gates
+    /// workers asked for and the answers to finished gates.
+    const NAMES: [&str; 9] = [
+        "world", "builds", "agents", "take", "gate", "poll", "tip", "defects", "upkeep",
+    ];
+
+    fn new() -> Self {
+        PartClock {
+            spent: [Duration::ZERO; Self::NAMES.len()],
+        }
+    }
+
+    fn time(&mut self, part: usize, f: impl FnOnce()) {
+        let started = Instant::now();
+        f();
+        self.spent[part] += started.elapsed();
+    }
+
+    /// `seed 7: 8.21 s, 123456 events; world 0.10 s, builds 0.32 s, ...`
+    fn line(&self, seed: u64, wall: Duration, events: u64) -> String {
+        let parts: Vec<String> = Self::NAMES
+            .iter()
+            .zip(&self.spent)
+            .map(|(name, d)| format!("{name} {:.2} s", d.as_secs_f64()))
+            .collect();
+        format!(
+            "ignite-sim: seed {seed}: {:.2} s, {events} events; {}",
+            wall.as_secs_f64(),
+            parts.join(", ")
+        )
     }
 }
 
@@ -130,6 +186,8 @@ pub fn run(snapshot: &Snapshot, scenario: &Scenario, seed: u64) -> Result<Outcom
 
     let mut state = State::new(scenario.clone());
     state.checks = check_book(snapshot);
+    let wall = Instant::now();
+    let mut clock = PartClock::new();
     let mut parts = Parts::new(snapshot, scenario, seed);
     let mut log = Vec::new();
     let mut events = 0;
@@ -143,7 +201,7 @@ pub fn run(snapshot: &Snapshot, scenario: &Scenario, seed: u64) -> Result<Outcom
             state.timeline += 1;
         }
         let mut fx = Effects::default();
-        parts.handle(now, &event, &mut state, &mut fx);
+        parts.handle(now, &event, &mut state, &mut fx, &mut clock);
         // Starting a command can ask for more (a scheduler that starts it at once logs it).
         while !fx.start.is_empty() {
             for spec in std::mem::take(&mut fx.start) {
@@ -158,6 +216,8 @@ pub fn run(snapshot: &Snapshot, scenario: &Scenario, seed: u64) -> Result<Outcom
             break;
         }
     }
+    // On stderr, so that `--json` output stays the same from run to run.
+    eprintln!("{}", clock.line(seed, wall.elapsed(), events));
     Ok(Outcome {
         log,
         events,
@@ -181,13 +241,17 @@ pub fn check_book(snapshot: &Snapshot) -> CheckBook {
             entry.failures += row.failures;
         }
     }
+    // Each check's state changes, gathered once: a snapshot holds hundreds of thousands of checks.
+    let mut states: BTreeMap<&str, Vec<_>> = BTreeMap::new();
+    for change in &snapshot.check_states {
+        states
+            .entry(change.check_name.as_str())
+            .or_default()
+            .push(change);
+    }
     let mut book = CheckBook::default();
     for check in &snapshot.checks {
-        let mut changes: Vec<_> = snapshot
-            .check_states
-            .iter()
-            .filter(|c| c.check_name == check.name)
-            .collect();
+        let mut changes = states.remove(check.name.as_str()).unwrap_or_default();
         changes.sort_by_key(|c| SimTime::from_timestamp(c.at));
         let start = SimTime::from_timestamp(warmup);
         let at_start = changes

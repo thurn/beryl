@@ -82,23 +82,55 @@ pub struct CheckRecord {
     pub protected: bool,
 }
 
-/// Every check's record, by name.
+/// Every check's record, by name, with each family's checks indexed: a snapshot can hold
+/// hundreds of thousands of checks, and parts ask for one family's checks in every round.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CheckBook {
     checks: BTreeMap<String, CheckRecord>,
+    /// The checks of each family, in name order.
+    families: BTreeMap<String, BTreeSet<String>>,
+    /// Counts the changes to which checks are in the book and which are on, so that a part can
+    /// keep what it derived from them until the next change.
+    version: u64,
 }
 
 impl CheckBook {
     pub fn insert(&mut self, name: String, record: CheckRecord) {
-        self.checks.insert(name, record);
+        let family = record.family.clone();
+        if let Some(old) = self.checks.insert(name.clone(), record)
+            && old.family != family
+            && let Some(names) = self.families.get_mut(&old.family)
+        {
+            names.remove(&name);
+        }
+        self.families.entry(family).or_default().insert(name);
+        self.version += 1;
     }
 
     pub fn get(&self, name: &str) -> Option<&CheckRecord> {
         self.checks.get(name)
     }
 
+    /// A record to change its areas or cost in a test. Its family and `on` never change this
+    /// way, as the family index and [`CheckBook::version`] would not see it.
+    #[cfg(test)]
     pub fn get_mut(&mut self, name: &str) -> Option<&mut CheckRecord> {
         self.checks.get_mut(name)
+    }
+
+    /// Switches `name` on or off.
+    pub fn set_on(&mut self, name: &str, on: bool) {
+        if let Some(record) = self.checks.get_mut(name)
+            && record.on != on
+        {
+            record.on = on;
+            self.version += 1;
+        }
+    }
+
+    /// Changes whenever a check is added or switched on or off.
+    pub fn version(&self) -> u64 {
+        self.version
     }
 
     /// Every check, in name order.
@@ -106,12 +138,24 @@ impl CheckBook {
         self.checks.iter()
     }
 
+    /// Every family with a check in the book, in name order.
+    pub fn family_names(&self) -> impl Iterator<Item = &String> {
+        self.families
+            .iter()
+            .filter(|(_, names)| !names.is_empty())
+            .map(|(family, _)| family)
+    }
+
     /// The checks of `family`, in name order.
     pub fn family<'a>(
         &'a self,
         family: &'a str,
     ) -> impl Iterator<Item = (&'a String, &'a CheckRecord)> {
-        self.checks.iter().filter(move |(_, r)| r.family == family)
+        self.families
+            .get(family)
+            .into_iter()
+            .flatten()
+            .filter_map(|name| self.checks.get_key_value(name.as_str()))
     }
 
     /// Adds one run, and a failure if `failed`, to `name`'s record in `area`.
@@ -299,10 +343,8 @@ impl State {
                 .partition(|r| pick(r));
         self.regressions = open;
         for r in &closed {
-            if r.deferred
-                && let Some(record) = self.checks.get_mut(&r.check)
-            {
-                record.on = true;
+            if r.deferred {
+                self.checks.set_on(&r.check, true);
             }
         }
         closed

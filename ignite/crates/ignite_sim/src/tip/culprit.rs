@@ -93,7 +93,7 @@ impl Tip {
         parts: &mut TipParts<'_>,
         fx: &mut Effects,
     ) {
-        let family = self.catalog.family(state, check);
+        let family = self.catalog.family(state, check).to_owned();
         // A round that moved `master` to `commit` remembers where it was before.
         let master = self.machines[machine]
             .round
