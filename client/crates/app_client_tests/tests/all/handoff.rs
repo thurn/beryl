@@ -171,6 +171,15 @@ fn legacy_setup_opens_its_seed_and_a_new_handoff_survives_changed_labels() {
     assert_eq!(next.field("seed").text, "716");
     assert_eq!(next.client_mut().handoff()["menu"], saved["menu"]);
     assert!(next.client_mut().next_command().is_none());
+    // The restored caret owns the first Back. Only the second leaves setup.
+    assert!(!next.client_mut().ready_for_swap());
+    next.nav(Nav::Cancel);
+    next.still();
+    assert_eq!(
+        next.client_mut().handoff()["menu"]["route"],
+        "single-player"
+    );
+    assert!(next.client_mut().ready_for_swap());
     next.nav(Nav::Cancel);
     next.still();
     assert_eq!(next.client_mut().handoff()["focus"], "Single Player");
