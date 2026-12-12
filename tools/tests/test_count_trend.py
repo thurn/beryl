@@ -69,6 +69,7 @@ class TicketStore:
         self.history = history
         self.tickets: dict[str, dict[str, object]] = {}
         self.closed: dict[str, str] = {}
+        self.comments: list[tuple[str, str]] = []
 
     def list_issues(self, *filters: str, include_closed: bool = False) -> object:
         return [
@@ -78,6 +79,7 @@ class TicketStore:
         ]
 
     def add_comment(self, issue: str, comment: str) -> tuple[int, str]:
+        self.comments.append((issue, comment))
         return 0, ""
 
     def create_issue(
@@ -85,6 +87,7 @@ class TicketStore:
     ) -> tuple[int, str]:
         issue = f"T{len(self.tickets) + 1}"
         self.tickets[issue] = {
+            "title": title,
             "id": issue,
             "body": body,
             "labels": labels.split(","),
@@ -116,6 +119,26 @@ def tickets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TicketStore:
     return TicketStore(history)
 
 
+def report(
+    head: str | None,
+    measured: int,
+    bar: int,
+    passed: bool,
+    store: TicketStore,
+    verifier: str,
+    digest: str,
+) -> list[str]:
+    """The trend of the gated count alone, through `report_found` as the gate calls it."""
+    found = {
+        "verifier": verifier,
+        "calibration": digest,
+        "measured": measured,
+        "bar": bar,
+        "ok": passed,
+    }
+    return count_trend.report_found(head, found, store)
+
+
 @pytest.mark.parametrize(
     ("counts", "baseline"),
     [
@@ -132,14 +155,10 @@ def test_creep_closes_when_the_count_reaches_its_original_baseline(
             for i, count in enumerate(counts[:-1])
         )
     )
-    count_trend.report_at("rise", counts[-1], BAR, True, tickets, "mac", "original")
-    count_trend.report_at(
-        "partial", baseline + 1, BAR, True, tickets, "mac", "original"
-    )
+    report("rise", counts[-1], BAR, True, tickets, "mac", "original")
+    report("partial", baseline + 1, BAR, True, tickets, "mac", "original")
     assert not tickets.closed
-    lines = count_trend.report_at(
-        "recovery", baseline, BAR, True, tickets, "mac", "original"
-    )
+    lines = report("recovery", baseline, BAR, True, tickets, "mac", "original")
     assert tickets.closed == {
         "T1": f"Closed by count_trend: the count at recovery is {baseline:,}, "
         f"at or below {baseline:,} before the rise."
@@ -150,17 +169,17 @@ def test_creep_closes_when_the_count_reaches_its_original_baseline(
 def test_lower_closes_across_calibrations_for_its_own_verifier(
     tickets: TicketStore,
 ) -> None:
-    count_trend.report_at("drop", 994_000, BAR, True, tickets, "mac", "original")
-    count_trend.report_at("drop", 994_000, BAR, True, tickets, "pc", "other")
+    report("drop", 994_000, BAR, True, tickets, "mac", "original")
+    report("drop", 994_000, BAR, True, tickets, "pc", "other")
     tickets.tickets["T1"]["history"] = [
         {
             "actor": "local-operator",
             "change": {"status": ["pending_approval", "open"], "version": [1, 2]},
         }
     ]
-    count_trend.report_at("partial", 994_000, 994_001, True, tickets, "mac", "partial")
+    report("partial", 994_000, 994_001, True, tickets, "mac", "partial")
     assert not tickets.closed
-    count_trend.report_at("recovery", 994_000, 994_000, True, tickets, "mac", "new")
+    report("recovery", 994_000, 994_000, True, tickets, "mac", "new")
     assert tickets.closed == {
         "T1": "Closed by count_trend: the count at recovery is 994,000, "
         "and mac's bar is at or below it at 994,000."
@@ -188,18 +207,18 @@ def test_lower_closes_across_calibrations_for_its_own_verifier(
 def test_a_ticket_someone_took_up_stays_open(
     tickets: TicketStore, changes: dict[str, object]
 ) -> None:
-    count_trend.report_at("drop", 994_000, BAR, True, tickets, "mac", "original")
+    report("drop", 994_000, BAR, True, tickets, "mac", "original")
     tickets.tickets["T1"].update(changes)
-    count_trend.report_at("recovery", 994_000, 994_000, True, tickets, "mac", "new")
+    report("recovery", 994_000, 994_000, True, tickets, "mac", "new")
     assert not tickets.closed
 
 
 def test_only_a_verified_tip_can_close_a_ticket(
     tickets: TicketStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    count_trend.report_at("drop", 994_000, BAR, True, tickets, "mac", "original")
+    report("drop", 994_000, BAR, True, tickets, "mac", "original")
     monkeypatch.setattr(count_trend, "git", lambda *args: (0, "local"))
-    count_trend.report_at(None, 994_000, 994_000, True, tickets, "mac", "new")
+    report(None, 994_000, 994_000, True, tickets, "mac", "new")
     assert not tickets.closed
 
 
@@ -220,3 +239,62 @@ def test_a_tracked_count_is_stored_with_its_step_and_files_nothing(
         1_000_000,
         1_010_000,
     ]
+
+
+def measure_decks(
+    tickets: TicketStore, head: str, decks: dict[str, float], measured: int
+) -> list[str]:
+    found = {
+        "verifier": "mac",
+        "calibration": "original",
+        "measured": measured,
+        "bar": BAR,
+        "ok": True,
+        "decks": decks,
+    }
+    return count_trend.report_found(head, found, tickets)
+
+
+def test_one_measurement_files_one_ticket_for_every_deck_and_the_total(
+    tickets: TicketStore,
+) -> None:
+    tickets.history.write_text(count_trend.dump(Record("0", 1_000_000, BAR)) + "\n")
+    measure_decks(tickets, "base", {"a": 100.0, "b": 100.0, "c": 100.0}, 1_000_000)
+    assert not tickets.tickets
+    lines = measure_decks(
+        tickets, "rise", {"a": 110.0, "b": 120.0, "c": 130.0}, 1_003_000
+    )
+    assert list(tickets.tickets) == ["T1"]
+    ticket = tickets.tickets["T1"]
+    assert ticket["title"] == (
+        "Win back the creeping instruction count of 3 decks and the total"
+    )
+    assert ticket["labels"] == [
+        "count-creep",
+        "count-creep:original",
+        "tier:high",
+    ]
+    body = str(ticket["body"])
+    for name in ("- a: ", "- b: ", "- c: ", "rollout benchmark at rise", "+0.30%"):
+        assert name in body
+    assert "`engine/crates/vellum_bench/benches/lucca_counts.rs`" in body
+    assert "`engine/crates/vellum_bench/benches/lucca_steps.rs`" in body
+    assert len([x for x in lines if "filed T1" in x]) == 4
+
+
+@pytest.mark.parametrize(
+    "open_label", ["count-creep:original", "count-creep:original:a"]
+)
+def test_a_later_finding_comments_on_the_open_ticket(
+    tickets: TicketStore, open_label: str
+) -> None:
+    tickets.tickets["T9"] = {
+        "id": "T9",
+        "labels": ["count-creep", open_label],
+        "status": "open",
+    }
+    tickets.history.write_text(count_trend.dump(Record("0", 1_000_000, BAR)) + "\n")
+    measure_decks(tickets, "base", {"a": 100.0}, 1_000_000)
+    measure_decks(tickets, "rise", {"a": 110.0}, 1_003_000)
+    assert list(tickets.tickets) == ["T9"]
+    assert [issue for issue, _ in tickets.comments] == ["T9"]

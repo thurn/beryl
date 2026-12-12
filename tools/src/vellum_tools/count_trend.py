@@ -181,29 +181,85 @@ def rust_commits(old: str, new: str) -> list[str]:
     return out.splitlines()
 
 
-def open_bead(label: str, store: Tickets) -> str | None:
+def open_bead(label: str, store: Tickets, scoped: str | None = None) -> str | None:
+    """The open ticket carrying `label`, or when `scoped` is given, the open ticket among
+    those carrying `label` that has the label `scoped` or one that extends it with `:`. The
+    extended form is the per-deck label that tickets filed before one ticket per measurement
+    carry (`count-creep:<digest>:<deck>`)."""
     beads = store.list_issues("--label", label)
     for b in beads if isinstance(beads, list) else []:
-        if isinstance(b, dict) and b.get("status") != "closed":
-            return str(b.get("id"))
+        if not isinstance(b, dict) or b.get("status") == "closed":
+            continue
+        if scoped is not None:
+            labels = b.get("labels")
+            if not isinstance(labels, list) or not any(
+                isinstance(x, str) and (x == scoped or x.startswith(scoped + ":"))
+                for x in labels
+            ):
+                continue
+        return str(b.get("id"))
     return None
 
 
-def creep_body(head: str, why: str, f: Findings) -> str:
-    commits = rust_commits(f.previous.commit, head) if f.previous else []
-    listed = "\n".join(f"- {c}" for c in commits) or "- (none under engine/)"
-    since = f.previous.commit[:12] if f.previous else "the last measured tip"
-    return (
-        f"The count gate measured the rollout benchmark at {head[:12]}: {why}. The "
-        f"gate itself still passed (tools/src/vellum_tools/count_trend.py).\n\n"
-        f"Commits under engine/ since {since}:\n{listed}\n\n"
-        f"Find what added the instructions (`just bench-count` on both commits, then "
-        f"`callgrind_annotate` on the two `callgrind.rollouts.corpus.out` files in the "
-        f"`vellum-bench` VM) and win it back: keep paths these decks never take `#[cold]` "
-        f"and out of line, and avoid compiling shared code twice. If the work itself "
-        f"changed (`decisions_never_change` was updated), say so here and close this ticket. "
-        f"The rules for moving the bar are in engine/crates/vellum_bench/count-gate.toml."
+@dataclass(frozen=True)
+class Creep:
+    """What one measurement found over its limits: the rollout total's step or drift (`total`,
+    with `since`, the commit of the previous measured tip) and each deck's rise."""
+
+    head: str
+    since: str | None
+    total: str | None
+    decks: dict[str, str]
+
+
+BENCH_FILES = (
+    "engine/crates/vellum_bench/benches/lucca_counts.rs",
+    "engine/crates/vellum_bench/benches/lucca_steps.rs",
+)
+
+
+def creep_title(c: Creep) -> str:
+    if not c.decks:
+        return "Win back the rollout benchmark's creeping instruction count"
+    decks = (
+        f"{len(c.decks)} decks"
+        if len(c.decks) > 1
+        else f"the {next(iter(c.decks))} deck"
     )
+    return f"Win back the creeping instruction count of {decks}" + (
+        " and the total" if c.total else ""
+    )
+
+
+def creep_body(c: Creep, verifier: str, digest: str) -> str:
+    commits = rust_commits(c.since, c.head) if c.since else []
+    listed = "\n".join(f"- {x}" for x in commits) or "- (none under engine/)"
+    since = c.since[:12] if c.since else "the last measured tip"
+    parts = [f"Verifier {verifier}, calibration {digest}."]
+    if c.total:
+        # `creep_baseline` reads this line back, so keep its form.
+        parts.append(
+            f"The count gate measured the rollout benchmark at {c.head[:12]}: {c.total}. The "
+            f"gate itself still passed (tools/src/vellum_tools/count_trend.py)."
+        )
+    if c.decks:
+        rows = "\n".join(f"- {deck}: {why}" for deck, why in c.decks.items())
+        parts.append(
+            f"The count gate measured the champion benchmark at {c.head[:12]}, and these "
+            f"decks are over their limit while the total passes:\n{rows}"
+        )
+    parts.append(f"Commits under engine/ since {since}:\n{listed}")
+    parts.append(
+        "Find what added the instructions (`just bench-count` on both commits, then "
+        "`callgrind_annotate` on the two `callgrind.rollouts.corpus.out` files in the "
+        "`vellum-bench` VM) and win it back: keep paths these decks never take `#[cold]` "
+        "and out of line, and avoid compiling shared code twice. For a deck, profile its "
+        f"pairings with `just bench-count --bench lucca_counts` (`{BENCH_FILES[0]}`, and "
+        f"`{BENCH_FILES[1]}` for the per-step counts) on both commits. If the work itself "
+        "changed (`decisions_never_change` was updated), say so here and close this ticket. "
+        "The rules for moving the bar are in engine/crates/vellum_bench/count-gate.toml."
+    )
+    return "\n\n".join(parts)
 
 
 def lower_body(head: str, why: str, verifier: str) -> str:
@@ -224,7 +280,7 @@ def file_or_comment(
     digest: str,
 ) -> str:
     scoped_label = f"{label}:{digest}"
-    known = open_bead(scoped_label, store)
+    known = open_bead(label, store, scoped_label)
     if known:
         code, _ = store.add_comment(known, body)
         return f"commented on {known}" if code == 0 else f"{known} is open"
@@ -338,10 +394,11 @@ def report_at(
     store: Tickets,
     verifier: str,
     digest: str,
-) -> list[str]:
-    """Records the count measured on the commit `head`, the verified one, and files the tickets its
-    trend calls for or closes those it clears; returns lines to print. `head` of None only
-    compares the count with the earlier ones of HEAD's ancestors."""
+) -> tuple[list[str], Creep | None]:
+    """Records the count measured on the commit `head`, the verified one, files the lower-the-bar
+    ticket its trend calls for and closes tickets it clears; returns lines to print and the
+    total's creep finding, if any, which `report_found` files with the decks'. `head` of None
+    only compares the count with the earlier ones of HEAD's ancestors."""
     path = history_path(verifier, digest)
     try:
         records = load(path.read_text()) if path.exists() else []
@@ -350,7 +407,7 @@ def report_at(
     if head is None:
         _, local = git("rev-parse", "HEAD")
         f = judge(records, measured, bar, proper_ancestor(local))
-        return [step_line(f)] if f.previous else []
+        return ([step_line(f)] if f.previous else []), None
     f = judge(records, measured, bar, proper_ancestor(head))
     lines = [step_line(f)] if f.previous else []
     try:
@@ -362,17 +419,9 @@ def report_at(
     else:
         lines.extend(close_cleared(head, measured, bar, store, verifier, digest))
     # A failing gate files a ticket of its own.
+    creep = None
     if passed and f.creep:
-        said = file_or_comment(
-            CREEP_LABEL,
-            "Win back the rollout benchmark's creeping instruction count",
-            f"Verifier {verifier}, calibration {digest}.\n\n"
-            + creep_body(head, f.creep, f),
-            "tier:high",
-            store,
-            digest,
-        )
-        lines.append(f"count creep: {f.creep}: {said}")
+        creep = Creep(head, f.previous.commit if f.previous else None, f.creep, {})
     if f.lower:
         said = file_or_comment(
             LOWER_LABEL,
@@ -383,7 +432,7 @@ def report_at(
             digest,
         )
         lines.append(f"count gate: {f.lower}: {said}")
-    return lines
+    return lines, creep
 
 
 def track_at(
@@ -483,9 +532,10 @@ def track_decks(
     store: Tickets,
     verifier: str,
     digest: str,
-) -> list[str]:
-    """Records each deck's instructions per step on the verified commit `head` and files one
-    creep ticket per deck that [`deck_creep`] names, while the total passes."""
+) -> dict[str, str]:
+    """Records each deck's instructions per step on the verified commit `head` and returns the
+    decks that [`deck_creep`] names with why, while the total passes. `report_found` files
+    them in one ticket."""
     path = decks_path(verifier, digest)
     try:
         records = load_decks(path.read_text()) if path.exists() else []
@@ -502,31 +552,15 @@ def track_decks(
                 )
         except OSError as e:
             print(f"count history: {e}", file=sys.stderr)
-    lines = []
-    for deck, why in due.items():
-        if head is None or not passed:
-            continue
-        said = file_or_comment(
-            CREEP_LABEL,
-            f"Win back the creeping instruction count of the {deck} deck",
-            f"Verifier {verifier}, calibration {digest}.\n\nThe count gate measured the "
-            f"champion benchmark at {head[:12]}: the {deck} deck is {why}. The gate itself "
-            f"still passed (tools/src/vellum_tools/count_trend.py).\n\nProfile the deck's "
-            f"pairings with `just bench-count --bench lucca_counts` on both commits and "
-            f"`callgrind_annotate`, and win the instructions back.",
-            "tier:high",
-            store,
-            f"{digest}:{deck}",
-        )
-        lines.append(f"count creep, {deck}: {why}: {said}")
-    return lines
+    return due if head is not None and passed else {}
 
 
 def report_found(head: str | None, found: dict[str, Any], store: Tickets) -> list[str]:
     """The lines for a gate run's `--measure` file: the gated count's trend, then each tracked
-    benchmark's."""
+    benchmark's. One measurement files at most one creep ticket, for the total and every deck
+    over its limit together, so a single cause is worked once."""
     verifier, digest = str(found["verifier"]), str(found["calibration"])
-    lines = report_at(
+    lines, creep = report_at(
         head,
         int(found["measured"]),
         int(found["bar"]),
@@ -537,8 +571,9 @@ def report_found(head: str | None, found: dict[str, Any], store: Tickets) -> lis
     )
     for series, count in (found.get("tracked") or {}).items():
         lines += track_at(series, head, int(count), verifier, digest)
+    due: dict[str, str] = {}
     if found.get("decks"):
-        lines += track_decks(
+        due = track_decks(
             head,
             {str(k): float(v) for k, v in found["decks"].items()},
             int(found["bar"]),
@@ -547,7 +582,39 @@ def report_found(head: str | None, found: dict[str, Any], store: Tickets) -> lis
             verifier,
             digest,
         )
+    if head is not None and (creep or due):
+        creep = Creep(
+            head,
+            creep.since if creep else previous_tip(head, verifier, digest),
+            creep.total if creep else None,
+            due,
+        )
+        said = file_or_comment(
+            CREEP_LABEL,
+            creep_title(creep),
+            creep_body(creep, verifier, digest),
+            "tier:high",
+            store,
+            digest,
+        )
+        if creep.total:
+            lines.append(f"count creep: {creep.total}: {said}")
+        for deck, why in due.items():
+            lines.append(f"count creep, {deck}: {why}: {said}")
     return lines
+
+
+def previous_tip(head: str, verifier: str, digest: str) -> str | None:
+    """The latest earlier measured ancestor of `head` in the total's history, as the base for
+    the commits a deck-only ticket lists. The record of `head` itself is not an ancestor.
+    """
+    path = history_path(verifier, digest)
+    try:
+        records = load(path.read_text()) if path.exists() else []
+    except OSError:
+        return None
+    check = proper_ancestor(head)
+    return next((r.commit for r in reversed(records) if check(r.commit)), None)
 
 
 def step_line(f: Findings) -> str:

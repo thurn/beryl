@@ -112,7 +112,7 @@ class Store:
         return 0, "T1"
 
 
-def test_a_creeping_deck_files_its_own_ticket_while_the_total_passes(
+def test_a_creeping_deck_is_returned_while_the_total_passes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(count_trend.paths, "cache_root", lambda: tmp_path)
@@ -123,15 +123,11 @@ def test_a_creeping_deck_files_its_own_ticket_while_the_total_passes(
     first = count_trend.track_decks(
         "c1", {"a": 100.0, "b": 100.0}, 1, True, store, "v", "d"
     )
-    assert first == [] and store.created == []
-    lines = count_trend.track_decks(
+    assert first == {}
+    due = count_trend.track_decks(
         "c2", {"a": 110.0, "b": 101.0}, 1, True, store, "v", "d"
     )
-    assert len(lines) == 1 and "count creep, a" in lines[0]
-    assert [t["title"] for t in store.created] == [
-        "Win back the creeping instruction count of the a deck"
-    ]
+    assert list(due) == ["a"] and store.created == []
     # A failing total files its own ticket instead.
-    store.created.clear()
-    count_trend.track_decks("c3", {"a": 120.0}, 1, False, store, "v", "d")
+    assert count_trend.track_decks("c3", {"a": 120.0}, 1, False, store, "v", "d") == {}
     assert store.created == []

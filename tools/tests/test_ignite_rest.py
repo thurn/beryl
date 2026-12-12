@@ -332,7 +332,7 @@ def test_a_passing_count_is_a_pass_and_never_files_when_it_is_not_a_tip(
         lambda head, measured, bar, ok, store, verifier, digest: trended.append(
             (head, measured, bar, ok, verifier, digest)
         )
-        or [],
+        or ([], None),
     )
     results = tmp_path / "results.jsonl"
     adapter.run_counts([adapter.ROLLOUTS], tmp_path, results)
@@ -344,7 +344,7 @@ def test_a_count_over_the_bar_fails_with_the_gates_message(
     tmp_path: Path, gate: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("FAKE_GATE", "fail")
-    monkeypatch.setattr(count_trend, "report_at", lambda *a, **k: [])
+    monkeypatch.setattr(count_trend, "report_at", lambda *a, **k: ([], None))
     results = tmp_path / "results.jsonl"
     adapter.run_counts([adapter.ROLLOUTS], tmp_path, results)
     assert lines(results) == [
@@ -392,27 +392,28 @@ def test_the_trend_files_a_count_creep_ticket_and_fails_nothing(
     monkeypatch.setattr(
         count_trend, "rust_commits", lambda old, new: ["abc1234 feat: x"]
     )
-    windows = count_trend.report_at(
-        "newcommit", 1_005_000, 1_005_000, True, adapter.IgniteTickets(), "pc", "wsl"
-    )
-    recalibrated = count_trend.report_at(
-        "newcommit",
-        1_005_000,
-        1_005_000,
-        True,
-        adapter.IgniteTickets(),
-        "mac",
-        "new-lima",
-    )
+
+    def trend(measured: int, bar: int, verifier: str, digest: str) -> list[str]:
+        found = {
+            "verifier": verifier,
+            "calibration": digest,
+            "measured": measured,
+            "bar": bar,
+            "ok": True,
+        }
+        return count_trend.report_found("newcommit", found, adapter.IgniteTickets())
+
+    windows = trend(1_005_000, 1_005_000, "pc", "wsl")
+    recalibrated = trend(1_005_000, 1_005_000, "mac", "new-lima")
     assert windows == recalibrated == []
     assert all(call[2] == "list" for call in calls)
     calls.clear()
-    said = count_trend.report_at(
-        "newcommit", 1_005_000, 1_100_000, True, adapter.IgniteTickets(), "mac", "lima"
-    )
+    said = trend(1_005_000, 1_100_000, "mac", "lima")
     assert any("count creep" in line and "filed Tnew1" in line for line in said)
     assert calls[0][1:5] == ["ticket", "list", "--label", "count-creep:lima"]
-    filed = next(call for call in calls if call[2] == "create")
+    filed = next(
+        call for call in calls if call[2] == "create" and call[3].startswith("Win back")
+    )
     assert filed[1:4] == [
         "ticket",
         "create",
