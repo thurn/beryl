@@ -197,7 +197,7 @@ Seer remain comparison agents.
 The app also offers the Dandân shared-deck format (`decks::FORGETFUL_FISH`).
 That deck has no tuned overlay, so its card values come from
 `Knowledge::Estimate`. Seeded games cover legality for that deck. The strength
-and blunder-suite figures in this document describe the WU Control mirror.
+and blunder-suite figures in this document were measured on a deck since removed (the WU Control mirror).
 
 ## 4. How a rung is run
 
@@ -390,7 +390,7 @@ ladder now uses `cede` alongside `bonus`, as the app already did.
 
 ### 6.12 `expert`
 
-`expert` makes the WU Control mirror's hand-written expert (`ExpertAgent`) the
+`expert` makes the hand-written expert (`ExpertAgent`), written for a deck since removed, the
 default move at PIMC and whole-turn decisions. With `guard`, the search keeps
 that default unless the paired check or the turn search overturns it. Combat
 declarations still take the combat planner's answer. The expert names cards, so
