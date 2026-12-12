@@ -586,5 +586,26 @@
     "scenario": "generated 9: activate ability 1 on the battlefield with filter partners",
     "cr": "CR 702.184a (https://yawgatog.com/resources/magic-rules/#R702184a): \"Station is an activated ability. 'Station' means 'Tap another untapped creature you control: Put a number of charge counters on this permanent equal to the tapped creature's power. Activate only as a sorcery.'\"",
     "reason": "Forge throws an IndexOutOfBoundsException when station taps a 0-power creature, where the rule puts zero charge counters on the Spacecraft (XMage and Vellum agree)."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Caustic Bronco",
+    "scenario": "Caustic Bronco saddles again while it is saddled",
+    "cr": "CR 702.171a (https://yawgatog.com/resources/magic-rules/#R702171a): \"Saddle is an activated ability. 'Saddle N' means 'Tap any number of other untapped creatures you control with total power N or greater: This permanent becomes saddled until end of turn. Activate only as a sorcery.'\"",
+    "reason": "XMage does not offer the saddle ability of a Mount that is already saddled, where the rule and Caustic Bronco's ruling let it be activated again (Forge and Vellum agree)."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Caustic Bronco",
+    "scenario": "Caustic Bronco can't saddle with 2 power",
+    "cr": "CR 702.171a (https://yawgatog.com/resources/magic-rules/#R702171a): \"Saddle is an activated ability. 'Saddle N' means 'Tap any number of other untapped creatures you control with total power N or greater: This permanent becomes saddled until end of turn. Activate only as a sorcery.'\"",
+    "reason": "XMage reports the saddle ability available with only 2 total power of other creatures to tap, where Saddle 3 needs total power 3 or greater (Forge and Vellum agree)."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Caustic Bronco",
+    "scenario": "Caustic Bronco bounced while saddled still makes opponents lose life",
+    "cr": "CR 608.2h (https://yawgatog.com/resources/magic-rules/#R6082h): \"If an effect requires information from the game (such as the number of creatures on the battlefield), the answer is determined only once, when the effect is applied. If the effect requires information from a specific object, including the source of the ability itself, the effect uses the current information of that object if it's in the public zone it was expected to be in; if it's no longer in that zone, or if the effect has moved it from a public zone to a hidden zone, the effect uses the object's last known information. See rule 113.7a. If an ability states that an object does something, it's the object as it exists--or as it most recently existed--that does it, not the ability.\"",
+    "reason": "XMage reads whether the Bronco is saddled after it has left the battlefield, so its controller loses the life, where its last known information says it was saddled and each opponent loses it (Forge and Vellum agree)."
   }
 ]

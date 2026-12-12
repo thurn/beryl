@@ -80,7 +80,6 @@ pub mod scenarios {
             .library(P0, &[Prop::Flier, Card::Island])
             .actions(&[
                 ME.activates(BRONCO, 1),
-                ME.picks(Prop::Flier),
                 Resolve,
                 ME.can_activate(BRONCO, true),
                 ME.activates(BRONCO, 1),
