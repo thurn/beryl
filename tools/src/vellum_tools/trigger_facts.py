@@ -11,6 +11,12 @@ from .card_facts import Cards, Json, Unsupported
 # offspring cost was paid, create a token that's a copy of it, except it's 1/1".
 KEYWORD_TRIGGERS: dict[str, str] = {"Evoke": "Sacrifice", "Offspring": "CreateCopies"}
 
+# Gift's enters trigger on a permanent (CR 702.174b): "When this permanent enters, if its gift
+# cost was paid, [effect]." What it does depends on the gift, so the card's description marks
+# it (`gift`) rather than naming its instruction. Forge names it by its keyword, and XMage by
+# its trigger phrase (`xmage_java.trigger_order_choice`).
+GIFT = "Gift"
+
 # How a triggered ability's Oracle text starts: its trigger word and the card's reference to
 # itself, which XMage's rule text writes as `{this}`.
 TRIGGER_START: re.Pattern[str] = re.compile(r"^(When|Whenever|At) (this \w+|.+?) ")
@@ -52,7 +58,7 @@ def first_trigger_text(cards: Cards, card: str) -> str | None:
     does = [i["kind"] for i in cast(list[Json], repeated[0].get("instructions", []))]
     if any(p.startswith("Prowess") for p in cards.oracle.get(card, "").split("\n")):
         made.add("Modify")
-    if len(does) == 1 and does[0] in made:
+    if len(does) == 1 and does[0] in made or repeated[0].get("gift"):
         return None
     paragraphs = cards.oracle.get(card, "").split("\n")
     written = next((p for p in paragraphs if TRIGGER_START.match(p)), None)
@@ -76,9 +82,15 @@ def trigger_selector(cards: Cards, card: str, index: int) -> tuple[str, bool]:
     if ability is None:
         raise Unsupported(f"ordering trigger {index} of {card}")
     paid = cast("str | None", ability.get("trigger_if_paid"))
+    if ability.get("gift"):
+        return GIFT, True
     if paid in KEYWORD_TRIGGERS:
         return paid, True
-    written = [a for a in triggers if a.get("trigger_if_paid") not in KEYWORD_TRIGGERS]
+    written = [
+        a
+        for a in triggers
+        if a.get("trigger_if_paid") not in KEYWORD_TRIGGERS and not a.get("gift")
+    ]
     heads = [i for i, a in enumerate(written) if not a.get("shares_paragraph")]
     paragraphs = [
         text

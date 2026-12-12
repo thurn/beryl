@@ -476,6 +476,11 @@ def cast_choices(
                 lines.append(f"setOptionalChoice({who}, {at}, {java_string(answer)});")
             else:
                 lines.append(f"setChoice({who}, {java_string(answer)});")
+            if keyword == "Gift" and costs >> bit & 1:
+                # XMage pays a promised gift by choosing the opponent (`PromiseGiftCost`),
+                # by name from the choice queue. An exported test has two players.
+                opponent = "PlayerB" if who == "playerA" else "PlayerA"
+                lines.append(f"setChoice({who}, {java_string(opponent)});")
     if alternative is not None:
         lines.append(f"setCastCost({who}, {java_string(alternative)});")
     if not asks_replicate and any(

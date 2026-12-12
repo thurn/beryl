@@ -14,6 +14,7 @@ pub mod exalted;
 pub mod fabricate;
 pub mod flanking;
 pub mod flashback;
+pub mod gift;
 pub mod hexproof;
 pub mod hideaway;
 pub mod indestructible;

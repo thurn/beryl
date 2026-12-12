@@ -397,3 +397,25 @@ fn a_token_gift_is_the_opponents() {
         assert_eq!(g.s.object(pawns[0]).is_tapped(), tapped, "{}", card.name);
     }
 }
+
+/// Only the gift permanent's own entering triggers its gift: a land played after it gives
+/// nothing.
+#[test]
+fn another_permanent_entering_gives_no_gift() {
+    let mut g = game();
+    islands(&mut g, 1);
+    g.give(g.them, CRYPT.name, Zone::Battlefield);
+    let shooter = g.give(g.me, SHOOTER.name, Zone::Hand);
+    let island = g.give(g.me, ISLAND.name, Zone::Hand);
+    g.pick(promise(shooter));
+    // The destroy goes on the stack first, so the gift resolves first.
+    let d = g.decide();
+    assert_eq!(d.kind, DecisionKind::TriggerOrder);
+    g.choose(Choice(1));
+    settle(&mut g);
+    let theirs = hand(&g, g.them);
+    g.pick(Opt::PlayLand(island));
+    assert!(g.s.stack().is_empty(), "{:?}", g.s.stack());
+    settle(&mut g);
+    assert_eq!(hand(&g, g.them), theirs);
+}

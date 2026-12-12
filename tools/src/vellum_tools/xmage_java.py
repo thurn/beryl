@@ -164,6 +164,10 @@ def trigger_order_choice(
     card: str, prefix: str, *, keyword: bool, batched: bool
 ) -> str:
     """The complete structured choice expected by VellumScenarioTest.chooseTriggeredAbility."""
+    if keyword and prefix == "Gift":
+        # XMage's gift trigger has no "its gift cost was paid" in its rule; its trigger phrase,
+        # "When this permanent enters", is its own.
+        return f"vellum-trigger\t{card}\ttext\tWhen this permanent enters"
     if keyword:
         return f"vellum-trigger\t{card}\tpaid\tits {prefix.lower()} cost was paid"
     mode = "batched" if batched else "text"

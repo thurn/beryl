@@ -7985,6 +7985,51 @@
     }
   ],
   "Scalding Tarn": [],
+  "Scrapshooter": [
+    {
+      "published_at": "2024-07-26",
+      "hash": "55543e3c2f88",
+      "covered": "GIFT_A_CARD, GIFT_A_FOOD, GIFT_A_TAPPED_FISH, GIFT_AN_EXTRA_TURN, GIFT_A_TREASURE and GIFT_AN_OCTOPUS in vellum_card_shared's tokens"
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "d7f2b91cba39",
+      "covered": "CastingOption::Gift: the promise is offered whether or not the enters ability will find a target; only Scrapshooter's own trigger needs one"
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "883786ac0072",
+      "scenario": [
+        "Scrapshooter with the gift promised gives a card and destroys an artifact",
+        "Scrapshooter cast without the gift does nothing as it enters"
+      ]
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "518b66899f84",
+      "covered": "vellum_rules casting::gift::promise, which records the opponent as the spell becomes cast"
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "2d1b35ab72f0",
+      "covered": "CastingOption::Gift is one bit of a cast's casting options, paid once or not at all"
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "9a92f445b5ac",
+      "covered": "vellum_rules test gift::a_copy_of_a_promised_spell_gives_the_gift_again; a permanent entering as a copy is not cast, so it remembers no gift"
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "cd2492eea0e1",
+      "covered": "vellum_rules test gift::a_promised_instant_gives_its_gift_first (Effect::gift_promised is the spell's first instruction)"
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "78709fb74231",
+      "covered": "vellum_rules test gift::a_countered_promised_spell_gives_no_gift"
+    }
+  ],
   "Scrubland": [
     {
       "published_at": "2008-10-01",

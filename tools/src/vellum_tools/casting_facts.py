@@ -51,6 +51,7 @@ OPTION_KEYWORDS: tuple[str, ...] = (
     "Entwine",
     "Multikicker",
     "Aftermath",
+    "Gift",
 )
 
 # The options that cast a card from its owner's graveyard (`CastingOption::from_graveyard`).

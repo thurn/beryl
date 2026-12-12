@@ -31,5 +31,41 @@ pub static CARD: CardDef = Printed::Scrapshooter
 pub mod scenarios {
     use crate::prelude::*;
 
-    pub const SCENARIOS: &[Scenario] = &[];
+    const SHOOTER: &str = Card::Scrapshooter;
+    const THOPTER: &str = Card::Ornithopter;
+
+    /// Scrapshooter cast with its gift promised.
+    const PROMISED: Action = Action::Cast {
+        player: P0,
+        card: SHOOTER,
+        face: FaceIx::FRONT,
+        costs: Castings::only(0),
+    };
+
+    pub const SCENARIOS: &[Scenario] = &[
+        // The destroy lets its target regenerate, and a land entering later triggers neither
+        // of Scrapshooter's abilities: only its own entering does.
+        Scenario::new("Scrapshooter's destroy can be regenerated and only it entering triggers")
+            .hand(P0, &[SHOOTER, Card::Forest])
+            .battlefield(P0, &[Card::Forest; 3])
+            .battlefield(P1, &[THOPTER, Card::Plains])
+            .hand(P1, &[Prop::Regeneration])
+            .library(P1, &[Card::Island, Card::Island, Card::Island])
+            .actions(&[
+                PROMISED,
+                // Its only target is the Ornithopter. Nobody can do more than pass after it,
+                // so the stack resolves until Scrapshooter's two triggers wait to be ordered.
+                THEM.casts(Prop::Regeneration),
+                Action::order_trigger(P0, SHOOTER, 1),
+                stack(0),
+                THEM.has(Zone::Hand, Card::Island, 1),
+                THEM.controls(THOPTER, 1),
+                THEM.tapped(THOPTER, 1),
+                ME.plays(Card::Forest),
+                ME.controls(Card::Forest, 4),
+                // Nobody has more to do than pass, so the game goes on to the opponent's
+                // draw: one Island from the gift and one drawn, none from the land entering.
+                THEM.has(Zone::Hand, Card::Island, 2),
+            ]),
+    ];
 }

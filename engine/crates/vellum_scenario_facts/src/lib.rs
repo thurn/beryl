@@ -100,6 +100,10 @@ pub struct AbilityFacts {
     /// A cast option that must have been paid for this trigger to fire.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trigger_if_paid: Option<String>,
+    /// Gift's enters trigger (CR 702.174b), which gives the gift and has no Oracle paragraph
+    /// of its own: the keyword's line says it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub gift: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub targets: Vec<TargetFacts>,
     /// Its effect data's instructions, in the order written.
@@ -443,6 +447,7 @@ fn ability_facts(index: String, face: &Face, ability: &Ability) -> AbilityFacts 
             Some(Condition::Paid(kind)) if ability.trigger().is_some() => Some(format!("{kind:?}")),
             _ => None,
         },
+        gift: ability.gift().is_some_and(|(_, permanent)| permanent),
         targets: ability.targets().iter().map(target_facts).collect(),
         instructions,
         custom,
