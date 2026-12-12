@@ -582,7 +582,9 @@ fn merged(ctx: &mut Ctx, before: &Ability, ability: &Ability) -> Option<String> 
 #[allow(clippy::too_many_lines)] // One exhaustive match, a line or a few per option.
 fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool) -> Option<String> {
     let line = match option {
-        CastingOption::Fuse => return None,
+        // Gift's line is its second ability's ([`super::abilities::gift`]), which says what the
+        // gift is.
+        CastingOption::Fuse | CastingOption::Gift => return None,
         CastingOption::Kicker { cost, min_x } => {
             let mut line = format!("Kicker {}", mana_text(cost));
             if min_x > 0 && cost.x > 0 {
@@ -717,9 +719,6 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
         ),
         CastingOption::Multikicker(cost) => (true, format!("Multikicker {}", mana_text(cost))),
         CastingOption::Aftermath => (true, "Aftermath".to_owned()),
-        // Gift's line is its second ability's ([`super::abilities::gift`]), which says what the
-        // gift is.
-        CastingOption::Gift => return None,
     };
     (line.0 == first).then_some(line.1)
 }

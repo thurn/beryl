@@ -39,6 +39,10 @@ impl Ability {
     /// sorcery whose first instruction is the gift ([`Effect::gift_promised`]). Its effect
     /// names [`Players::GiftRecipient`], and `true` says it is the permanent's trigger, whose
     /// whole text is the keyword's line.
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "any other effect is no gift's spell ability"
+    )]
     pub fn gift(&self) -> Option<(&'static Effect, bool)> {
         let Behavior::Data(effect) = self.body() else {
             return None;
@@ -75,6 +79,10 @@ impl Effect {
     }
 
     /// The gift, if this is [`Effect::gift_promised`] of one.
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "any other effect is no promised gift"
+    )]
     pub fn promised_gift(&self) -> Option<&'static Effect> {
         match *self {
             Effect::If {
@@ -89,22 +97,21 @@ impl Effect {
 
 /// Whether `effect` is one of the gifts of CR 702.174d–i, given to the chosen player.
 fn gives_gift(effect: &Effect) -> bool {
-    match *effect {
+    matches!(
+        *effect,
         Effect::Draw {
             player: Players::GiftRecipient,
             count: Amount::Fixed(1),
-        }
-        | Effect::ExtraTurn(Players::GiftRecipient, None) => true,
-        Effect::CreateTokens {
-            player: Players::GiftRecipient,
-            count: Amount::Fixed(1),
-            ..
-        }
-        | Effect::CreateTappedTokens {
-            player: Players::GiftRecipient,
-            count: Amount::Fixed(1),
-            ..
-        } => true,
-        _ => false,
-    }
+        } | Effect::ExtraTurn(Players::GiftRecipient, None)
+            | Effect::CreateTokens {
+                player: Players::GiftRecipient,
+                count: Amount::Fixed(1),
+                ..
+            }
+            | Effect::CreateTappedTokens {
+                player: Players::GiftRecipient,
+                count: Amount::Fixed(1),
+                ..
+            }
+    )
 }

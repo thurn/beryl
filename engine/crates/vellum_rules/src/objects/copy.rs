@@ -546,6 +546,7 @@ pub(crate) fn peel_spell_copy<L: Layout>(
 /// `from` is the spell copied, whose choices made as it was cast (the times it was kicked, the
 /// cards spliced onto it, the opponent promised its gift) the copy keeps. It is passed apart
 /// from `copy`, whose object choosing new targets has already cleared.
+#[allow(clippy::too_many_arguments)]
 fn put_copy<L: Layout>(
     game: &mut Game<'_, L>,
     from: Option<ObjectRef<L>>,

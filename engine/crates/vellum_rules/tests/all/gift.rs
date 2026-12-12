@@ -389,7 +389,6 @@ fn a_token_gift_is_the_opponents() {
         settle(&mut g);
         let pawns: Vec<Slot> =
             crate::fixture_slots(g.s.zone(ZoneKey::Of(g.them, Zone::Battlefield)))
-                .into_iter()
                 .filter(|&slot| g.s.definition_name(&g.t, slot) == PAWN.name)
                 .collect();
         assert_eq!(pawns.len(), 1, "{}", card.name);
