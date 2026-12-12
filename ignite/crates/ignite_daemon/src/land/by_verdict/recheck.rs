@@ -9,8 +9,9 @@ use ignite_core::protocol::Outcome;
 use ignite_core::protocol::client::{Exit, Reply};
 use ignite_core::traits::Error;
 
+use super::super::base::NO_FREE_TREE;
 use super::super::base::{ConfirmError, file_confirmed_failures};
-use super::super::env::CheckVerdict;
+use super::super::env::{CheckVerdict, GateTree};
 use super::super::replies::retry_regression_filing;
 use super::{Landing, Rebased, Stop, line, short, stopped};
 use crate::checks::verbs::render;
@@ -82,7 +83,66 @@ struct ReplayRegressions {
     unfiled: BTreeMap<CheckName, UnfiledRegression>,
 }
 
+/// How long a replay's recheck waits for a free landing tree before it gives up, and how often
+/// it asks for one meanwhile.
+///
+/// The recheck ran in a landing tree leased at once, and when every landing tree was busy (two
+/// on a machine, held by other landings' gates, tip rounds or prebuilds) it refused the landing
+/// with "run ignite land again when a landing tree is free". In the three days to 2026-12-11 on
+/// one machine, 81 of the 190 `ignite land` commands that landed nothing ended that way, and
+/// one session ran `ignite land` 36 times in a row, each run rebasing and formatting again only
+/// to find the trees still busy. A landing by verdict holds no landing tree of its own while it
+/// rechecks (its gate runs in the ticket tree), so waiting here cannot deadlock two landings,
+/// and the trees' holders free them within minutes. The landing waits as it waits for the
+/// `staging` lease, and the bound only ends a wait on trees that something holds for good.
+const TREE_WAIT_S: f64 = 30.0 * 60.0;
+const TREE_POLL_S: f64 = 15.0;
+
 impl Landing {
+    /// Leases a landing tree at `commit` for `families`, waiting up to [`TREE_WAIT_S`] while
+    /// every one is busy. `Err` when none came free in that time, the lease failed, or the
+    /// landing was stopped.
+    fn wait_for_tree(
+        &self,
+        holder: &str,
+        commit: &Commit,
+        families: &[String],
+    ) -> Result<GateTree, Error> {
+        let mut waited = 0.0;
+        let mut waiting = None;
+        loop {
+            if let Some(tree) = self.lease_tree_for(holder, commit, families)? {
+                return Ok(tree);
+            }
+            if steps::stop_requested() {
+                return Err(Error::Conflict("the landing was stopped".to_owned()));
+            }
+            if waited >= TREE_WAIT_S {
+                return Err(Error::Conflict(format!(
+                    "{NO_FREE_TREE} after waiting {} minutes",
+                    (TREE_WAIT_S / 60.0).round()
+                )));
+            }
+            waiting.get_or_insert_with(|| steps::waiting("a free landing tree"));
+            (self.pause)(TREE_POLL_S);
+            waited += TREE_POLL_S;
+        }
+    }
+
+    /// [`Landing::run_in_landing_tree`] in a tree from [`Landing::wait_for_tree`].
+    fn run_waiting(
+        &self,
+        ctx: &Context,
+        holder: &str,
+        commit: &Commit,
+        checks: &[CheckName],
+        families: &[String],
+        options: &RunOptions,
+    ) -> Result<Vec<CheckVerdict>, Error> {
+        let tree = self.wait_for_tree(holder, commit, families)?;
+        Ok(self.run_in_landing_tree(ctx, &tree, commit, checks, families, options))
+    }
+
     /// Runs `recheck` on the replayed commit. A confirmed failure, or a build that fails, is
     /// compared with the candidate's parent so a failure already on staging goes to its own
     /// ticket.
@@ -96,7 +156,7 @@ impl Landing {
         switch_on: &[CheckName],
     ) -> Result<Checked, Stop> {
         steps::step(format!("checking replay {}", short(&candidate.head)));
-        let replay = self.checks_and_families_in_landing_tree(
+        let replay = self.run_waiting(
             ctx,
             &format!("{holder}:replay"),
             &candidate.head,
@@ -114,7 +174,7 @@ impl Landing {
                     .planned()
                     .iter()
                     .map(|check| (check, Outcome::Incomplete, error.to_string())),
-                "run ignite land again when a landing tree is free",
+                "run ignite land again",
             )
         })?;
         let checks = &recheck.judged(&replay);
@@ -143,11 +203,12 @@ impl Landing {
             Ok(Vec::new())
         } else {
             steps::step(format!("comparing with staging {}", short(&candidate.onto)));
-            self.checks_in_landing_tree(
+            self.run_waiting(
                 ctx,
                 &format!("{holder}:base"),
                 &candidate.onto,
                 &failed,
+                &[],
                 options,
             )
         };

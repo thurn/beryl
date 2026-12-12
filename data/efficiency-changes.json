@@ -2160,5 +2160,10 @@
     "label": "The client's generated story list names its files through `env!(\"OUT_DIR\")` instead of absolute paths, so a cloud session builds `app_client` from the build pack without deleting part of it",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "A verdict landing's replay recheck waits up to 30 minutes for a free landing tree instead of refusing with \"run ignite land again when a landing tree is free\", which on one machine in the three days to 2026-12-11 ended 81 of 190 failed `ignite land` commands, one session's 36 in a row",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

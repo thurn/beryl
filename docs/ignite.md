@@ -2843,11 +2843,18 @@ The steps, in order:
    the landing back, because the tip round that finds it reverts the landing
    that broke it. A new failure or an incomplete result refuses the push and
    names the check. A check that also fails on the candidate's parent is
-   attributed to staging as in the regular gate. Then take the hub's short
-   `staging` lease, confirm the tip, write the landing record and push. If the
-   tip moves or the remote rejects the push, repeat the replay and its checks on
-   the new candidate, with up to 20 attempts. A conflict exits with code 3 and
-   lists the files.
+   attributed to staging as in the regular gate. When every landing tree is
+   busy, the recheck waits for one, asking every 15 seconds for up to 30
+   minutes, as the landing waits for the `staging` lease. It used to refuse the
+   landing at once with "run ignite land again when a landing tree is free", and
+   in the three days to 2026-12-11 on one machine 81 of the 190 `ignite land`
+   commands that landed nothing ended that way, one session's 36 in a row. A
+   landing by verdict holds no landing tree while it rechecks, because its gate
+   runs in the ticket tree, so two landings waiting here cannot block each
+   other. Then take the hub's short `staging` lease, confirm the tip, write the
+   landing record and push. If the tip moves or the remote rejects the push,
+   repeat the replay and its checks on the new candidate, with up to 20
+   attempts. A conflict exits with code 3 and lists the files.
 5. Tell the hub, record the commits and the files they touch on the ticket with
    the agent's note, close the ticket, and release the ticket tree parked at its
    own `HEAD`, which is what its builds match: the pushed commit exists only in

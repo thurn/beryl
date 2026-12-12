@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 
 use ignite_core::protocol::client::Exit;
 use ignite_core::protocol::{Class, Outcome};
-use ignite_core::traits::Hub;
+use ignite_core::traits::{Clock, Hub};
 
 use super::super::fakes::edits;
 use super::{World, base_of, checked_out, in_verdict_mode, store_verdict, world};
@@ -307,4 +307,72 @@ fn a_failed_regression_filing_on_replay_reports_the_hub_error_and_can_be_retried
     let filed = world.hub.next_landing_attribution().unwrap().unwrap();
     assert_eq!(filed.baseline.report.first_bad, tip);
     assert_eq!(world.git.pushes().len(), 1);
+}
+
+/// Holds the only landing tree for another holder, as another landing's gate or a tip round
+/// does, and makes the landing's pauses free it after `free_after` seconds of waiting.
+fn landing_tree_busy_for(world: &mut World, free_after: Option<f64>) {
+    let tip = world.git.tip_now();
+    let busy = world
+        .trees
+        .lease_landing("someone-else", &tip)
+        .unwrap()
+        .unwrap();
+    let trees = world.trees.clone();
+    let clock = world.clock.clone();
+    let waited = std::sync::Mutex::new(0.0);
+    world.landing = std::sync::Arc::new(crate::land::Landing {
+        trees: world.trees.clone(),
+        gate: world.gate.clone(),
+        records: world.landing.records.clone(),
+        express: None,
+        format: None,
+        pause: std::sync::Arc::new(move |seconds| {
+            clock.advance(seconds);
+            let mut waited = waited.lock().unwrap();
+            *waited += seconds;
+            if free_after.is_some_and(|after| *waited >= after) {
+                let _ = trees.release_landing(&busy.tree, None);
+            }
+        }),
+        emergency_db: None,
+    });
+}
+
+#[test]
+fn a_replay_waits_for_a_busy_landing_tree_instead_of_refusing_the_landing() {
+    let mut world = overlapping_replay("unit:a");
+    landing_tree_busy_for(&mut world, Some(60.0));
+    let started = world.clock.now();
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    assert!(reply.text.contains("unit:a passed"), "{}", reply.text);
+    assert_eq!(world.git.pushes().len(), 1);
+    assert!(world.clock.now().seconds_since(started) >= 60.0);
+}
+
+#[test]
+fn a_landing_tree_that_never_frees_ends_the_wait_with_an_incomplete_recheck() {
+    let mut world = overlapping_replay("unit:a");
+    landing_tree_busy_for(&mut world, None);
+    let tip = world.git.tip_now();
+    let started = world.clock.now();
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    assert_eq!(
+        reply.json.as_ref().unwrap()["failures"][0]["outcome"],
+        "incomplete"
+    );
+    assert!(
+        reply.text.contains("after waiting 30 minutes"),
+        "{}",
+        reply.text
+    );
+    assert!(world.clock.now().seconds_since(started) >= 30.0 * 60.0);
+    assert_eq!(world.git.tip_now(), tip);
+    assert!(world.git.pushes().is_empty());
 }

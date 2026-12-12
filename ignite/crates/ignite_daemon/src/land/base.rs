@@ -274,7 +274,7 @@ impl Landing {
             return Ok(compared);
         }
         if !pass.borrowable {
-            return Err("no landing tree is free".to_owned());
+            return Err(NO_FREE_TREE.to_owned());
         }
         // The landing's own tree, asked for again under the landing's name, is checked out at
         // the tip and then back at the rebased commit, which the gate runs on again.
@@ -321,6 +321,20 @@ impl Landing {
         families: &[String],
         options: &RunOptions,
     ) -> Result<Vec<CheckVerdict>, Error> {
+        let tree = self
+            .lease_tree_for(holder, commit, families)?
+            .ok_or_else(|| Error::Conflict(NO_FREE_TREE.to_owned()))?;
+        Ok(self.run_in_landing_tree(ctx, &tree, commit, checks, families, options))
+    }
+
+    /// Leases the free landing tree, checked out at `commit`, that built the most of the
+    /// products `families` need; `None` when every landing tree is busy.
+    pub(super) fn lease_tree_for(
+        &self,
+        holder: &str,
+        commit: &Commit,
+        families: &[String],
+    ) -> Result<Option<GateTree>, Error> {
         let builds = self.gate.build_families();
         let mut products: Vec<String> = families
             .iter()
@@ -330,22 +344,37 @@ impl Landing {
             .collect();
         products.sort();
         products.dedup();
-        let tree = if products.is_empty() {
-            self.trees.lease_landing(holder, commit)?
+        if products.is_empty() {
+            self.trees.lease_landing(holder, commit)
         } else {
             self.trees
-                .lease_landing_for_products(holder, commit, &products)?
+                .lease_landing_for_products(holder, commit, &products)
         }
-        .ok_or_else(|| Error::Conflict("no landing tree is free".to_owned()))?;
+    }
+
+    /// Runs `checks` and every check of `families` in the leased landing tree `tree`, then
+    /// frees it, recording that its builds match `commit`.
+    pub(super) fn run_in_landing_tree(
+        &self,
+        ctx: &Context,
+        tree: &GateTree,
+        commit: &Commit,
+        checks: &[CheckName],
+        families: &[String],
+        options: &RunOptions,
+    ) -> Vec<CheckVerdict> {
         let verdicts = self
             .gate
-            .run_checks_and_families(ctx, &tree, checks, families, options);
+            .run_checks_and_families(ctx, tree, checks, families, options);
         if let Err(error) = self.trees.release_landing(&tree.tree, Some(commit)) {
             eprintln!("ignite: landing tree {} not freed: {error}", tree.tree);
         }
-        Ok(verdicts)
+        verdicts
     }
 }
+
+/// Why a landing that needed a landing tree at once found none.
+pub(super) const NO_FREE_TREE: &str = "no landing tree is free";
 
 /// The checks of the landing ticket's own regressions (`pass.own`) that failed in the gate and
 /// fail at the base as well: in strict mode the tip the landing was rebased onto, by verdict its
