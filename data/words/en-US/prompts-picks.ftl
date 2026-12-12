@@ -100,8 +100,6 @@ prompt-dungeon-option-range = { $name } ({ $fewest }–{ $most } rooms)
 prompt-room =
     .title = Choose a room
 
-# Composed: the recordings show no learn. Its actions are a modal spell's modes, each cut to half
-# the words of the action: reveal a Lesson card, discard a card to draw one, or do nothing.
 # Composed: as the Phyrexian cost's "Select Cost", which of a cost's alternatives to pay.
 prompt-cost-choice =
     .title = Select Cost
@@ -112,6 +110,8 @@ prompt-cost-choice-option = { $cost }
 prompt-blight =
     .title = Choose a creature to blight.
 
+# Composed: the recordings show no learn. Its actions are a modal spell's modes, each cut to half
+# the words of the action: reveal a Lesson card, discard a card to draw one, or do nothing.
 prompt-learn =
     .title = Learn
     .lesson = Lesson
