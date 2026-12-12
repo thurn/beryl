@@ -532,7 +532,9 @@ impl Page {
         self.advance_until(time, held);
         // The table rested at the moment itself, not at an offset after it: moving the rest to
         // the offset time would delay every later reply, and with it the rest of the recording.
-        if let (Some(_), Moment::Named { name, .. }) = (held.filter(|&h| h == self.released), moment) {
+        if let (Some(_), Moment::Named { name, .. }) =
+            (held.filter(|&h| h == self.released), moment)
+        {
             let at_rest = self.time_of(&Moment::Named {
                 name: *name,
                 offset: Default::default(),
