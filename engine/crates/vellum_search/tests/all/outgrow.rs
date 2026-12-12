@@ -573,6 +573,11 @@ fn a_turn_search_line_through_identical_triggers_is_played_again_in_small() {
     let (t, start, root) = arrange(&identical_triggers());
     let expected = widened_where_it_runs_out(&t, &start);
     let (replayed, score) = vellum_search::turn_replayed(&t, &start, &root, &LINE, 2);
+    // The turn search plays below its root under its own profile (smart stops, search's
+    // budgets, identical triggers and a quiet main phase passed), not the game's, so the
+    // profile is not part of what this compares.
+    let mut expected = expected;
+    expected.set_profile(replayed.profile());
     assert_eq!(replayed.first_difference(&expected), None);
     assert!(score.is_some(), "the line has a score");
 }
