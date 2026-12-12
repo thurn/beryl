@@ -30,6 +30,7 @@ use ignite_store::{Result, StoreError};
 
 use super::filing::{self, Change, Filed, Filing, SIGHTINGS_KEY, UPKEEP};
 use super::justiciar::{self, LABEL};
+use super::regression_stalls::Stall;
 use super::signature::Signature;
 use super::{parse_time, regression_stalls};
 
@@ -456,6 +457,13 @@ pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
         let mut progressing = Vec::new();
         for (regression, stall) in regressions {
             if let Some(stall) = stall {
+                // A holder on a machine set off needs only the mechanical stop; a silent
+                // machine may never receive one, so it still goes to a justiciar.
+                if matches!(stall, Stall::HolderUnavailable(_))
+                    && regression_stalls::stop_holder_on_off_machine(conn, &regression, now)?
+                {
+                    continue;
+                }
                 if let Some(entry) =
                     justiciar::file_regression_stall(conn, &regression, &stall, now)?
                 {

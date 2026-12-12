@@ -6,12 +6,18 @@ use rusqlite::{Connection, params};
 use serde_json::Value;
 
 use ignite_core::config::Os;
-use ignite_core::protocol::tickets::CULPRIT_HANDOFF_KEY;
+use ignite_core::fleet::MachineState;
+use ignite_core::protocol::hub::ClaimRecovery;
+use ignite_core::protocol::hub::stop::StopOrder;
+use ignite_core::protocol::tickets::{CULPRIT_HANDOFF_KEY, Status};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
-use ignite_store::hub::{fleet, fleet_settings, rows, tickets, tips};
+use ignite_store::hub::{fleet, fleet_settings, rows, shed, tickets, tips};
 
 use super::{parse_time, regressions};
+
+/// Who the stop order names, as upkeep's other stop orders do.
+const STOP_BY: &str = "the hub";
 
 /// Thresholds calibrated against the hub's claim, activity and landing history.
 pub(super) const UNCLAIMED_SECONDS: f64 = 10.0 * 60.0;
@@ -286,6 +292,60 @@ fn observe(
             ))
         })
         .collect()
+}
+
+/// Orders the stop that `ignite pool stop` orders for the holder of `regression` when the
+/// holder's machine is set `off` (including `off until` a later time) but is still sending
+/// heartbeats and reports no stuck storage, so the order will be delivered with its next
+/// heartbeat. The machine saves the holder's work, reopens the ticket and comments the reason.
+/// Returns whether an order is waiting. A machine that is silent or has stuck storage gets no
+/// order, because it may never receive it: the stall goes to a justiciar instead.
+pub(super) fn stop_holder_on_off_machine(
+    conn: &Connection,
+    regression: &str,
+    now: Timestamp,
+) -> Result<bool> {
+    let Some(ticket) = tickets::load(conn, regression)? else {
+        return Ok(false);
+    };
+    let (Some(session), Some(machine_id)) = (ticket.session.clone(), ticket.machine.clone()) else {
+        return Ok(false);
+    };
+    if ticket.status != Status::InProgress {
+        return Ok(false);
+    }
+    let settings = fleet_settings::settings(conn)?;
+    let stuck = fleet_settings::storage_stuck_map(conn)?;
+    let Some(machine) = fleet::machines(conn)?
+        .into_iter()
+        .find(|machine| machine.id == machine_id.as_str())
+    else {
+        return Ok(false);
+    };
+    if settings.machine(&machine.name).state != MachineState::Off
+        || !fleet_settings::online(&machine, now)
+        || fleet_settings::storage_stuck_active(&stuck, &machine)
+    {
+        return Ok(false);
+    }
+    let order = StopOrder {
+        ticket: ticket.id.clone(),
+        session,
+        reason: format!(
+            "Machine {} is set off, so this worker cannot take another turn while the \
+             regression holds `master` back. The ticket is back in the queue.",
+            machine.name
+        ),
+        by: STOP_BY.to_owned(),
+        discard: false,
+        claim: ticket.tree.clone().map(|tree| ClaimRecovery {
+            tree,
+            version: ticket.version,
+        }),
+    };
+    // A second order for the same session replaces the first, so each pass may repeat it.
+    shed::order_stop(conn, machine_id.as_str(), &order)?;
+    Ok(true)
 }
 
 fn unavailable_holder(
