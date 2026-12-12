@@ -26,7 +26,7 @@
 //! hands, the graveyards, exile, the emblems and each library's order; what a player knew of a
 //! hidden card other than a revealed hand card is not kept. The game's table is built from the
 //! cards the board names ([`board::table`]), so no deck is needed to replay it. Three entries
-//! came from reviewed hunts on the removed WU Control deck: each was replayed from its seed, cut
+//! came from reviewed hunts on a deck since removed: each was replayed from its seed, cut
 //! as its decision's turn reached its precombat main phase, and written out as a board.
 
 use std::collections::BTreeMap;

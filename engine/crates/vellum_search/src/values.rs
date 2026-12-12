@@ -311,7 +311,7 @@ fn helps_first_target(a: &Ability, e: &Effect) -> bool {
 ///   fuse, as the combined spell), so it is worth its best face.
 ///
 /// A card with one face is worth that face, so the values of single-faced cards, the only
-/// kind the removed WU Control mirror held, are what they were.
+/// kind the decks it was tuned on held, are what they were.
 pub(crate) fn by_shape(def: &CardDef, face_value: impl Fn(&Face) -> i16) -> i16 {
     let faces = def.faces.iter().map(&face_value);
     match def.shape {
