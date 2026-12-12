@@ -23,6 +23,8 @@ use crate::index::SpecIx;
 use crate::target::TargetKind;
 
 mod casting;
+mod costs;
+use costs::{no_mana, valid_rule};
 mod craft;
 mod everywhere;
 mod expressions;
@@ -175,18 +177,6 @@ const fn check_emblem(emblem: &CardDef) -> Checked {
     Ok(())
 }
 
-/// Whether a cost asks for no mana. [`crate::ManaCost::is_zero`] is not for a `const fn`.
-const fn no_mana(cost: &Cost) -> bool {
-    let mana = &cost.mana;
-    let mut symbols = 0;
-    let mut i = 0;
-    while i < mana.symbols.len() {
-        symbols += mana.symbols[i] as u16;
-        i += 1;
-    }
-    mana.generic == 0 && mana.x == 0 && symbols == 0 && mana.hybrid.is_empty()
-}
-
 /// Where an expression is read: the ability it is part of, on its face.
 #[derive(Clone, Copy)]
 struct Scope<'a> {
@@ -201,20 +191,6 @@ struct Scope<'a> {
     has_source: bool,
     /// What the instructions before this one may have moved.
     moved: Moved,
-}
-
-/// Zone prohibitions need a source zone and a prohibition timing.
-const fn valid_rule(rule: Option<&crate::RuleChange>) -> bool {
-    if let Some(rule) = rule
-        && let crate::Governed::CastFromZone { zones, .. }
-        | crate::Governed::EnterFromZone { from: zones, .. } = rule.what
-    {
-        matches!(rule.when, crate::When::Never)
-            && !zones.is_empty()
-            && crate::ZoneSet::ALL.includes(zones)
-    } else {
-        true
-    }
 }
 
 impl Scope<'_> {
