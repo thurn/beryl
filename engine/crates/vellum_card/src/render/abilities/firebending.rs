@@ -16,15 +16,16 @@ impl Ctx {
         else {
             return None;
         };
-        let (keyword, mana) = match amount {
-            Amount::Fixed(n) => (
+        let (keyword, mana) = if let Amount::Fixed(n) = amount {
+            (
                 format!("Firebending {n}"),
                 symbol(color).repeat(usize::from(n)),
-            ),
-            other => (
-                format!("Firebending X, where X is {}.", self.amount(other)),
+            )
+        } else {
+            (
+                format!("Firebending X, where X is {}.", self.amount(amount)),
                 format!("X {}", symbol(color)),
-            ),
+            )
         };
         if !reminder {
             return Some(keyword);

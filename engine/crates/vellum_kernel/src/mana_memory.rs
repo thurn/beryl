@@ -176,7 +176,7 @@ impl<L: Layout> State<L> {
     }
 
     /// Adds `amount` mana of `color` made by `source` to the player's pool, which they don't
-    /// lose as the steps of combat end ([CR 702.189a]): "Until end of combat, you don't lose
+    /// lose as the steps of combat end (see [CR 702.189a]): "Until end of combat, you don't lose
     /// this mana as steps and phases end." The mana is in the pool's counts, as any mana is,
     /// and pays for anything. One marker entry per mana, flagged
     /// [`RestrictionId::UNTIL_END_OF_COMBAT`] and kept after the pool's restricted entries,

@@ -6,8 +6,8 @@
 //!
 //! [CR 702.189a]: https://yawgatog.com/resources/magic-rules/#R702189a
 
-use vellum_card::effect::build::{add_counters, this};
 use vellum_card::CounterKind;
+use vellum_card::effect::build::{add_counters, this};
 use vellum_card::mana::mana;
 use vellum_card::prelude::firebending;
 use vellum_kernel::fixed::Full;
@@ -15,9 +15,7 @@ use vellum_kernel::fixed::Full;
 use super::LAND;
 use super::begin;
 use crate::Other as _;
-use crate::facade::card::{
-    Ability, CardDef, Cost, Face, ManaColor, ObjectAbility, Types,
-};
+use crate::facade::card::{Ability, CardDef, Cost, Face, ManaColor, ObjectAbility, Types};
 use crate::facade::ids::{Seat, Slot};
 use crate::facade::profile::Breakpoint;
 use crate::facade::replacement::event::Sink;
@@ -28,7 +26,6 @@ use crate::facade::{
     Scratch, State, Step, TurnStep, apply, next,
 };
 use vellum_kernel::format::Format;
-
 
 /// "Firebending 3. {R}{R}{R}: Put a +1/+1 counter on this creature.", a 4/3 as Zuko, Exiled
 /// Prince: its own ability spends exactly what its firebending adds.
@@ -245,7 +242,10 @@ fn other_mana_added_during_combat_is_lost_between_its_steps() {
     g.s.add_mana(me, None, ManaColor::Green, 1).unwrap();
     g.advance_to(TurnStep::DeclareBlockers);
     assert_eq!(red(&g.s, me), 3, "only the firebending mana");
-    assert_eq!(g.s.player(me).mana().amounts_u8()[ManaColor::Green.index()], 0);
+    assert_eq!(
+        g.s.player(me).mana().amounts_u8()[ManaColor::Green.index()],
+        0
+    );
 }
 
 /// Mana of one kind is the same however it was made: a player who spent part of the red mana
@@ -287,7 +287,11 @@ fn firebending_uses_the_stack() {
     let zuko = g.put(me, FIREBENDER.name);
     g.attack(&[zuko]);
     let d = g.decide();
-    assert_eq!(d.kind, DecisionKind::Priority, "the trigger is on the stack: {d:?}");
+    assert_eq!(
+        d.kind,
+        DecisionKind::Priority,
+        "the trigger is on the stack: {d:?}"
+    );
     assert_eq!(g.s.stack().len(), 1);
     assert_eq!(red(&g.s, me), 0);
     g.pending = Some(d);
@@ -350,10 +354,10 @@ fn a_fifth_kept_mana_needs_the_large_layout() {
 #[test]
 fn only_a_game_with_firebending_has_the_capability() {
     use crate::facade::table::Capability;
-    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [DECK, DECK]).unwrap();
-    assert!(t.can(Capability::RemembersMana));
     static PLAIN: CardTable = CardTable::new(&[&LAND]);
     const LANDS: &Decklist = &[(40, LAND.name)];
+    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [DECK, DECK]).unwrap();
+    assert!(t.can(Capability::RemembersMana));
     let plain = GameTable::new(Format::CONSTRUCTED, &PLAIN, [LANDS, LANDS]).unwrap();
     assert!(!plain.can(Capability::RemembersMana));
 }

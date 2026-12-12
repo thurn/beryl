@@ -792,5 +792,9 @@ pub enum Effect {
     ItBecomes(super::TimeOfDay),
     /// "Add [amount] mana of [color]. Until end of combat, you don't lose this mana as steps
     /// and phases end." (CR 702.189a) Zuko, Exiled Prince; Fire Sages; Azula, On the Hunt.
-    AddManaUntilEndOfCombat { player: Players, color: ManaColor, amount: Amount },
+    AddManaUntilEndOfCombat {
+        player: Players,
+        color: ManaColor,
+        amount: Amount,
+    },
 }

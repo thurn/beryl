@@ -18,4 +18,3 @@ pub static CARD: CardDef = Printed::FireSages
         )),
     ])
     .card();
-

@@ -4,10 +4,10 @@
 //! [CR 702.189a]: https://yawgatog.com/resources/magic-rules/#R702189a
 
 use super::super::OfKind;
+use crate::Ability;
 use crate::effect::{Effect, Players};
 use crate::mana::ManaColor;
 use crate::trigger::Trigger;
-use crate::Ability;
 
 impl Ability {
     /// Firebending ([CR 702.189a]), with `effect` its mana: an

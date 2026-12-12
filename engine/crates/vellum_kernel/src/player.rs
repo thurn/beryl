@@ -359,7 +359,7 @@ impl<L: Layout> State<L> {
     ///
     /// With `keep_until_end_of_combat`, as a step of combat other than the end of combat step
     /// ends, each player keeps the mana they don't lose until end of combat
-    /// ([CR 702.189a](https://yawgatog.com/resources/magic-rules/#R702189a)): "Until end of
+    /// (see [CR 702.189a](https://yawgatog.com/resources/magic-rules/#R702189a)): "Until end of
     /// combat, you don't lose this mana as steps and phases end." Mana is mana of its kind
     /// however it was made, so of each kind the pool keeps as much as it has markers of
     /// ([`Player::kept_mana`]), up to what it holds: a player who spent some of that kind spent
