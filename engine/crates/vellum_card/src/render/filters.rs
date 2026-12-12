@@ -532,6 +532,10 @@ impl Ctx {
         if spec == TargetSpec::any_target() {
             return "any target".to_owned();
         }
+        // "Any other target" (Screaming Nemesis): any target but the ability's source.
+        if spec == TargetSpec::any_target().other() {
+            return "any other target".to_owned();
+        }
         let several = spec.several();
         let (prefix, named) = if spec.kind == TargetKind::SpellOrPermanent
             && let Filter::AnyOf(branches) = spec.filter

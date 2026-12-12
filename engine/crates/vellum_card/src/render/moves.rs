@@ -153,6 +153,30 @@ impl Ctx {
         }))
     }
 
+    /// Ad Nauseam and Pain Seer: "Reveal the top card of your library and put that card into
+    /// your hand." The card is in its owner's library, and the hand it goes to is the
+    /// owner's, who is the player who revealed it.
+    pub(super) fn revealed_top_into_hand(&mut self, effects: &[Effect]) -> Option<Vec<String>> {
+        let &[
+            Effect::Reveal(Objects::LibraryTop {
+                players: &Players::You,
+                count: 1,
+            }),
+            Effect::ReturnToHand(Objects::Those),
+            ..,
+        ] = effects
+        else {
+            return None;
+        };
+        self.discarded = None;
+        self.those_named = None;
+        self.plural = false;
+        self.revealed_card = true;
+        Some(vec![
+            "reveal the top card of your library and put that card into your hand".to_owned(),
+        ])
+    }
+
     /// "Return target creature to its owner's hand".
     pub(super) fn return_to_hand(&mut self, objects: Objects) -> Vec<String> {
         // "Return target land card from your graveyard to your hand": the cards a target in

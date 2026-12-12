@@ -387,6 +387,7 @@ impl Ctx {
     /// Whose they are: "its", "this creature's", "target creature's".
     pub(super) fn objects_possessive(&mut self, objects: Objects) -> String {
         match objects {
+            Objects::Those if self.revealed_card => "that card's".to_owned(),
             Objects::Those => if self.plural { "their" } else { "its" }.to_owned(),
             Objects::TriggeredOn
                 if self.trigger.is_some_and(|trigger| {

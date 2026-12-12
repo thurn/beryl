@@ -511,6 +511,13 @@
       "Crop Rotation: as an additional cost to cast ~ , sacrifice a land . search your library for a land card , put [-that card-] {+it+} onto the battlefield , then shuffle ."
     ]
   },
+  "Magda, Brazen Outlaw": {
+    "reason": "wording",
+    "note": "Oracle says \"put that card onto the battlefield\" and the renderer says \"put it onto the battlefield\", as for Crop Rotation. Both mean the artifact or Dragon card found by the search.",
+    "diff": [
+      "Magda, Brazen Outlaw: sacrifice five Treasures : search your library for an artifact or Dragon card , put [-that card-] {+it+} onto the battlefield , then shuffle ."
+    ]
+  },
   "Crypt Feaster": {
     "reason": "wording",
     "note": "Threshold is an ability word with no rules meaning, and the renderer does not print it.",
@@ -619,9 +626,9 @@
   },
   "Ad Nauseam": {
     "reason": "wording",
-    "note": "Oracle says \"put that card into your hand\"; the renderer says \"return it to its owner's hand\" as its own sentence. The revealed card is in its owner's library, and the hand it goes to is the controller's, who is also the owner. Same move, same order.",
+    "note": "Oracle says \"equal to its mana value\"; the renderer says \"equal to that card's mana value\", as Pain Seer's Oracle text does for the same revealed card. Both name the card that was just revealed and put into the hand.",
     "diff": [
-      "Ad Nauseam: reveal the top card of your library [-and put that card into your-] {+. return it to its owner's+} hand . you lose life equal to its mana value . you may repeat this process any number of times ."
+      "Ad Nauseam: reveal the top card of your library and put that card into your hand . you lose life equal to [-its-] {+that card's+} mana value . you may repeat this process any number of times ."
     ]
   },
   "Pact of Negation": {
