@@ -3,19 +3,19 @@
 //!
 //! Implements: CR 702.174a, CR 702.174k
 //!
-//! [CR 702.174a]: "The first ability is always “As an additional cost to cast this spell, you
-//! may choose an opponent.” Paying a spell's gift cost follows the rules for paying additional
-//! costs in rules 601.2b and 601.2f–h." The choice to pay it is offered with the spell's other
-//! optional costs, as kicker is (`legal::ways`), and recorded in its casting options, so its
-//! paid kinds include [`CastingKind::Gift`]. [CR 702.174k]: "If a spell's controller declares
-//! the intention to pay a spell's gift cost, that spell's gift was promised."
+//! [CR 702.174a](https://yawgatog.com/resources/magic-rules/#R702174a): "The first ability is
+//! always “As an additional cost to cast this spell, you may choose an opponent.” Paying a
+//! spell's gift cost follows the rules for paying additional costs in rules 601.2b and
+//! 601.2f–h." The choice to pay it is offered with the spell's other optional costs, as kicker
+//! is (`legal::ways`), and recorded in its casting options, so its paid kinds include
+//! [`CastingKind::Gift`].
+//! [CR 702.174k](https://yawgatog.com/resources/magic-rules/#R702174k): "If a spell's
+//! controller declares the intention to pay a spell's gift cost, that spell's gift was
+//! promised."
 //!
 //! In a game of two the opponent is the only one, and no question is asked. With more players
 //! the opponent is the first after the caster in turn order: a game of more than two has no
 //! card with gift to ask the question for yet.
-//!
-//! [CR 702.174a]: https://yawgatog.com/resources/magic-rules/#R702174a
-//! [CR 702.174k]: https://yawgatog.com/resources/magic-rules/#R702174k
 
 use crate::card::{CastingKind, CastingOption};
 use crate::fixed::Full;

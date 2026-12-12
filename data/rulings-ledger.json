@@ -8011,12 +8011,12 @@
     {
       "published_at": "2024-07-26",
       "hash": "55543e3c2f88",
-      "covered": "GIFT_A_CARD, GIFT_A_FOOD, GIFT_A_TAPPED_FISH, GIFT_AN_EXTRA_TURN, GIFT_A_TREASURE and GIFT_AN_OCTOPUS in vellum_card_shared's tokens"
+      "covered": "Players::GiftRecipient"
     },
     {
       "published_at": "2024-07-26",
       "hash": "d7f2b91cba39",
-      "covered": "CastingOption::Gift: the promise is offered whether or not the enters ability will find a target; only Scrapshooter's own trigger needs one"
+      "covered": "CastingOption::Gift"
     },
     {
       "published_at": "2024-07-26",
@@ -8029,27 +8029,27 @@
     {
       "published_at": "2024-07-26",
       "hash": "518b66899f84",
-      "covered": "vellum_rules casting::gift::promise, which records the opponent as the spell becomes cast"
+      "covered": "Players::GiftRecipient"
     },
     {
       "published_at": "2024-07-26",
       "hash": "2d1b35ab72f0",
-      "covered": "CastingOption::Gift is one bit of a cast's casting options, paid once or not at all"
+      "covered": "CastingOption::Gift"
     },
     {
       "published_at": "2024-07-26",
       "hash": "9a92f445b5ac",
-      "covered": "vellum_rules test gift::a_copy_of_a_promised_spell_gives_the_gift_again; a permanent entering as a copy is not cast, so it remembers no gift"
+      "untestable": "Scrapshooter is a creature spell and no implemented card copies a creature spell. The vellum_rules test gift::a_copy_of_a_promised_spell_gives_the_gift_again plays a copy of a promised instant."
     },
     {
       "published_at": "2024-07-26",
       "hash": "cd2492eea0e1",
-      "covered": "vellum_rules test gift::a_promised_instant_gives_its_gift_first (Effect::gift_promised is the spell's first instruction)"
+      "covered": "Effect::gift_promised"
     },
     {
       "published_at": "2024-07-26",
       "hash": "78709fb74231",
-      "covered": "vellum_rules test gift::a_countered_promised_spell_gives_no_gift"
+      "untestable": "Scrapshooter's gift is given by its enters trigger, so a countered Scrapshooter never enters. The vellum_rules test gift::a_countered_promised_spell_gives_no_gift counters a promised instant."
     }
   ],
   "Scrubland": [
