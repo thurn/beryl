@@ -8485,17 +8485,17 @@
     {
       "published_at": "2024-02-02",
       "hash": "fbca9e6bc899",
-      "covered": "CR 712.12a in vellum_rules::objects::face_down: a face-down card turns up with its front face"
+      "covered": "Effect::Manifest"
     },
     {
       "published_at": "2024-02-02",
       "hash": "566d1acb6efc",
-      "covered": "vellum_rules::objects::face_down: turning face up raises only Event::TurnedFaceUp, no entering event"
+      "covered": "A cloaked creature card turns face up for its mana cost"
     },
     {
       "published_at": "2024-02-02",
       "hash": "a615f3a8332f",
-      "covered": "State::manifested: the manifest route reads the card's front face, not the permanent's abilities"
+      "covered": "Effect::Manifest"
     },
     {
       "published_at": "2024-02-02",
@@ -8507,12 +8507,12 @@
     {
       "published_at": "2024-02-02",
       "hash": "183c8c6eb95a",
-      "covered": "FACE_DOWN_WARD has no name, as FACE_DOWN"
+      "covered": "Effect::Manifest"
     },
     {
       "published_at": "2024-02-02",
       "hash": "adbcdcde8268",
-      "covered": "actions::manifest: the controller keeps knowing the card, others forget it"
+      "covered": "Effect::Manifest"
     },
     {
       "published_at": "2024-02-02",
@@ -8524,7 +8524,7 @@
     {
       "published_at": "2024-02-02",
       "hash": "0a003ef1a258",
-      "covered": "objects::face_down::face_up_costs reads the printed face's disguise cost"
+      "covered": "CastingOption::Disguise"
     },
     {
       "published_at": "2024-02-02",
@@ -8534,12 +8534,12 @@
     {
       "published_at": "2024-02-02",
       "hash": "bf367ceb231c",
-      "covered": "State::turn_face_up changes only the face"
+      "covered": "A cloaked creature card turns face up for its mana cost"
     },
     {
       "published_at": "2024-02-02",
       "hash": "68f0e811c54a",
-      "covered": "objects::face_down::face_up_costs offers both routes (vellum_rules tests face_down.rs)"
+      "covered": "CastingOption::Disguise"
     },
     {
       "published_at": "2024-02-02",
@@ -8558,7 +8558,7 @@
     {
       "published_at": "2024-02-02",
       "hash": "c37674aeb5f4",
-      "covered": "FaceIx::is_face_down: the zone move turns a face-down card face up as it leaves, which every player then knows"
+      "covered": "Effect::Manifest"
     }
   ],
   "Reality Smasher": [

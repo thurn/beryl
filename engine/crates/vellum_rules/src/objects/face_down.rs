@@ -7,7 +7,7 @@
 //! read the 2/2 with no text through [`crate::card::CardDef::face`] like any face. What stays
 //! hidden is its card: its controller knows it, the other player doesn't (architecture §13).
 //!
-//! Implements: CR 116.2b, CR 701.40b, CR 701.40c, CR 702.37e, CR 712.12a
+//! Implements: CR 116.2b, CR 701.40b, CR 701.40c, CR 702.37b, CR 702.37e, CR 712.12a
 //!
 //! A face-down permanent an effect cast face down may also be turned face up by a replacement
 //! effect of its own, as it would be used ([`before_use`]).
@@ -73,7 +73,7 @@ fn face_up_costs<L: Layout>(
     // CR 701.40c: "If a card with morph is manifested, its controller may turn that card
     // face up using either the procedure described in rule 702.37e ... or the procedure
     // described above to turn a manifested permanent face up." The same holds of disguise
-    // (see CR 701.40d) and of a cloaked card (see CR 701.58c, CR 701.58d).
+    // (see CR 701.40d) and of a cloaked card (see CR 701.58c, see CR 701.58d).
     let manifest = (s.manifested(permanent.slot())
         && front.types.contains(Types::CREATURE)
         && !front.cost.is_zero())

@@ -507,7 +507,7 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
 
 /// The face a card with morph, megamorph or disguise is cast face down with, if it has one.
 /// [CR 702.37a] says "Morph is a static ability that functions in any zone from which you
-/// could play the card it’s on", and so does [CR 702.168a] of disguise.
+/// could play the card it’s on", and so does disguise (see [CR 702.168a]).
 ///
 /// [CR 702.37a]: https://yawgatog.com/resources/magic-rules/#R70237a
 /// [CR 702.168a]: https://yawgatog.com/resources/magic-rules/#R702168a
