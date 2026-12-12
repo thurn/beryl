@@ -42,16 +42,16 @@ fixed in the same session. Newest first.
   same preview.
 - **A spell copied with new targets lost the choices made as it was cast.** A
   copy of a spell that its copier may give new targets (Twincast's "You may
-  choose new targets for the copy") did not keep how many times the original
-  was multikicked or the cards spliced onto it, and could read them from an
+  choose new targets for the copy") did not keep how many times the original was
+  multikicked or the cards spliced onto it, and could read them from an
   unrelated object instead. `choose_new_targets` in
   `vellum_rules/src/objects/copy.rs` replaces the copy entry's object with
   `ObjectRef::default()` before the copy exists, and `put_copy` then read "the
   original spell" from that entry, so it looked at slot 0. `put_copy` now takes
   the original spell from its caller. Found while making copies keep the
   opponent a gift was promised to. Prevention:
-  `gift::a_copy_of_a_promised_spell_gives_the_gift_again`, which copies with
-  new targets.
+  `gift::a_copy_of_a_promised_spell_gives_the_gift_again`, which copies with new
+  targets.
 
 - **Necrotic Ooze entering with other permanents ended the game with a panic.**
   A four-seat Commander game aborted with "the layers read the amounts of a part
