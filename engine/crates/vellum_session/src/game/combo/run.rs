@@ -110,11 +110,17 @@ pub(in crate::game) fn answer<L: Layout>(
     }
 }
 
-/// The first candidate of `d` that is `wanted`.
+/// The first candidate of `d` that is `wanted`. A decision among objects, such as the target
+/// of a triggered ability, offers each object as [`Opt::Object`].
 fn find<L: Layout>(d: &Decision<L>, wanted: impl Fn(Opt<L>) -> bool) -> Option<Choice> {
     (0..d.len())
         .map(|i| Choice(u16::try_from(i).unwrap_or(u16::MAX)))
-        .find(|&c| d.candidates.option(c).is_some_and(&wanted))
+        .find(|&c| {
+            (d.candidates
+                .option(c)
+                .or_else(|| d.candidates.object(c).map(Opt::Object)))
+            .is_some_and(&wanted)
+        })
 }
 
 /// The candidate of `d` that `pick` names, if one is offered.

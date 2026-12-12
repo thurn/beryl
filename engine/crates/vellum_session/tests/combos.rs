@@ -4,13 +4,15 @@
 use std::collections::BTreeMap;
 
 use vellum_cards::names::{
-    ACERERAK_THE_ARCHLICH, ALUREN, EXQUISITE_BLOOD, FOREST, ISLAND, KIKI_JIKI_MIRROR_BREAKER,
-    MEMNITE, NATURALIZE, OMNISCIENCE, PESTERMITE, SANGUINE_BOND, SOUL_WARDEN,
+    ACERERAK_THE_ARCHLICH, ALUREN, EXQUISITE_BLOOD, FOREST, HELIOD_SUN_CROWNED, ISLAND,
+    KIKI_JIKI_MIRROR_BREAKER, MEMNITE, NATURALIZE, OMNISCIENCE, PESTERMITE, PLAINS, SANGUINE_BOND,
+    SOUL_WARDEN, WALKING_BALLISTA,
 };
 use vellum_cards::{CARDS, COMBOS};
 use vellum_engine::card::Purpose;
+use vellum_engine::state::CounterKind;
 use vellum_engine::{Seat, TurnStep};
-use vellum_scenario::{P0, P1, Scenario};
+use vellum_scenario::{P0, P1, Permanent, Scenario};
 use vellum_search::{Budget, GameAgent};
 use vellum_session::checkpoint::Checkpoint;
 use vellum_session::protocol::{
@@ -42,6 +44,17 @@ fn acererak(enabler: &'static str, library: usize) -> Scenario {
 /// the human's priority in their main phase, with the combos of `COMBOS` offered. The
 /// opponent is the random agent, whose only candidate in these positions is to pass.
 fn recorded(scenario: &Scenario) -> (Game, PlayerView) {
+    recorded_until(scenario, |view| {
+        let d = decision(view);
+        !d.combos.is_empty()
+            || d.candidates
+                .iter()
+                .any(|c| matches!(c.option, Candidate::Cast { .. }))
+    })
+}
+
+/// [`recorded`], played on until `ready` holds of the human's view.
+fn recorded_until(scenario: &Scenario, ready: impl Fn(&PlayerView) -> bool) -> (Game, PlayerView) {
     let (table, state) = vellum_scenario::position(&CARDS, scenario).unwrap();
     let decks = [Seat::P0, Seat::P1].map(|p| {
         let mut cards = BTreeMap::new();
@@ -72,15 +85,8 @@ fn recorded(scenario: &Scenario) -> (Game, PlayerView) {
     let (mut game, mut view) =
         Game::from_replay_with_combos(&CARDS, &file, SESSION, Budget::DEFAULT, COMBOS).unwrap();
     view = to_human_or(&mut game, view);
-    // On from the turn's beginning to the human's priority where they may cast Acererak.
-    let casts = |view: &PlayerView| {
-        let d = decision(view);
-        !d.combos.is_empty()
-            || d.candidates
-                .iter()
-                .any(|c| matches!(c.option, Candidate::Cast { .. }))
-    };
-    while !casts(&view) {
+    // On from the turn's beginning to the human's priority where the combo can be started.
+    while !ready(&view) {
         game.choose(game.answer(decision(&view).id, CandidateIndex(0)).unwrap());
         view = to_human_or(&mut game, view);
     }
@@ -393,4 +399,119 @@ fn exquisite_blood_with_sanguine_bond_is_offered_on_a_life_gain_and_wins() {
     assert_eq!(reloaded.status, end.status);
     assert_eq!(reloaded.players, end.players);
     assert_eq!(again.state_hash(), game.state_hash());
+}
+
+/// Heliod and a Walking Ballista with `counters` counters, and two Plains for Heliod's
+/// ability, at the human's first main phase, against an opponent at 20 life.
+fn ballista(counters: u8) -> Scenario {
+    let permanents: &'static [Permanent] = Box::leak(Box::new([
+        Permanent::new(HELIOD_SUN_CROWNED),
+        Permanent::new(WALKING_BALLISTA).counters(CounterKind::PlusOne, counters),
+        Permanent::new(PLAINS),
+        Permanent::new(PLAINS),
+    ]));
+    Scenario::new("Heliod and Walking Ballista")
+        .at(3, P0, TurnStep::Upkeep)
+        .permanents(P0, permanents)
+        // A combo's pieces must be in a decklist, which the battlefield alone does not put them
+        // in.
+        .library(
+            P0,
+            &[HELIOD_SUN_CROWNED, WALKING_BALLISTA, ISLAND, ISLAND, ISLAND],
+        )
+        .library(P1, &[ISLAND; 5])
+}
+
+/// Answers the human's open decision with the first candidate that `wanted` accepts.
+fn answer_with(
+    game: &mut Game,
+    view: PlayerView,
+    wanted: impl Fn(&Candidate) -> bool,
+) -> PlayerView {
+    let d = decision(&view);
+    let index = (d.candidates.iter())
+        .position(|c| wanted(&c.option))
+        .unwrap_or_else(|| panic!("no such candidate among {:?}", d.candidates));
+    game.choose(game.answer(d.id, CandidateIndex(index as u16)).unwrap());
+    to_human_or(game, view)
+}
+
+/// Gives Ballista lifelink by hand with Heliod's `{1}{W}` ability, as a player would: the
+/// ability, the target, then passing until it resolves.
+fn give_lifelink(game: &mut Game, mut view: PlayerView) -> PlayerView {
+    let slot_of = |view: &PlayerView, name: &str| {
+        (view.objects.iter())
+            .find(|o| o.name.as_deref() == Some(name) && o.zone == ZoneName::Battlefield)
+            .map(|o| o.slot)
+            .unwrap()
+    };
+    let heliod = slot_of(&view, HELIOD_SUN_CROWNED);
+    let ballista = slot_of(&view, WALKING_BALLISTA);
+    view = answer_with(
+        game,
+        view,
+        |c| matches!(c, Candidate::Activate { slot, ability: 2, .. } if *slot == heliod),
+    );
+    // Anything the activation asks on the way: its target, then its payment.
+    while decision(&view).kind != Kind::Priority
+        || decision(&view).prompt.purpose != Purpose::Priority
+    {
+        view = answer_with(game, view, |c| {
+            matches!(c, Candidate::Object { slot } if *slot == ballista)
+                || !matches!(c, Candidate::Object { .. })
+        });
+    }
+    // Pass until the ability resolves and the human has priority with an empty stack.
+    while !view.stack.is_empty() {
+        view = answer_with(game, view, |c| matches!(c, Candidate::Pass));
+    }
+    view
+}
+
+/// With lifelink on Ballista, which holds two counters (one counter would die as the cost of
+/// the first ping, with nothing left for Heliod's trigger to target), the combo is offered and drains the
+/// opponent from 20 life, and a save of the game replays the run to the same end.
+#[test]
+fn heliod_and_ballista_with_lifelink_is_offered_and_wins() {
+    let (mut game, view) = recorded_until(&ballista(2), main_priority);
+    let view = give_lifelink(&mut game, view);
+    let offered = offer_of(&view, WALKING_BALLISTA).map(|o| o.outcome);
+    assert_eq!(offered, Some(ComboRun::Win), "{:?}", decision(&view).combos);
+    let offer = offer_of(&view, WALKING_BALLISTA).unwrap().offer;
+    game.combo(offer, 0).unwrap();
+    let end = to_human_or(&mut game, view);
+    let Status::Over {
+        outcome: OutcomeView::Win { winner, .. },
+    } = end.status
+    else {
+        panic!("the run ends the game: {:?}", end.status);
+    };
+    assert_eq!(winner, Side::YOU);
+    assert!(life(&end, Side::OPPONENT) <= 0);
+
+    let bytes = game.replay().to_bytes().unwrap();
+    let file: ReplayFile =
+        vellum_session::migrate::to_current(serde_json::from_slice(&bytes).unwrap(), &CARDS)
+            .unwrap();
+    let (again, reloaded) =
+        Game::replay_exactly_with_combos(&CARDS, &file, SESSION, COMBOS).unwrap();
+    assert_eq!(reloaded.status, end.status);
+    assert_eq!(again.state_hash(), game.state_hash());
+}
+
+/// Before Ballista has lifelink the pings gain no life, so the trial run does not win and
+/// nothing is offered.
+#[test]
+fn heliod_and_ballista_without_lifelink_is_not_offered() {
+    let (_, view) = recorded_until(&ballista(2), main_priority);
+    assert_eq!(decision(&view).kind, Kind::Priority);
+    assert_eq!(offer_of(&view, WALKING_BALLISTA), None);
+}
+
+/// The human's priority in their first main phase, with something on the board to use.
+fn main_priority(view: &PlayerView) -> bool {
+    matches!(view.status, Status::Deciding { .. })
+        && decision(view).kind == Kind::Priority
+        && (decision(view).candidates.iter())
+            .any(|c| matches!(c.option, Candidate::Activate { .. }))
 }
