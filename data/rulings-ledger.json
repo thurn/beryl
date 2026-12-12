@@ -3433,6 +3433,37 @@
       ]
     }
   ],
+  "Fire Sages": [
+    {
+      "published_at": "2025-10-02",
+      "hash": "8fb0f3d0c784",
+      "covered": "Ability::firebending"
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "40c5b808e69f",
+      "covered": "Effect::AddManaUntilEndOfCombat"
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "2ed9c15fe0aa",
+      "covered": "Ability::firebending"
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "34aa1afcd8e4",
+      "scenario": [
+        "Firebending mana pays part of an instant in the declare blockers step"
+      ]
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "2740f9dc72da",
+      "scenario": [
+        "Firebending mana pays part of an instant in the declare blockers step"
+      ]
+    }
+  ],
   "Flame of Anor": [
     {
       "published_at": "2023-06-16",
@@ -10858,6 +10889,45 @@
       "published_at": "2021-03-19",
       "hash": "23502378c077",
       "covered": "Trigger::casts"
+    }
+  ],
+  "Zuko, Exiled Prince": [
+    {
+      "published_at": "2025-10-02",
+      "hash": "2740f9dc72da",
+      "scenario": [
+        "firebending mana pays for Zuko's ability after combat damage",
+        "firebending mana is lost in the second main phase"
+      ]
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "a882f591e235",
+      "scenario": [
+        "firebending mana pays for Zuko's ability after combat damage"
+      ]
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "2ed9c15fe0aa",
+      "covered": "Ability::firebending"
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "40c5b808e69f",
+      "covered": "Effect::AddManaUntilEndOfCombat"
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "34aa1afcd8e4",
+      "scenario": [
+        "firebending mana pays for Zuko's ability after combat damage"
+      ]
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "8fb0f3d0c784",
+      "covered": "Ability::firebending"
     }
   ]
 }
