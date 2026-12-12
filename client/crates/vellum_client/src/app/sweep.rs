@@ -4,6 +4,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use vellum_host::Scans;
@@ -12,11 +13,15 @@ use vellum_session::journal;
 /// A frame log older than this is removed.
 const FRAME_LOG_AGE: Duration = Duration::from_hours(14 * 24);
 
+/// The sweep threads that `start` began and `join` has not yet waited for.
+static RUNNING: Mutex<Vec<vellum_host::Handle<()>>> = Mutex::new(Vec::new());
+
 /// Runs [`sweep`] on a worker thread over the app's own folders, so that start is not held up.
+/// `join` waits for it, so that closing the client leaves no thread of its own running.
 pub(super) fn start() {
     let scans = Scans::app();
     let frames = crate::places::frames_dir();
-    vellum_host::spawn_named("sweep", move || {
+    let thread = vellum_host::spawn_named("sweep", move || {
         let removed = sweep(&scans, &frames, SystemTime::now());
         if removed > 0 {
             journal::info(
@@ -26,6 +31,21 @@ pub(super) fn start() {
             );
         }
     });
+    RUNNING
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(thread);
+}
+
+/// Waits for every sweep thread that `start` began. Closing the client calls it: the sweep
+/// reads the app's cache folders, so on a loaded machine it can still be running when the
+/// client's other workers have stopped, and a host that then replaces the client, or a test
+/// that lists the running threads, would find it.
+pub(super) fn join() {
+    let running = std::mem::take(&mut *RUNNING.lock().unwrap_or_else(PoisonError::into_inner));
+    for thread in running {
+        let _ = thread.join();
+    }
 }
 
 /// Removes, as of `now`:

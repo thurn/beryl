@@ -538,6 +538,7 @@ impl Feed for AppFeed {
         if let Some(Source::Live(commands)) = self.source.take() {
             commands.close_and_join();
         }
+        sweep::join();
     }
 
     fn ended(&self) -> bool {
