@@ -545,9 +545,21 @@ impl CountFloats {
                     ..FloatLook::default()
                 },
             );
+            // A pool that wraps onto several lines is centred on its anchor beside the orb, so on
+            // a phone the opponent's pool can reach above the top of the window's safe area, into
+            // the status bar or the camera cutout. The float moves down until its top is inside.
+            let pool_align = table.pool_align();
+            let pool_top = table.layout().regions[side].anchor.pool;
+            let pool_top = table.camera().window.size.screen(pool_top).y;
+            let pool_height = layer
+                .float_size(floats::POOL[at])
+                .map_or(0.0, |size| size.y);
+            let pool_down = (table.camera().window.safe_area.top
+                - (pool_top - pool_align.y * pool_height))
+                .max(0.0);
             layer.anchor_float(
                 floats::POOL[at],
-                HudAnchor::Pool(side).at(Vec2::ZERO, table.pool_align(), Vec2::ZERO),
+                HudAnchor::Pool(side).at(Vec2::ZERO, pool_align, Vec2::new(0.0, pool_down)),
                 FloatLook::default(),
             );
             counters::write(
