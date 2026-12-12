@@ -1,12 +1,11 @@
 # Incident: agent mulligans down to a hand of zero cards
 
-In a game against a human (build `3e985b6`, seed 9932921559655143609), the
-agent (`turnbudget72` with `anchor`, `guard`, `hold`, `waste`, `combat`,
-`sure`, `paired`, `walker`, `bonus`, `cede`, playing a Doomsday deck) chose
-Mulligan on every keep-or-mulligan decision, from 7 cards down to 1, and then
-mulliganed the 1-card hand too. On turn 2 it had no hand and no permanents.
-The human reported it from the app's bug button ("my AI opponent mulliganed to
-0???").
+In a game against a human (build `3e985b6`, seed 9932921559655143609), the agent
+(`turnbudget72` with `anchor`, `guard`, `hold`, `waste`, `combat`, `sure`,
+`paired`, `walker`, `bonus`, `cede`, playing a Doomsday deck) chose Mulligan on
+every keep-or-mulligan decision, from 7 cards down to 1, and then mulliganed the
+1-card hand too. On turn 2 it had no hand and no permanents. The human reported
+it from the app's bug button ("my AI opponent mulliganed to 0???").
 
 **Verdict: a blunder, at least for the last decision.** A hand of 1 card is
 never worse than a hand of zero cards. The final mulligan throws away that card
@@ -28,9 +27,9 @@ Keep 1   0.547   Mulligan 0.649
 ```
 
 Mulligan was valued higher every time, by a wider margin as the hand shrank.
-Valuing "Mulligan" at 0.649 when it leads to a hand of zero implies the
-rollouts do not count the card lost, or that a fresh hand is sampled as a new
-seven-card hand inside the rollout.
+Valuing "Mulligan" at 0.649 when it leads to a hand of zero implies the rollouts
+do not count the card lost, or that a fresh hand is sampled as a new seven-card
+hand inside the rollout.
 
 This incident records the observation only. No change was made to the AI.
 
