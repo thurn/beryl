@@ -3445,3 +3445,13 @@ fixed in the same session. Newest first.
   `ability_cost::reduced_mana`. Prevention: the mutation neighbour that toggles
   `AbilityCost::mana_abilities`, which the rules library's scenario "Power
   Artifact makes the enchanted artifact's mana ability cost less" kills.
+
+- **Stomp's Oracle text rendered with a "choose any target" lead-in.** The
+  lead-in `choose_unmentioned_target` (`render/joins.rs`) fired whenever a later
+  instruction named the ability's first target, so Bonecrusher Giant's Stomp
+  ("Damage can't be prevented this turn. Stomp deals 2 damage to any target.")
+  rendered as "choose any target. ... deals 2 damage to it" and the `card-text`
+  check failed. Only a later fight says "that creature", so the lead-in now
+  fires only for a fight. Prevention: the `card-text` check compares every
+  card's rendered text with its Oracle text, and covers Stomp, Kraul Harpooner
+  and Subtlety.
