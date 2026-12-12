@@ -4,8 +4,7 @@
 //! Implements: none. Builds card and deck indexes for a game.
 
 use vellum_card::{
-    AbilityKind, BasicLandTypes, CardDef, Colors, Face, FaceIx, ManaRestriction, PlayerDesignation,
-    Words, Zone, ZoneSet,
+    AbilityKind, CardDef, Colors, FaceIx, ManaRestriction, PlayerDesignation, Words, Zone, ZoneSet,
 };
 
 use vellum_card::definition::Shape;
@@ -32,6 +31,7 @@ mod layer_faces;
 mod listeners;
 mod lists;
 mod mana_abilities;
+mod mana_face;
 mod names;
 mod ring;
 mod rules;
@@ -45,6 +45,7 @@ pub use mana_abilities::{
     has_dynamic_kinds, has_other_ability, is_costly, is_hand_mana, is_planned, is_priced,
     is_sacrificed, is_simple, is_tap_for_mana, is_tap_with_mana_price, removed_counter,
 };
+pub use mana_face::{ManaFace, land_mana};
 
 /// A decklist: how many of each card, by name.
 pub type Decklist = [(u8, &'static str)];
@@ -714,102 +715,6 @@ struct GameIndex;
 
 impl PerLayout for GameIndex {
     type Of<L: Layout> = L::Card;
-}
-
-/// What a face makes as a source, found once per game ([`GameTable::facts`]) for the
-/// many faces the mana solver reads: most implemented permanents are not sources, or sources whose
-/// mana depends on nothing else.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ManaFace {
-    /// No mana ability the solver taps for: never a source.
-    Not,
-    /// Mana abilities the solver taps for, none limited to a kind of permanent you control:
-    /// the kinds they make, how much each makes (the same for all), and whether the face has
-    /// another ability.
-    Plain { kinds: u8, amount: u8, other: bool },
-    /// Anything else, which the solver reads from the face, and whether the face has another
-    /// ability ([`has_other_ability`]), which reading it would find each time.
-    Read { other: bool },
-    /// A face with a priced mana ability ([`is_priced`]), which only the solver's path for
-    /// mana abilities with a price plans (`vellum_rules`' `mana::rich`): the plain path leaves
-    /// it after one test.
-    Priced,
-}
-
-impl ManaFace {
-    /// Whether the face has an ability other than those the solver taps for
-    /// ([`has_other_ability`]), when this says: `None` for a face that is no source, and for
-    /// a priced one, which the plain path does not read.
-    #[inline]
-    pub fn other(self) -> Option<bool> {
-        match self {
-            ManaFace::Plain { other, .. } | ManaFace::Read { other } => Some(other),
-            ManaFace::Not | ManaFace::Priced => None,
-        }
-    }
-}
-
-impl ManaFace {
-    /// What `face` makes as a source, with its basic land types' mana ([`land_mana`]).
-    pub fn of(face: &Face) -> ManaFace {
-        if face.abilities.iter().any(is_planned) {
-            return ManaFace::Priced;
-        }
-        let intrinsic = land_mana(face, &Words::NONE);
-        let simple = || face.abilities.iter().filter(|a| is_simple(a));
-        if intrinsic == 0
-            && !face
-                .abilities
-                .iter()
-                .any(|a| is_simple(a) || is_sacrificed(a))
-        {
-            return ManaFace::Not;
-        }
-        let other = has_other_ability(face);
-        if (intrinsic == 0 && simple().next().is_none())
-            || simple().any(|a| a.only_if_you_control().is_some() || has_dynamic_kinds(a))
-        {
-            return ManaFace::Read { other };
-        }
-        let kinds = simple().fold(intrinsic, |k, a| k | a.produces().colors);
-        let amount = simple()
-            .next_back()
-            .map_or(u8::from(intrinsic != 0), |a| a.produces().amount);
-        // A face whose plain abilities make different amounts, such as "{T}: Add {U}" beside
-        // "{T}: Add {U}{U}", is no single amount: it is read ability by ability.
-        if kinds == 0
-            || (intrinsic != 0 && amount != 1)
-            || simple().any(|a| a.produces().amount != amount)
-        {
-            return ManaFace::Read { other };
-        }
-        ManaFace::Plain {
-            kinds,
-            amount,
-            other,
-        }
-    }
-}
-
-/// The mana of the intrinsic abilities of `face`'s basic land types (see [CR 305.6]), a bit per
-/// color, less what it writes out as Plains does, read through `words`: "Island" makes {U}.
-///
-/// [CR 305.6]: https://yawgatog.com/resources/magic-rules/#R3056
-#[inline]
-pub fn land_mana(face: &Face, words: &Words) -> u8 {
-    if !face.types.intersects(vellum_card::Types::LAND) {
-        return 0;
-    }
-    let written = face
-        .abilities
-        .iter()
-        .filter(|a| is_simple(a) && a.produces().amount == 1)
-        .fold(0, |k, a| k | a.produces().colors);
-    if words.changes_subtypes() {
-        return crate::effects::text::changed_land_mana(face, words, written);
-    }
-    let printed = BasicLandTypes::of(face.subtypes.read(&Words::NONE));
-    printed.mana().intrinsic_mana() & !written
 }
 
 #[cfg(test)]

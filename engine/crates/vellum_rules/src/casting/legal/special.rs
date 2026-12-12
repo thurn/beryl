@@ -3,7 +3,7 @@
 //! Implements: none. Applies the zone rules for fuse, morph and casts face down by an effect.
 
 use crate::bitboard::Bitboard;
-use crate::card::{CardDef, Castings, FACE_DOWN, FaceIx};
+use crate::card::{CardDef, Castings, FACE_DOWN, Face, FaceIx};
 use crate::decision::{Candidates, OPTIONS, Opt};
 use crate::engine::collapse;
 use crate::fixed::Full;
@@ -13,7 +13,7 @@ use crate::state::State;
 use crate::table::{Capability, GameTable};
 
 use super::ways::{Ways, can_fuse};
-use super::{From, Situation, face_down_face, refused};
+use super::{From, Situation, refused};
 
 /// Whether the card could be cast fused or face down at this time. Keep these checks out
 /// of the scan of potential spells in a game that has neither keyword.
@@ -114,4 +114,16 @@ pub(super) fn casts<L: Layout>(
     ]
     .into_iter()
     .filter_map(|(allowed, face, costs)| allowed.then_some((face, costs)))
+}
+
+/// The face a card with morph, megamorph or disguise is cast face down with, if it has one.
+/// Each keyword works in any zone the card could be played from (see [CR 702.37a] and
+/// [CR 702.168a]).
+///
+/// [CR 702.37a]: https://yawgatog.com/resources/magic-rules/#R70237a
+/// [CR 702.168a]: https://yawgatog.com/resources/magic-rules/#R702168a
+fn face_down_face(face: &Face) -> Option<FaceIx> {
+    face.casting
+        .iter()
+        .find_map(|o| o.face_down_cast().map(|(_, face)| face))
 }

@@ -14,7 +14,7 @@ from typing import cast
 
 from . import xmage_classes, xmage_commander
 from .cards import listed
-from .casting_facts import GRANTED_RETRACE
+from .casting_facts import FACE_DOWN_KEYWORDS, GRANTED_RETRACE, face_down_keyword
 from .card_facts import (
     DESIGNATIONS,
     FACE_DOWN,
@@ -653,7 +653,7 @@ def spell_cast(cards: Cards, card: str, face: int, costs: int) -> SpellCast:
     """Select the XMage spell ability and leave the remaining costs to its choice queue."""
     name = cards.cast_face(card, face)
     if face in (FACE_DOWN, FACE_DOWN_WARD):
-        keyword = face_down_keyword(cards, card)
+        keyword = face_down_keyword(cards.casting(card))
         morph = cards.casting_bit(card, keyword, face)
         if costs and (morph is None or costs != 1 << morph):
             raise Unsupported(f"casting option {costs:#b} of face-down {card}")
@@ -684,18 +684,6 @@ def spell_cast(cards: Cards, card: str, face: int, costs: int) -> SpellCast:
         selected = FACE_DOWN if keyword in FACE_DOWN_KEYWORDS else face
         return SpellCast(name + SPELL_SUFFIX[keyword], name, selected, 0)
     return SpellCast(command, name, face, costs)
-
-
-# The casting options that cast a card face down, each turned face up for its cost.
-FACE_DOWN_KEYWORDS = ("Morph", "Megamorph", "Disguise")
-
-
-def face_down_keyword(cards: Cards, card: str) -> str:
-    """The keyword `card` is cast face down with: morph, megamorph or disguise."""
-    for option in cards.casting(card):
-        if option["keyword"] in FACE_DOWN_KEYWORDS:
-            return cast(str, option["keyword"])
-    return "Morph"
 
 
 def return_cost_choice(who: str, card: str) -> str:

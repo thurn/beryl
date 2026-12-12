@@ -1,7 +1,7 @@
 //! Tests of the card tables.
 
 use vellum_card::{
-    Ability, Effect, Filter, Keywords, LayerSpec, ManaColor, ManaSet, Modification, Objects,
+    Ability, Effect, Face, Filter, Keywords, LayerSpec, ManaColor, ManaSet, Modification, Objects,
     Players, Subject, Trigger, TriggerEvent, TurnStep, Types, Zone,
 };
 

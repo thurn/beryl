@@ -505,18 +505,6 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
     })
 }
 
-/// The face a card with morph, megamorph or disguise is cast face down with, if it has one.
-/// [CR 702.37a] says "Morph is a static ability that functions in any zone from which you
-/// could play the card it’s on", and so does disguise (see [CR 702.168a]).
-///
-/// [CR 702.37a]: https://yawgatog.com/resources/magic-rules/#R70237a
-/// [CR 702.168a]: https://yawgatog.com/resources/magic-rules/#R702168a
-fn face_down_face(face: &Face) -> Option<FaceIx> {
-    face.casting
-        .iter()
-        .find_map(|o| o.face_down_cast().map(|(_, face)| face))
-}
-
 /// Appends the casts of `face` with any printed or granted escape cost or printed flashback
 /// cost and the allowed additional costs. Out of line: only a card that has one comes here.
 #[cold]
