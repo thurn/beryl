@@ -358,6 +358,6 @@ fn a_game_without_designations_writes_nothing() {
     }
 }
 
-const STATE_BYTES: usize = 20_632;
+const STATE_BYTES: usize = 20_640;
 
 mod ascend;

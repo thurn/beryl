@@ -530,8 +530,16 @@ impl Page {
         // to it fell due, so that reply is held until then and falls due one delay after it.
         let held = self.batch_end(moment);
         self.advance_until(time, held);
-        if held == Some(self.released) && self.rest_since.is_some_and(|rest| rest < time) {
-            self.rest_since = Some(time);
+        // The table rested at the moment itself, not at an offset after it: moving the rest to
+        // the offset time would delay every later reply, and with it the rest of the recording.
+        if let (Some(_), Moment::Named { name, .. }) = (held.filter(|&h| h == self.released), moment) {
+            let at_rest = self.time_of(&Moment::Named {
+                name: *name,
+                offset: Default::default(),
+            })?;
+            if self.rest_since.is_some_and(|rest| rest < at_rest) {
+                self.rest_since = Some(at_rest);
+            }
         }
         Ok(())
     }
