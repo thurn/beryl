@@ -178,16 +178,24 @@ impl<L: Layout> Store<L> for Memos<L> {
         self.end(|e| e.slot != slot)
     }
 
-    /// Convoke and drawn memos last until cleanup ([`Duration::EndOfTurn`]); every other
-    /// memo lasts as long as its object and no longer.
+    /// Convoke and drawn memos last until cleanup ([`Duration::EndOfTurn`]), and so does a
+    /// permanent's saddled status ([`ObjectMarks::SADDLED`]); every other memo lasts as long
+    /// as its object and no longer.
     #[inline]
     fn expire(&mut self, ended: Duration) -> Ended {
-        if ended == Duration::EndOfTurn && self.kinds.0 & (Kinds::CONVOKED | Kinds::DRAWN) != 0 {
-            self.end(|e| !matches!(e.memo, Memo::Convoked(_) | Memo::Drawn))
-        } else {
-            Ended::default()
+        if ended != Duration::EndOfTurn {
+            return Ended::default();
         }
+        let mut done = Ended::default();
+        if self.kinds.0 & Kinds::SOLVED != 0 {
+            done = self.unsaddle();
+        }
+        if self.kinds.0 & (Kinds::CONVOKED | Kinds::DRAWN) != 0 {
+            done = done.and(self.end(|e| !matches!(e.memo, Memo::Convoked(_) | Memo::Drawn)));
+        }
+        done
     }
+
 
     fn fits<M: Layout>(&self) -> Result<(), Misfit> {
         self.combat_fits::<M>()?;

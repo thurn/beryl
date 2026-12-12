@@ -479,9 +479,14 @@ pub enum Capability {
     /// {1}" and forage are, so casting and activating ask which alternative is paid before the
     /// total cost is found.
     CostChoices,
+    /// An activated ability's effect reads what its cost took (`vellum_card`'s
+    /// `Objects::Paid`), as station's "the tapped creature's power" and "the sacrificed
+    /// creature's toughness" do, so a permanent such an ability's stack entry names keeps its
+    /// last-known information as it leaves the battlefield.
+    ReadsPaid,
 }
 
-const _: () = assert!((Capability::CostChoices as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::ReadsPaid as u32) < Capabilities::BITS);
 
 pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens) -> Capabilities {
     let special = Capability::Ascend.bit()

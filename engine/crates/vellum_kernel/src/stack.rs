@@ -9,7 +9,7 @@
 //! mutators keep. The entry goes on once the object is there and comes off before the object
 //! leaves; the invariants hold a state to it ([`crate::invariants`]).
 
-use vellum_card::{Castings, FaceAbility, FaceIx, ModePicks, SpecIx};
+use vellum_card::{Castings, FaceAbility, FaceIx, SpecIx};
 
 use crate::bitboard::Bitboard;
 use crate::event::Sink;
@@ -25,6 +25,7 @@ use crate::table::GameTable;
 mod carried;
 mod damage;
 mod modes;
+mod item;
 mod places;
 mod spent;
 mod transform;
@@ -33,6 +34,7 @@ mod yields;
 pub(crate) use carried::{CARRIED_OBJECTS, CarriedObject};
 pub use carried::{DelayedTrigger, TriggerInfo};
 pub use damage::DamageShares;
+pub use item::{AbilityRef, StackItem};
 pub(crate) use damage::{STACK_DAMAGE_ROWS, StackDamage};
 pub use places::{TargetPlace, TargetPlaces, placed};
 pub use spent::{ManaAmounts, Spent, SpentMana};
@@ -202,69 +204,6 @@ impl<L: Layout> Target<L> {
     }
 }
 
-/// An ability of a card, as it exists on the stack or waiting to go on it.
-///
-/// `A` says which abilities it can be: a [`FaceAbility`] for an activated ability, which may
-/// be one another object grants, or a [`TriggeredAbility`] for a triggered ability, one of the
-/// face's own, one a copy exception gives ([`vellum_card::CopyChange::Has`]), or one a casting
-/// option creates.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct AbilityRef<L: Layout = Small, A = FaceAbility> {
-    /// The object with the ability; an emblem's ability has none.
-    pub source: Option<ObjectRef<L>>,
-    /// The game index and face of the card that has the ability, which outlast the source
-    /// (see [CR 113.7a]): "Once activated or triggered, an ability exists on the stack
-    /// independently of its source."
-    ///
-    /// [CR 113.7a]: https://yawgatog.com/resources/magic-rules/#R1137a
-    pub card: L::Card,
-    pub face: FaceIx,
-    pub ability: A,
-    /// The player who activated the ability, or who controlled its source when it triggered
-    /// (see [CR 603.3a]).
-    ///
-    /// [CR 603.3a]: https://yawgatog.com/resources/magic-rules/#R6033a
-    pub controller: AbilityController<L>,
-}
-
-/// What a [`StackEntry`] is: a spell, an activated ability or a triggered ability.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StackItem<L: Layout = Small> {
-    /// A spell: its card, in the stack zone, who controls it, the characteristics cast and their
-    /// casting options paid.
-    Spell {
-        object: ObjectRef<L>,
-        controller: Seat,
-        card: L::Card,
-        face: FaceIx,
-        costs: Castings,
-    },
-    /// An activated ability (see CR 602.2a), and the modes chosen as it was activated if it
-    /// is modal (see CR 700.2a); a spell's are a memo of its object ([`State::entry_modes`]).
-    Activated { of: AbilityRef<L>, modes: ModePicks },
-    /// A triggered ability, and what it triggered on (see CR 603.3).
-    Triggered {
-        of: AbilityRef<L, TriggeredAbility>,
-        info: TriggerInfo<L>,
-    },
-}
-
-/// The value a fixed queue's unused places hold. No rule reads it.
-impl<L: Layout> Default for StackItem<L> {
-    fn default() -> Self {
-        StackItem::Activated {
-            of: AbilityRef {
-                source: None,
-                card: L::Card::default(),
-                face: FaceIx::default(),
-                ability: FaceAbility::own(0),
-                controller: Seat::default().into(),
-            },
-            modes: ModePicks::default(),
-        }
-    }
-}
-
 /// A spell or ability on the stack (see [CR 405.1]): "When a spell is cast, the physical card is
 /// put on the stack (see rule 601.2a). When an ability is activated or triggers, it goes on
 /// top of the stack without any card associated with it".
@@ -291,6 +230,8 @@ pub struct StackEntry<L: Layout = Small> {
 }
 
 impl Copy for StackEntry<Small> {}
+
+const _: () = assert!(size_of::<StackEntry<Small>>() == 52);
 
 /// Its fields in order, its words only when they are not [`AS_PRINTED`], as they always are
 /// in a game without a text change, and the mana spent on X only where some was: such a game
@@ -423,6 +364,16 @@ impl<L: Layout> StackEntry<L> {
         }
     }
 
+    /// The object an activated ability's cost chose, where its effect reads it
+    /// ([`StackItem::Activated`]).
+    #[inline]
+    pub fn paid(&self) -> Option<ObjectRef<L>> {
+        match self.item {
+            StackItem::Activated { paid, .. } => paid,
+            StackItem::Spell { .. } | StackItem::Triggered { .. } => None,
+        }
+    }
+
     /// The casting options a spell's face was cast with; none for an ability.
     #[inline]
     pub fn costs(&self) -> Castings {
@@ -435,7 +386,11 @@ impl<L: Layout> StackEntry<L> {
     /// Its spell's card or ability's source, its object targets, and the object it triggered on.
     #[inline]
     pub fn object_references(&self) -> impl Iterator<Item = ObjectRef<L>> + '_ {
-        let objects = [self.object(), self.info().and_then(|info| info.object)];
+        let objects = [
+            self.object(),
+            self.info().and_then(|info| info.object),
+            self.paid(),
+        ];
         let targets = self.targets.iter().filter_map(|target| target.as_object());
         objects.into_iter().flatten().chain(targets)
     }
@@ -692,6 +647,18 @@ impl<L: Layout> State<L> {
     #[inline]
     pub fn announce_target(&mut self, target: Target<L>) -> Result<(), Full> {
         self.casting_mut().targets.push(target)
+    }
+
+    /// Records the object a part of the cost of the ability being activated, the top of the
+    /// stack, chose, for an effect that reads what the cost took (see CR 608.2k).
+    ///
+    /// # Panics
+    /// Panics when the top of the stack is not an activated ability.
+    pub fn record_paid_object(&mut self, object: ObjectRef<L>) {
+        let StackItem::Activated { paid, .. } = &mut self.casting_mut().item else {
+            unreachable!("only an activated ability records what its cost took");
+        };
+        *paid = Some(object);
     }
 
     pub(crate) fn casting_mut(&mut self) -> &mut StackEntry<L> {

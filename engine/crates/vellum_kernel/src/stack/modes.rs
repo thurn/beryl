@@ -10,9 +10,9 @@ use crate::layout::Layout;
 use crate::memos::Memo;
 use crate::state::State;
 
-/// Hashes as the derived hash did before an activated ability had modes, and an activated
-/// ability's modes only when some were chosen: a game with no modal activated ability hashes
-/// as it did (`vellum_bench` pins the hashes of its corpus).
+/// Hashes as the derived hash did before an activated ability had modes and a paid object,
+/// and an activated ability's modes only when some were chosen and its paid object only when
+/// it has one: a game with neither hashes as it did (`vellum_bench` pins the hashes of its corpus).
 impl<L: Layout> std::hash::Hash for StackItem<L> {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
         std::mem::discriminant(self).hash(h);
@@ -30,10 +30,14 @@ impl<L: Layout> std::hash::Hash for StackItem<L> {
                 face.hash(h);
                 costs.hash(h);
             }
-            StackItem::Activated { of, modes } => {
+            StackItem::Activated { of, modes, paid } => {
                 of.hash(h);
                 if !modes.is_empty() {
                     modes.hash(h);
+                }
+                // What a cost took, only where an ability's effect reads it.
+                if let Some(paid) = paid {
+                    paid.hash(h);
                 }
             }
             StackItem::Triggered { of, info } => {
