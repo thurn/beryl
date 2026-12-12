@@ -888,10 +888,20 @@ delivered landing:
   landing equals the price index times the volume.
 - `checks`, `tests` and `lands`: `ignite check`, `ignite test` and `ignite land`
   commands per landing. One command writes about 30 rows, one per check family
-  or product build, so `tests` counts rows of the same machine, session and verb
-  whose spans overlap or are within 15 seconds of each other as one command.
-  Records carry no handle naming the command that wrote them, so the counts are
-  inferred from timing.
+  or product build. Records carry no handle naming the command that wrote them,
+  so the counts are inferred from timing.
+- `tests` counted more commands than agents ran when it used the 15-second rule.
+  One `ignite test` writes an `agent/test` row for each family it lists, then one
+  for the run and one for the confirming rerun of a failure, and a product build
+  of more than 15 seconds often falls between them. Matched against the agents'
+  `ignite test` tool calls on the fleet machines, one call counted as 1.6
+  commands in the week to 2026-11-28 and 1.86 in the week to 2026-12-12. A test
+  command now groups its rows as a check command does (below): `agent/test` and
+  `agent/build` rows run on until five minutes pass with none running, or until
+  the session runs `ignite check` in a gap of over 15 seconds, and a run with no
+  `agent/test` row is not a test command. This rule was written in a cloud
+  session with no access to the daemons' handles, so it has not been compared
+  with them as the `checks` and `lands` rules were.
 - `checks` groups differently, because one `ignite check` spends minutes listing
   its tests, which builds the test binaries: during that time the session's rows
   are `agent/build` rows and no `agent/check` row ends, so the 15-second rule

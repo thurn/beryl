@@ -55,6 +55,12 @@ LAND_IDLE_SECONDS = 300.0
 # 2026-12-09T23:00Z, this counts 100 check commands for the 96 check handles that ran a
 # gate (the 15-second rule counted 363).
 CHECK_IDLE_SECONDS = 300.0
+# An `ignite test` writes an `agent/test` row for each family it lists, one for the run and one
+# for the rerun of a failure, with product builds (`agent/build`) between them, so the
+# 15-second rule counted one call as 1.6 to 1.9 commands. A test command groups its rows like
+# a check command (`CHECK_IDLE_SECONDS`), with `ignite check` as the verb that ends it. The
+# daemon's records carry no handle to validate against here; the matching figures are in
+# docs/efficiency-dashboard.md.
 # The area a landing belongs to is the one holding most of the paths its commits changed,
 # matched by the first prefix that fits.
 AREAS: tuple[tuple[str, str], ...] = (
@@ -182,61 +188,54 @@ def fisher(
     return relative, (matched / total if total > 0 else 0.0)
 
 
-def commands(records: Sequence[Record], verbs: frozenset[str]) -> int:
-    """How many commands wrote `records` of the given verbs: one command writes a row per
-    check family or product build, ending close together in one machine and session."""
-    spans: dict[tuple[str, str, str], list[tuple[float, float]]] = defaultdict(list)
-    for rec in records:
-        if rec.verb in verbs and rec.session:
-            spans[(rec.machine, rec.session, rec.verb)].append(
-                (rec.started, end_of(rec))
-            )
-    found = 0
-    for intervals in spans.values():
-        intervals.sort()
-        reach = -math.inf
-        for start, end in intervals:
-            if start > reach + COMMAND_GAP_SECONDS:
-                found += 1
-            reach = max(reach, end)
-    return found
-
-
 def end_of(rec: Record) -> float:
     return datetime.fromisoformat(rec.at.replace("Z", "+00:00")).timestamp()
 
 
 def check_commands(records: Sequence[Record]) -> int:
     """How many `ignite check` commands wrote `records`: see `CHECK_IDLE_SECONDS`."""
-    # (start, end, is a check row) of the session's `agent/check` and `agent/build` rows.
+    return agent_commands(records, "check", "test")
+
+
+def test_commands(records: Sequence[Record]) -> int:
+    """How many `ignite test` commands wrote `records`: see `TEST_IDLE_SECONDS`."""
+    return agent_commands(records, "test", "check")
+
+
+def agent_commands(records: Sequence[Record], anchor: str, other: str) -> int:
+    """Commands whose rows are `agent/<anchor>` and `agent/build`, run on until
+    `CHECK_IDLE_SECONDS` pass with none running or the session writes an `agent/<other>` row
+    in a gap over `COMMAND_GAP_SECONDS`. A run with no `agent/<anchor>` row is no command.
+    """
+    # (start, end, is an anchor row) of the session's rows.
     rows: dict[tuple[str, str], list[tuple[float, float, bool]]] = defaultdict(list)
-    tests: dict[tuple[str, str], list[float]] = defaultdict(list)
+    between_rows: dict[tuple[str, str], list[float]] = defaultdict(list)
     for rec in records:
         if not rec.session or rec.klass != "agent":
             continue
         key = (rec.machine, rec.session)
-        if rec.verb in ("check", "build"):
-            rows[key].append((rec.started, end_of(rec), rec.verb == "check"))
-        elif rec.verb == "test":
-            tests[key].append(rec.started)
+        if rec.verb in (anchor, "build"):
+            rows[key].append((rec.started, end_of(rec), rec.verb == anchor))
+        elif rec.verb == other:
+            between_rows[key].append(rec.started)
     found = 0
     for key, intervals in rows.items():
         intervals.sort()
-        between = sorted(tests.get(key, ()))
+        between = sorted(between_rows.get(key, ()))
         reach = -math.inf
-        has_check = False
-        for start, end, is_check in intervals:
+        has_anchor = False
+        for start, end, is_anchor in intervals:
             gap = start - reach
             if gap > CHECK_IDLE_SECONDS or (
                 gap > COMMAND_GAP_SECONDS
                 and bisect.bisect_left(between, start)
                 > bisect.bisect_right(between, reach)
             ):
-                found += has_check
-                has_check = False
-            has_check = has_check or is_check
+                found += has_anchor
+                has_anchor = False
+            has_anchor = has_anchor or is_anchor
             reach = max(reach, end)
-        found += has_check
+        found += has_anchor
     return found
 
 
@@ -381,7 +380,7 @@ def build(
                 rounded(volume),
                 tip_rounds(db, lo, hi),
                 each_landing(check_commands(week_records), landings),
-                each_landing(commands(week_records, frozenset({"test"})), landings),
+                each_landing(test_commands(week_records), landings),
                 each_landing(land_commands(week_records), landings),
                 {
                     name: round(100 * area_counts[name] / landings, 1)

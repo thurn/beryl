@@ -213,3 +213,40 @@ def test_a_check_with_a_build_filled_gap_counts_as_one_check_command(
     weeks = query(capsys, "cpu")["index_weeks"]
     assert isinstance(weeks, list)
     assert weeks[-1]["checks_per_landing"] == 2.0
+
+
+def test_one_ignite_test_with_a_build_between_its_rows_counts_as_one_command(
+    tmp_path: Path, cache: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One `ignite test` writes `agent/test` rows, a product build of over 15 seconds runs
+    between them, and more `agent/test` rows follow: one command. A second `ignite test`
+    ten minutes later is a second command, and a build with no test row is no command.
+    """
+    conn = store.open_store(paths.store())
+    rows = [
+        ("test", "2026-12-02T10:00:10Z", 5.0),
+        ("build", "2026-12-02T10:03:30Z", 200.0),
+        ("test", "2026-12-02T10:03:40Z", 8.0),
+        ("test", "2026-12-02T10:13:40Z", 8.0),
+        ("build", "2026-12-02T10:40:00Z", 60.0),
+    ]
+    with conn:
+        seed_start(conn)
+        seed_week(conn, 100, "2026-11-24", 3, CLIENT_T)
+        landings(conn, "A", "2026-11-24", 1)
+        for n, (verb, at_time, wall_s) in enumerate(rows):
+            _seed_record(
+                conn,
+                300 + n,
+                session="worker-2",
+                klass="agent",
+                verb=verb,
+                wall_s=wall_s,
+                at_time=at_time,
+            )
+        landings(conn, "B", "2026-12-02", 1)
+    conn.close()
+
+    weeks = query(capsys, "cpu")["index_weeks"]
+    assert isinstance(weeks, list)
+    assert weeks[-1]["tests_per_landing"] == 2.0
