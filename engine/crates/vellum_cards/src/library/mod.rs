@@ -99,6 +99,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         actions::counter::SAME_NAME,
     ),
     (
+        "actions::blight",
+        names::BOGSLITHERS_EMBRACE,
+        actions::blight::SCENARIOS,
+    ),
+    (
         "actions::bolster",
         names::SANDSTEPPE_SCAVENGER,
         actions::bolster::SCENARIOS,

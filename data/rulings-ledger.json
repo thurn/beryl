@@ -1125,6 +1125,44 @@
       ]
     }
   ],
+  "Bogslither's Embrace": [
+    {
+      "published_at": "2025-11-17",
+      "hash": "653c84275166",
+      "scenario": [
+        "Bogslither's Embrace costs {3} more without a creature to blight"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "db593eebf313",
+      "scenario": [
+        "Bogslither's Embrace's -1/-1 counter cancels a +1/+1 counter"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "8fe51b0b911e",
+      "covered": "CostPart::blight"
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "e2f046b01c25",
+      "untestable": "Casting is one uninterrupted sequence of steps in Vellum (CR 601.2): no player receives priority between announcing a spell and paying its costs, so there is no moment at which an opponent could act."
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "d1400c7fd7c2",
+      "scenario": [
+        "Bogslither's Embrace may blight a creature the counter kills"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "d06f2c75e65c",
+      "untestable": "Neither card reads counters. The ruling is about another card's ability that looks back at a creature that died with both kinds of counters on it, which no scenario of this card can show."
+    }
+  ],
   "Bonecrusher Giant // Stomp": [
     {
       "published_at": "2019-10-04",
@@ -10767,6 +10805,46 @@
       "hash": "bdfcb0dc5e92",
       "scenario": [
         "Reflecting Pool cannot make the {G} that Wild Growth adds"
+      ]
+    }
+  ],
+  "Wild Unraveling": [
+    {
+      "published_at": "2025-11-17",
+      "hash": "8fe51b0b911e",
+      "scenario": [
+        "Wild Unraveling blights one creature with both counters"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "d06f2c75e65c",
+      "untestable": "Neither card reads counters. The ruling is about another card's ability that looks back at a creature that died with both kinds of counters on it, which no scenario of this card can show."
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "d1400c7fd7c2",
+      "scenario": [
+        "Wild Unraveling may blight a creature the counters kill"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "653c84275166",
+      "scenario": [
+        "Wild Unraveling costs {1} more without a creature to blight"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "e2f046b01c25",
+      "untestable": "Casting is one uninterrupted sequence of steps in Vellum (CR 601.2): no player receives priority between announcing a spell and paying its costs, so there is no moment at which an opponent could act."
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "db593eebf313",
+      "scenario": [
+        "Wild Unraveling's -1/-1 counters cancel +1/+1 counters"
       ]
     }
   ],
