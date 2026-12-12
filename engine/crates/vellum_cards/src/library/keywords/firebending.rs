@@ -37,7 +37,6 @@ pub const SCENARIOS: &[Scenario] = &[Scenario::new(
     advance_to(1, TurnStep::DeclareBlockers),
     ME.mana(ManaColor::Red, 1),
     ME.casts(SHATTER),
-    ME.targets(ARTIFACT),
     Resolve,
     THEM.controls(ARTIFACT, 0),
     ME.mana(ManaColor::Red, 0),
