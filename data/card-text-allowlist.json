@@ -171,13 +171,6 @@
       "Everflowing Chalice: {T} : add {+an amount of+} {C} [-for each-] {+equal to the number of+} charge [-counter-] {+counters+} on ~ ."
     ]
   },
-  "Fury": {
-    "reason": "wording",
-    "note": "In the enters trigger, Oracle says \"it deals 4 damage\" while the renderer names the creature with \"~ deals 4 damage\". Both refer to the creature whose enters ability triggered.",
-    "diff": [
-      "Fury: when ~ enters , [-it-] {+~+} deals 4 damage divided as you choose among any number of target creatures and/or planeswalkers ."
-    ]
-  },
   "Guide of Souls": {
     "reason": "wording",
     "note": "The two instructions put the same counters on the same target in order; the renderer writes them as separate sentences.",
@@ -622,13 +615,6 @@
       "Ugin, Eye of the Storms: when you cast ~ , exile up to one target {+colored+} permanent [-that's one or more colors-] .",
       "Ugin, Eye of the Storms: whenever you cast a colorless spell , exile up to one target {+colored+} permanent [-that's one or more colors-] .",
       "Ugin, Eye of the Storms: -11 : search your library for any number of colorless nonland cards , exile them , then shuffle . [-until end of turn ,-] you may cast [-those cards-] {+them this turn+} without paying their mana costs ."
-    ]
-  },
-  "Ad Nauseam": {
-    "reason": "wording",
-    "note": "Oracle says \"equal to its mana value\"; the renderer says \"equal to that card's mana value\", as Pain Seer's Oracle text does for the same revealed card. Both name the card that was just revealed and put into the hand.",
-    "diff": [
-      "Ad Nauseam: reveal the top card of your library and put that card into your hand . you lose life equal to [-its-] {+that card's+} mana value . you may repeat this process any number of times ."
     ]
   },
   "Pact of Negation": {

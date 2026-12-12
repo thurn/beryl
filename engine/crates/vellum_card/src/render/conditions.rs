@@ -198,6 +198,14 @@ impl Ctx {
     /// "If that artifact is an Equipment", "if it's a land card": a permanent target said
     /// before is "that [kind]", and a card is "it".
     fn is_condition(&mut self, objects: Objects, filter: Filter) -> String {
+        // "If this creature isn't saddled": a status said by its adjective alone. Oracle says
+        // "is untapped" rather than "isn't tapped".
+        if let Filter::Not(inner) = filter
+            && *inner != Filter::Tapped
+            && let Some(adjective) = self.noun(*inner, Kind::Permanent).adjectives_only()
+        {
+            return format!("{} isn't {adjective}", self.objects(objects));
+        }
         let permanent = match objects {
             Objects::Target(n) => self
                 .targets

@@ -104,3 +104,27 @@ pub(super) fn paid_object(action: CostAction) -> &'static str {
         CostAction::PutCounters(..) => "the chosen creature",
     }
 }
+
+impl super::Ctx {
+    /// What a cost took, named by the noun of the part of the ability's cost that took it:
+    /// "the sacrificed creature", "the tapped creature" (see CR 608.2k). A cost with no such
+    /// part, or one that takes any permanent, says "the sacrificed permanent".
+    pub(super) fn paid_noun(&mut self, action: CostAction) -> String {
+        let base = paid_object(action);
+        let filter = self.ability.and_then(|ability| {
+            ability.cost().parts().iter().find_map(|part| match part {
+                crate::cost::CostPart::Chosen(taken, chosen) if *taken == action => {
+                    Some(chosen.filter)
+                }
+                _ => None,
+            })
+        });
+        match (base.strip_suffix(" permanent"), filter) {
+            (Some(verb), Some(filter)) if filter != crate::filter::Filter::Any => {
+                let kind = super::filters::Kind::Permanent;
+                format!("{verb} {}", self.noun(filter, kind).singular(kind))
+            }
+            _ => base.to_owned(),
+        }
+    }
+}
