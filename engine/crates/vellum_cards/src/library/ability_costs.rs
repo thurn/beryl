@@ -6,7 +6,7 @@
 
 use vellum_engine::{TurnStep, Zone};
 use vellum_scenario::{P0, P1, Scenario};
-use vellum_scenario_types::{ME, Resolve, THEM, advance_to};
+use vellum_scenario_types::{ME, Resolve, THEM, advance_to, stack};
 
 use crate::{names, props};
 
@@ -93,3 +93,20 @@ pub const SCENARIOS: &[Scenario] = &[
             ME.tapped(PRISM, 1),
         ]),
 ];
+
+/// [CR 702.29a] “Cycling [cost]” means “[Cost], Discard this card: Draw a card.”
+///
+/// [CR 702.29a]: https://yawgatog.com/resources/magic-rules/#R70229a
+pub const CYCLING: &[Scenario] = &[Scenario::new("Cycling Spara's Headquarters")
+    .at(1, P0, TurnStep::Upkeep)
+    .battlefield(P0, &[names::PLAINS; 3])
+    .hand(P0, &[names::SPARAS_HEADQUARTERS])
+    .actions(&[
+        ME.activates(names::SPARAS_HEADQUARTERS, 4),
+        stack(1),
+        ME.has_cards(Zone::Hand, 0),
+        ME.has(Zone::Graveyard, names::SPARAS_HEADQUARTERS, 1),
+        ME.tapped(names::PLAINS, 3),
+        Resolve,
+        ME.has(Zone::Hand, names::ISLAND, 1),
+    ])];

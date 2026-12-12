@@ -138,6 +138,14 @@ impl<L: Layout> Policy<'_, L> {
     /// permanent can pay, so the rollout does not keep casting and returning the same card.
     #[cold]
     #[inline(never)]
+    /// The score of a permanent the seat may exile as craft's material, when its graveyard
+    /// cards score `-in_hand`: below every graveyard card, and the lowest mana value first, so a
+    /// rollout keeps its best creatures (see CR 702.167a).
+    pub(super) fn material_permanent(&self, slot: L::Slot) -> i32 {
+        let mana_value = self.obs.shown().mana_value(self.t, slot);
+        -100_000 - i32::try_from(mana_value).unwrap_or(i32::MAX - 100_000)
+    }
+
     pub(super) fn return_cost(&self, slot: L::Slot) -> i32 {
         let mut score = -self.value(slot);
         if self

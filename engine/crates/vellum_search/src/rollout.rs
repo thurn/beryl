@@ -393,6 +393,10 @@ impl RolloutPolicy {
                         // returns to its owner's hand: the least valuable.
                         Purpose::Crew => -p.value(slot),
                         Purpose::ReturnToHandCost => p.return_cost(slot),
+                        // Craft's materials: a permanent only after every graveyard card.
+                        Purpose::ExileCost if o.zone() == Zone::Battlefield => {
+                            p.material_permanent(slot)
+                        }
                         Purpose::ExileCost | Purpose::ExileOtherCost => -p.in_hand(slot),
                         _ if o.zone() == Zone::Hand && o.owner() == Some(p.me) => -p.in_hand(slot),
                         // KeepByType offers permanents to keep, so use their full board value.

@@ -259,6 +259,9 @@ class Cards:
             # XMage's rule text of reconfigure's second ability, which no Oracle paragraph
             # prints: "{2}: Unattach this permanent."
             return f"{cost.get('mana', '')}: Unattach"
+        if ability.get("craft"):
+            # XMage's rule text of craft is its keyword line, "Craft with creature {4}{B}".
+            return "Craft with"
         if ability.get("channel"):
             # XMage's selector matches the raw HTML ability word and printed cost.
             return f"<i>Channel</i> &mdash; {cost['mana']}, Discard this card"
@@ -298,6 +301,11 @@ class Cards:
         if short != printed and effect.split()[:1] == [short]:
             effect = ""
         return " ".join([text, *effect.split()[:EFFECT_WORDS]]).split(". ")[0]
+
+    def crafts(self, card: str) -> bool:
+        """Whether `card` has a craft ability (CR 702.167a), whose cost exiles materials
+        from among its controller's permanents and graveyard cards."""
+        return any(a.get("craft") for a in self.abilities(card)) if card else False
 
     def paragraphs(self, card: str) -> list[str]:
         """The paragraphs of the Oracle text of every face of `card`."""

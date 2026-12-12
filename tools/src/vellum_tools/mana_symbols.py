@@ -261,6 +261,10 @@ def keyword_cost(ability: Json, cost: Json, parts: list[Json]) -> str | None:
         # Attach this permanent to another target creature you control" and "[Cost]: Unattach
         # this permanent", which name the keyword, not equip.
         return f"Reconfigure {cost.get('mana', '')}"
+    if ability.get("craft"):
+        # CR 702.167a: "Craft with [materials] [cost]" means "[Cost], Exile this permanent,
+        # Exile [materials] ...: Return this card to the battlefield transformed".
+        return f"Craft {cost.get('mana', '')}"
     if ability.get("level_up"):
         # CR 702.87a: "Level up [cost]" means "[Cost]: Put a level counter on this permanent.
         # Activate only as a sorcery."

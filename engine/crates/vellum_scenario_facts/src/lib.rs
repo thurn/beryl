@@ -141,6 +141,10 @@ pub struct AbilityFacts {
     /// which an oracle names by its keyword rather than as an equip ability.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reconfigure: Option<&'static str>,
+    /// Whether it is craft's ability (CR 702.167a), which an oracle names by its keyword
+    /// line, "Craft with creature {4}{B}".
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub craft: bool,
 }
 
 /// A cost: its mana in Scryfall's notation, then its other parts in the order printed.
@@ -489,6 +493,7 @@ fn ability_facts(index: String, face: &Face, ability: &Ability) -> AbilityFacts 
             (true, false) => Some("Attach"),
             (false, _) => None,
         },
+        craft: ability.is_craft(),
     }
 }
 

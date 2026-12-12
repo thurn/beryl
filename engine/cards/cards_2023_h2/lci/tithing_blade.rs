@@ -41,5 +41,59 @@ pub static CARD: CardDef = card_with_shape(
 pub mod scenarios {
     use crate::prelude::*;
 
-    pub const SCENARIOS: &[Scenario] = &[];
+    const BLADE: &str = Card::TithingBlade;
+    const SEPULCHER: &str = "Consuming Sepulcher";
+    const SW: &str = Card::Swamp;
+
+    pub const SCENARIOS: &[Scenario] = &[
+        // The material is a creature on the battlefield: craft takes it from either zone.
+        Scenario::new("Tithing Blade crafts by exiling a creature its controller controls")
+            .at(1, P0, TurnStep::PrecombatMain)
+            .battlefield(P0, &[BLADE, Prop::Vanilla, SW, SW, SW, SW, SW])
+            .actions(&[
+                ME.activates(BLADE, 1),
+                ME.has(Zone::Exile, Prop::Vanilla, 1),
+                Resolve,
+                ME.controls(SEPULCHER, 1),
+                ME.controls(Prop::Vanilla, 0),
+            ]),
+        // The opponent's creature is not a material, so craft is not offered.
+        Scenario::new("Tithing Blade cannot craft with no creature of its controller's")
+            .at(1, P0, TurnStep::PrecombatMain)
+            .battlefield(P0, &[BLADE, SW, SW, SW, SW, SW])
+            .battlefield(P1, &[Prop::Vanilla])
+            .hand(P0, &[SW])
+            .actions(&[ME.can_activate(BLADE, false)]),
+        // "Craft only as a sorcery."
+        Scenario::new("Tithing Blade cannot craft during its controller's upkeep")
+            .at(1, P0, TurnStep::Upkeep)
+            .battlefield(P0, &[BLADE, SW, SW, SW, SW, SW])
+            .graveyard(P0, &[Prop::Vanilla])
+            .hand(P0, &[Prop::FlashCreature])
+            .actions(&[ME.can_activate(BLADE, false)]),
+        Scenario::new("Consuming Sepulcher drains each opponent at its controller's upkeep")
+            .at(2, P1, TurnStep::End)
+            .permanents(P0, &[Permanent::new(BLADE).transformed()])
+            .actions(&[
+                advance_to(3, TurnStep::Draw),
+                ME.life(21),
+                THEM.life(19),
+            ]),
+        // The costs were paid, so Stifle leaves both cards in exile.
+        Scenario::new("Countering Tithing Blade's craft leaves it and its material in exile")
+            .at(1, P0, TurnStep::PrecombatMain)
+            .interaction(&[Card::Stifle])
+            .battlefield(P0, &[BLADE, SW, SW, SW, SW, SW])
+            .graveyard(P0, &[Prop::Vanilla])
+            .battlefield(P1, &[Card::Island])
+            .hand(P1, &[Card::Stifle])
+            .actions(&[
+                ME.activates(BLADE, 1),
+                THEM.casts(Card::Stifle),
+                stack(0),
+                ME.has(Zone::Exile, BLADE, 1),
+                ME.has(Zone::Exile, Prop::Vanilla, 1),
+                ME.controls(SEPULCHER, 0),
+            ]),
+    ];
 }

@@ -9796,6 +9796,28 @@
       "covered": "Effect::CreateCopies"
     }
   ],
+  "Tithing Blade // Consuming Sepulcher": [
+    {
+      "published_at": "2023-11-10",
+      "hash": "828672f78036",
+      "covered": "Effect::ReturnTransformed"
+    },
+    {
+      "published_at": "2023-11-10",
+      "hash": "c39fcd8dc230",
+      "covered": "CostPart::Materials"
+    },
+    {
+      "published_at": "2023-11-10",
+      "hash": "afdca6868772",
+      "untestable": "Consuming Sepulcher has no ability that refers to the cards used to craft it; the rules test craft_with_a_graveyard_card shows a back face that does"
+    },
+    {
+      "published_at": "2023-11-10",
+      "hash": "99fb3f6e8d0c",
+      "untestable": "Consuming Sepulcher has no ability that refers to the cards used to craft it, so whether a token material is referred to changes nothing it does"
+    }
+  ],
   "Tomb of Annihilation": [
     {
       "published_at": "2021-07-23",
