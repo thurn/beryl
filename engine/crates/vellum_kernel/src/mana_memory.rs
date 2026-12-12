@@ -32,14 +32,34 @@ use crate::table::GameTable;
 pub const REMEMBERED_MANA: usize = 4;
 
 /// The number of a mana restriction in a game: its place among those the game's cards name, in
-/// order of first appearance ([`crate::GameTable::restriction`]).
+/// order of first appearance ([`crate::GameTable::restriction`]). The high bit
+/// ([`RestrictionId::UNTIL_END_OF_COMBAT`]) flags an entry that marks mana kept until end of
+/// combat, and the reserved number [`RestrictionId::NONE`] is no restriction.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct RestrictionId(u8);
 
 impl RestrictionId {
+    /// No spending restriction: the number no restriction of a game is given ([`number`]
+    /// numbers below it).
+    pub const NONE: RestrictionId = RestrictionId(0x7F);
+
+    /// The flag of an entry that marks one mana of the pool's own counts that its player
+    /// doesn't lose as the steps of combat end ([`State::add_kept_mana`]).
+    pub const UNTIL_END_OF_COMBAT: u8 = 0x80;
+
+    /// The restriction of a marker of mana kept until end of combat: none, flagged.
+    pub const KEPT_UNTIL_END_OF_COMBAT: RestrictionId =
+        RestrictionId(Self::NONE.0 | Self::UNTIL_END_OF_COMBAT);
+
     #[inline]
     pub fn index(self) -> usize {
-        usize::from(self.0)
+        usize::from(self.0 & !Self::UNTIL_END_OF_COMBAT)
+    }
+
+    /// Whether the entry marks mana kept until end of combat.
+    #[inline]
+    pub const fn until_end_of_combat(self) -> bool {
+        self.0 & Self::UNTIL_END_OF_COMBAT != 0
     }
 }
 
@@ -99,8 +119,8 @@ pub(crate) fn number(defs: &[&'static CardDef]) -> Vec<&'static ManaRestriction>
         "a game has at most 32 mana restrictions that pay for abilities"
     );
     assert!(
-        u8::try_from(list.len()).is_ok(),
-        "a game numbers its mana restrictions in a byte"
+        list.len() < usize::from(RestrictionId::NONE.0),
+        "a game numbers its mana restrictions below the flag and the reserved NONE"
     );
     list
 }
@@ -141,7 +161,11 @@ impl<L: Layout> State<L> {
         source: Option<ObjectRef<L>>,
         mana: RememberedMana<L>,
     ) -> Result<Event<L>, Full> {
-        self.player_mut(player).remembered.push(mana)?;
+        debug_assert!(!mana.restriction.until_end_of_combat(), "a restricted mana");
+        // Before the markers of kept mana, which stay last ([`crate::Player::remembered_mana`]).
+        let pool = &mut self.player_mut(player).remembered;
+        let at = restricted_len(pool.as_slice());
+        pool.insert(at, mana)?;
         Ok(Event::Mana {
             player,
             source,
@@ -151,10 +175,57 @@ impl<L: Layout> State<L> {
         })
     }
 
+    /// Adds `amount` mana of `color` made by `source` to the player's pool, which they don't
+    /// lose as the steps of combat end ([CR 702.189a]): "Until end of combat, you don't lose
+    /// this mana as steps and phases end." The mana is in the pool's counts, as any mana is,
+    /// and pays for anything. One marker entry per mana, flagged
+    /// [`RestrictionId::UNTIL_END_OF_COMBAT`] and kept after the pool's restricted entries,
+    /// says how much of it [`State::empty_mana_pools`] keeps.
+    ///
+    /// [CR 702.189a]: https://yawgatog.com/resources/magic-rules/#R702189a
+    ///
+    /// # Errors
+    ///
+    /// [`Full`] when the markers don't fit beside the pool's entries in [`Small`], or the
+    /// amount overflows the pool's count.
+    #[cold]
+    #[inline(never)]
+    pub fn add_kept_mana(
+        &mut self,
+        player: Seat,
+        source: Option<ObjectRef<L>>,
+        color: ManaColor,
+        amount: u64,
+    ) -> Result<Event<L>, Full> {
+        // A marker has no rider, so nothing reads its source.
+        let marker = RememberedMana {
+            color,
+            restriction: RestrictionId::KEPT_UNTIL_END_OF_COMBAT,
+            chosen_type: ANOTHER,
+            source: L::Card::default(),
+        };
+        for _ in 0..amount {
+            self.player_mut(player).remembered.push(marker)?;
+        }
+        let amount = L::Mana::try_from_u64(amount).ok_or(Full::here())?;
+        self.add_mana(player, source, color, amount)
+    }
+
     /// Spends the mana that remembers at `index` in a player's pool (see CR 106.4), returning it:
     /// the entries after it move up one.
     #[inline]
     pub fn spend_remembered_mana(&mut self, player: Seat, index: usize) -> RememberedMana<L> {
         self.player_mut(player).remembered.remove(index)
     }
+}
+
+/// How many entries of `pool` are mana that remembers: those before the markers of kept mana,
+/// which are last.
+#[inline]
+pub(crate) fn restricted_len<L: Layout>(pool: &[RememberedMana<L>]) -> usize {
+    let mut n = pool.len();
+    while n > 0 && pool[n - 1].restriction.until_end_of_combat() {
+        n -= 1;
+    }
+    n
 }

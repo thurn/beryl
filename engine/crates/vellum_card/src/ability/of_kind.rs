@@ -120,6 +120,9 @@ pub(super) enum OfKind {
     Daybound,
     /// Static abilities: nightbound ([`Ability::nightbound`]).
     Nightbound,
+    /// Firebending's triggered ability ([`Ability::firebending`]), whose trigger is always
+    /// [`Trigger::ATTACKS`] and whose effect adds the mana.
+    Firebending,
 }
 
 impl OfKind {
@@ -144,6 +147,7 @@ impl OfKind {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Firebending
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -205,6 +209,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Firebending
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -270,6 +275,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Firebending
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -342,6 +348,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Firebending
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
             | OfKind::SpecialAction
@@ -419,6 +426,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Firebending
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -470,6 +478,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Firebending
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -529,6 +538,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Firebending
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -608,6 +618,7 @@ impl Ability {
             OfKind::Rebound => Some(&super::keywords::REBOUND_TRIGGER),
             OfKind::Echo => Some(&super::keywords::ECHO_TRIGGER),
             OfKind::UnearthExile => Some(&super::keywords::UNEARTH_EXILE_TRIGGER),
+            OfKind::Firebending => Some(&Trigger::ATTACKS),
             OfKind::None
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
@@ -659,6 +670,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Firebending
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -696,6 +708,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Firebending
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -733,6 +746,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Daybound
             | OfKind::Nightbound
+            | OfKind::Firebending
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure

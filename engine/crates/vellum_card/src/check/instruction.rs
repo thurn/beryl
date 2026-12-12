@@ -490,6 +490,7 @@ impl Scope<'_> {
             | Effect::Proliferate
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
+            | Effect::AddManaUntilEndOfCombat { .. }
             | Effect::AddManaInAnyCombination { .. }
             | Effect::AddManaOfOneColor { .. }
             | Effect::AddProduct { .. }

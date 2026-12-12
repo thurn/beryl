@@ -172,7 +172,7 @@ fn mana_that_remembers_pays_only_what_its_restriction_accepts() {
         "not a creature"
     );
 
-    s.empty_mana_pools();
+    s.empty_mana_pools(false);
     assert!(s.player(p).remembered_mana().is_empty());
 }
 

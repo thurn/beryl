@@ -133,6 +133,10 @@ pub struct CastTerms {
     /// Whether the card is plotted or foretold while the permission lasts, as plot and
     /// foretell make it ([`PermitStatus`]).
     pub status: PermitStatus,
+    /// Worded "you may play that card this turn", as cards printed since 2021 say, rather than
+    /// "until end of turn, you may play that card": the same permission, read only by the
+    /// renderer.
+    pub worded_this_turn: bool,
 }
 
 /// What a permission to cast makes the exiled card it is about: nothing more, plotted or
@@ -162,6 +166,7 @@ impl CastTerms {
         later_turns: false,
         free: false,
         status: PermitStatus::None,
+        worded_this_turn: false,
     };
 
     /// A plotted card's permission: on a later turn, without paying its mana cost (see
@@ -204,6 +209,17 @@ impl CastTerms {
     pub const fn played(self) -> CastTerms {
         CastTerms {
             played: true,
+            ..self
+        }
+    }
+
+    /// These terms, worded "this turn" after the card rather than "until end of turn" before
+    /// it, as Zuko, Exiled Prince and Caves of Chaos Adventurer say "you may play that card
+    /// this turn".
+    #[must_use]
+    pub const fn worded_this_turn(self) -> CastTerms {
+        CastTerms {
+            worded_this_turn: true,
             ..self
         }
     }

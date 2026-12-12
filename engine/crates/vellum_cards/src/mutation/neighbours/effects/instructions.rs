@@ -537,6 +537,20 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 );
             }
         }
+        Effect::AddManaUntilEndOfCombat {
+            player,
+            color,
+            amount,
+        } => {
+            for (name, amount) in amounts(amount) {
+                let changed = Effect::AddManaUntilEndOfCombat {
+                    player,
+                    color,
+                    amount,
+                };
+                add(Kind::Amount, name, changed);
+            }
+        }
         Effect::AddManaOfOneColor { player, amount } => {
             for (name, amount) in amounts(amount) {
                 let changed = Effect::AddManaOfOneColor { player, amount };

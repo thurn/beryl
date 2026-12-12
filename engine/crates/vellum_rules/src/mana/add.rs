@@ -138,6 +138,36 @@ pub(crate) fn add_of_kind_instruction<L: Layout>(
     Ok(Outcome::of_count(Bitboard::EMPTY, added))
 }
 
+/// [`Effect::AddManaUntilEndOfCombat`](vellum_card::Effect::AddManaUntilEndOfCombat):
+/// "[Player] adds [amount] mana of [kind]. Until end of combat, you don't lose this mana as
+/// steps and phases end." (see CR 702.189a) The mana goes into the pool as any mana does,
+/// with a marker per mana that the turn's step ends read (`turn::next_step`). The outcome is
+/// the mana added.
+#[cold]
+#[inline(never)]
+pub(crate) fn add_until_end_of_combat_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    players: Players,
+    kind: ManaColor,
+    amount: Amount,
+) -> Result<Outcome<L>, Full> {
+    let source = run.resolution().entry.object();
+    let count = run.scene().amount(amount)?;
+    if count.is_zero() {
+        return Ok(Outcome::NOTHING);
+    }
+    let mut added = L::Count::ZERO;
+    for player in run.in_turn_order(players) {
+        let game = run.game();
+        let event = game
+            .state
+            .add_kept_mana(player, source, kind, count.to_u64())?;
+        game.sink.note(event);
+        added = added.checked_add(count).ok_or(Full::here())?;
+    }
+    Ok(Outcome::of_count(Bitboard::EMPTY, added))
+}
+
 /// [`Effect::AddManaInAnyCombination`](vellum_card::Effect::AddManaInAnyCombination):
 /// the player chooses the color of each mana as the effect is applied (see [CR 608.2d]):
 /// "the player announces these while applying the effect."

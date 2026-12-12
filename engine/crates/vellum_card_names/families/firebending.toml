@@ -1,0 +1,3 @@
+# Creatures with firebending, whose mana lasts until end of combat, and what it pays for during
+# combat: Fire Sages' own +1/+1 counter ability and Zuko, Exiled Prince's exile-and-play.
+cards = ["Zuko, Exiled Prince", "Fire Sages"]

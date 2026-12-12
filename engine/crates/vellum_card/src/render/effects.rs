@@ -410,6 +410,18 @@ impl Ctx {
                 kind,
                 amount,
             } => self.add_mana_of_kind(player, kind, amount),
+            Effect::AddManaUntilEndOfCombat {
+                player,
+                color,
+                amount,
+            } => {
+                let mut clauses = self.add_mana_of_kind(player, color, amount);
+                clauses.push(
+                    "until end of combat, you don't lose this mana as steps and phases end"
+                        .to_owned(),
+                );
+                clauses
+            }
             Effect::AddManaOfOneColor { player, amount } => {
                 self.add_mana_with_color_choice(player, amount, "of any one color")
             }

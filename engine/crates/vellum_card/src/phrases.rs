@@ -132,6 +132,43 @@ pub const fn populate() -> Effect {
     Effect::Keyword(&POPULATE)
 }
 
+/// The largest N of [`firebending`].
+pub const FIREBENDING_MOST: u8 = 10;
+
+/// Firebending's mana, by N. A const fn cannot make a static of its argument, so each N has its
+/// entry here; the entry at 0 is never used.
+static FIREBENDING: [Effect; FIREBENDING_MOST as usize + 1] = {
+    let mut effects = [firebending_mana(Amount::Fixed(0)); FIREBENDING_MOST as usize + 1];
+    let mut n: u8 = 1;
+    while n <= FIREBENDING_MOST {
+        effects[n as usize] = firebending_mana(Amount::Fixed(n));
+        n += 1;
+    }
+    effects
+};
+
+/// "Firebending N" ([`Ability::firebending`]): "Whenever this creature attacks, add N {R}. This
+/// mana lasts until end of combat." Zuko, Exiled Prince has firebending 3 and Fire Sages
+/// firebending 1. N runs from 1 to [`FIREBENDING_MOST`]; a larger N fails to build.
+pub const fn firebending(n: u8) -> Ability {
+    assert!(
+        n >= 1 && n <= FIREBENDING_MOST,
+        "firebending runs from 1 to 10"
+    );
+    Ability::firebending(&FIREBENDING[n as usize])
+}
+
+/// Firebending's mana of `amount` {R} ([`Effect::AddManaUntilEndOfCombat`]), for "Firebending
+/// X, where X is this creature's power" (Firebending Student):
+/// `Ability::firebending(&firebending_mana(Amount::Power(Objects::This)))`.
+pub const fn firebending_mana(amount: Amount) -> Effect {
+    Effect::AddManaUntilEndOfCombat {
+        player: Players::You,
+        color: crate::ManaColor::Red,
+        amount,
+    }
+}
+
 /// Matches an instant or sorcery spell or card.
 pub const fn instant_or_sorcery() -> Filter {
     Filter::Types(Types::INSTANT.union(Types::SORCERY))

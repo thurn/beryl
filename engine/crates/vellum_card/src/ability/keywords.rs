@@ -2,10 +2,11 @@
 //! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity,
 //! cumulative upkeep, ward, annihilator, mobilize and encore. Those that put counters on a
 //! permanent as it enters, and count them down, are in `counters`, those that trigger as
-//! their permanent dies are in `dies`, devour and exploit are in `entry`, evolve, mentor and
+//! their permanent dies are in `dies`, firebending is in `firebending`, devour and exploit are in `entry`, evolve, mentor and
 //! renown are in `growth`, and hideaway is in `hideaway`.
 
 mod dies;
+mod firebending;
 pub use dies::{MODULAR_MOST, SOULSHIFT_MOST};
 mod graveyard_returns;
 pub use graveyard_returns::{

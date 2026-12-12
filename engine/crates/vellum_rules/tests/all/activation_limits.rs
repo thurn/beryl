@@ -296,7 +296,7 @@ fn the_solver_keeps_an_exhaust_mana_ability_until_nothing_else_pays() {
     let land = g.s.battlefield()[0];
     g.s.board().set_tapped(land, true);
     // The mana left over from the exhaust mana ability empties.
-    g.s.empty_mana_pools();
+    g.s.empty_mana_pools(false);
     assert!(!offers(&mut g, only_if), "the exhaust mana ability is gone");
 }
 

@@ -56,6 +56,7 @@ impl Ctx {
             .or_else(|| self.hideaway_line(ability, reminder))
             .or_else(|| self.ward(ability))
             .or_else(|| day_night(ability, reminder))
+            .or_else(|| self.firebending_line(ability, reminder))
         {
             return Some(line);
         }

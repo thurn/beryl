@@ -270,6 +270,11 @@ impl Effect {
                 amount: count,
                 ..
             }
+            | Effect::AddManaUntilEndOfCombat {
+                player,
+                amount: count,
+                ..
+            }
             | Effect::AddManaOfOneColor {
                 player,
                 amount: count,

@@ -110,7 +110,7 @@ pub mod prelude {
     pub use crate::effect::build::*;
     pub use crate::phrases::cant_gain_life;
     pub use crate::phrases::{
-        amass, bolster, clash_with_an_opponent, connives, connives_n, creature_you_control,
+        amass, bolster, clash_with_an_opponent, firebending, firebending_mana, connives, connives_n, creature_you_control,
         earthbend_target, enters_tapped_with_counters, instant_or_sorcery, learn, nonbasic_land,
         not_creature_below_devotion, partner_with_search, partner_with_trigger, populate,
         tap_and_sacrifice, unless_its_controller_pays, when_enters, when_leaves, whenever_attacks,

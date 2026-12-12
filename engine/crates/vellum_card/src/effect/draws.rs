@@ -73,6 +73,7 @@ impl Effect {
             | Effect::AddManaInAnyCombination { .. }
             | Effect::AddManaOfOneColor { .. }
             | Effect::AddManaOfKind { .. }
+            | Effect::AddManaUntilEndOfCombat { .. }
             | Effect::AddPlayerCounters { .. }
             | Effect::AddProduct { .. }
             | Effect::AdditionalPhases { .. }

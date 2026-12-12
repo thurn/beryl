@@ -71,13 +71,6 @@
       "Cabal Therapy: choose a nonland card name [-.-] {+, then+} target player reveals their hand and discards all cards with that name . flashback — sacrifice a creature ."
     ]
   },
-  "Caves of Chaos Adventurer": {
-    "reason": "wording",
-    "note": "Oracle says \"you may play that card this turn\"; the renderer says \"until end of turn, you may play that card\" for a permission on the cards just exiled. Both last until the turn ends.",
-    "diff": [
-      "Caves of Chaos Adventurer: whenever ~ attacks , exile the top card of your library . if you've completed a dungeon , {+until end of turn ,+} you may play that card [-this turn-] without paying its mana cost . otherwise , {+until end of turn ,+} you may play that card [-this turn-] ."
-    ]
-  },
   "Cerebral Vortex": {
     "reason": "wording",
     "note": "Oracle says \"deals damage to that player equal to the number of cards they've drawn this turn\"; the renderer moves \"to that player\" to the end and says \"that player drew\" for \"they've drawn\". Same recipient and same count, and the draw and the damage are one spell's two instructions.",

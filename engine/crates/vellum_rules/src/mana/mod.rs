@@ -46,6 +46,7 @@ use vellum_card::mana::SymbolCount;
 pub use add::add;
 pub(crate) use add::{
     add_in_any_combination_instruction, add_instruction, add_of_kind_instruction,
+    add_until_end_of_combat_instruction,
     add_of_one_color_instruction, add_product_instruction,
 };
 pub(crate) use changes::Product as ManaProduct;

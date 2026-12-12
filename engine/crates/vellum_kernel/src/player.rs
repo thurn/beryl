@@ -172,9 +172,20 @@ impl<L: Layout> Player<L> {
     }
 
     /// The unspent mana that remembers what it may be spent on, oldest first (see CR 106.6).
+    /// The markers of mana kept until end of combat ([`Player::kept_mana`]) are not among it:
+    /// that mana is in the pool's counts ([`Player::mana`]).
     #[inline]
     pub fn remembered_mana(&self) -> &[RememberedMana<L>] {
-        self.remembered.as_slice()
+        let all = self.remembered.as_slice();
+        &all[..crate::mana_memory::restricted_len(all)]
+    }
+
+    /// One marker per mana of the pool's counts that the player doesn't lose as the steps of
+    /// combat end ([`State::add_kept_mana`]), as firebending adds.
+    #[inline]
+    pub fn kept_mana(&self) -> &[RememberedMana<L>] {
+        let all = self.remembered.as_slice();
+        &all[crate::mana_memory::restricted_len(all)..]
     }
 
     /// The lands the player has played this turn
@@ -345,11 +356,23 @@ impl<L: Layout> State<L> {
     /// Empties every player's mana pool
     /// (see [CR 500.5](https://yawgatog.com/resources/magic-rules/#R5005)): "As a step or phase
     /// ends ... any unspent mana left in a player's mana pool empties."
+    ///
+    /// With `keep_until_end_of_combat`, as a step of combat other than the end of combat step
+    /// ends, each player keeps the mana they don't lose until end of combat
+    /// ([CR 702.189a](https://yawgatog.com/resources/magic-rules/#R702189a)): "Until end of
+    /// combat, you don't lose this mana as steps and phases end." Mana is mana of its kind
+    /// however it was made, so of each kind the pool keeps as much as it has markers of
+    /// ([`Player::kept_mana`]), up to what it holds: a player who spent some of that kind spent
+    /// the mana they were about to lose first.
     #[inline]
-    pub fn empty_mana_pools(&mut self) {
+    pub fn empty_mana_pools(&mut self, keep_until_end_of_combat: bool) {
         for p in self.players.as_mut_slice() {
-            p.mana = ManaPool::default();
-            p.remembered.clear();
+            if keep_until_end_of_combat && !p.remembered.is_empty() {
+                keep_combat_mana(p);
+            } else {
+                p.mana = ManaPool::default();
+                p.remembered.clear();
+            }
         }
     }
 
@@ -446,4 +469,23 @@ impl<L: Layout> State<L> {
         self.flags.derived_dirty = true;
         Ok(())
     }
+}
+
+/// [`State::empty_mana_pools`] of one player's pool that holds entries, keeping the mana kept
+/// until end of combat: of each kind, as many of the markers as the pool holds mana of it, and
+/// that mana.
+#[cold]
+#[inline(never)]
+fn keep_combat_mana<L: Layout>(p: &mut Player<L>) {
+    let mut held = p.mana;
+    let mut kept = ManaPool::<L>::default();
+    p.remembered.retain(|m| {
+        if !m.restriction.until_end_of_combat() || held[m.color].is_zero() {
+            return false;
+        }
+        held[m.color] -= L::Mana::ONE;
+        kept[m.color] += L::Mana::ONE;
+        true
+    });
+    p.mana = kept;
 }

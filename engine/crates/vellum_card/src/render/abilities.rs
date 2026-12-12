@@ -23,6 +23,7 @@ mod cycling;
 mod dies;
 mod encore;
 mod entry;
+mod firebending;
 mod graveyard_returns;
 mod growth;
 mod hideaway;
