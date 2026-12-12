@@ -226,6 +226,11 @@ impl Ctx {
 }
 
 impl Ctx {
+    /// A leveler's level symbol or a station card's station symbol and what it gives.
+    pub(super) fn symbol_paragraph(&mut self, ability: &Ability) -> Option<String> {
+        (self.level_symbol_paragraph(ability)).or_else(|| self.station_symbol_paragraph(ability))
+    }
+
     /// A station symbol and what it gives, as Warmaker Gunship's "6+ | Flying" says: the symbol,
     /// then each keyword and granted ability, a line each (see CR 722.2a). The creature type and P/T it gives are
     /// printed beside the text box, not in it.
