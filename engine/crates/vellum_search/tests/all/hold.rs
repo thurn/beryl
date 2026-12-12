@@ -121,3 +121,25 @@ fn hold_recognizes_the_mirrors_draw_activations() {
         assert!(values.get(card).draws(ability), "{name}, ability {ability}");
     }
 }
+
+/// A sorcery that ends the turn (Day's Undoing) waits for combat while one of our creatures
+/// could attack first, and is cast at once when none could. A creature with defender can't
+/// attack (see CR 702.3b), so Carnivorous Plant beside it holds nothing back, while Grizzly
+/// Bears does.
+#[test]
+fn hold_ends_the_turn_before_combat_only_with_no_attacker() {
+    const PLANT: &[Permanent] = &[
+        ISLAND,
+        ISLAND,
+        ISLAND,
+        Permanent::new(names::CARNIVOROUS_PLANT),
+    ];
+    const BEARS: &[Permanent] = &[ISLAND, ISLAND, ISLAND, Permanent::new(names::GRIZZLY_BEARS)];
+    for (board, play) in [(PLANT, true), (BEARS, false)] {
+        let scenario = Scenario::new("Day's Undoing")
+            .hand(P0, &[names::DAYS_UNDOING])
+            .permanents(P0, board)
+            .at(4, P0, TurnStep::PrecombatMain);
+        check_choice(&scenario, &[], names::DAYS_UNDOING, play);
+    }
+}

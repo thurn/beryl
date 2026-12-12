@@ -23,7 +23,8 @@ impl<L: Layout> Policy<'_, L> {
     }
 
     /// Whether it is our turn before attackers are declared and we control a creature that
-    /// could attack now: untapped, with power, and not summoning sick unless it has haste. A
+    /// could attack now: untapped, with power, without defender ([`Self::defends`]), and not
+    /// summoning sick unless it has haste. A
     /// spell that ends the turn waits until combat is over, for the game "skips straight to
     /// the cleanup step" ([CR 725.1c](https://yawgatog.com/resources/magic-rules/#R7251c))
     /// and the attack never happens. Day's Undoing cast in the first main phase by a player
@@ -50,7 +51,17 @@ impl<L: Layout> Policy<'_, L> {
                 && !o.is_tapped()
                 && power > <L::Pt as vellum_engine::Number>::ZERO
                 && (!o.is_summoning_sick() || keywords.intersects(Keywords::HASTE))
+                && !self.defends(slot)
         })
+    }
+
+    /// Whether the creature in `slot` has defender, so it can't attack
+    /// ([CR 702.3b](https://yawgatog.com/resources/magic-rules/#R7023b)): "A creature with
+    /// defender can't attack." Read only in a game with a card that has or grants defender,
+    /// which sets [`Capability::CombatRequirements`].
+    fn defends(&self, slot: L::Slot) -> bool {
+        self.t.can(Capability::CombatRequirements)
+            && self.obs.derived(slot).keywords.contains(Keywords::DEFENDER)
     }
 
     /// Whether an attacking creature attacks a player, rather than a planeswalker or nothing.
@@ -178,7 +189,7 @@ impl<L: Layout> Policy<'_, L> {
 
     /// The power of our creatures that could connect with `seat`: those attacking it,
     /// `aimed`, and the untapped ones not attacking that could attack safely
-    /// ([`Self::safe_attack`]).
+    /// ([`Self::safe_attack`]) and have no defender ([`Self::defends`]).
     fn reach(&self, seat: Seat, aimed: Option<L::Slot>) -> i64 {
         use vellum_engine::Number as _;
         self.obs
@@ -191,7 +202,7 @@ impl<L: Layout> Policy<'_, L> {
                     || match o.attack_target() {
                         Some(AttackTarget::Player(p)) => p == seat,
                         Some(_) => false,
-                        None => !o.is_tapped() && self.safe_attack(a),
+                        None => !o.is_tapped() && !self.defends(a) && self.safe_attack(a),
                     }
             })
             .map(|&a| {
