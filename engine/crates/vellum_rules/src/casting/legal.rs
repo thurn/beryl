@@ -2,7 +2,7 @@
 //! decision offers. `activation` does the same for activated abilities (CR 602.5), and
 //! `refusal` says why a card the player clicked may not be cast.
 //!
-//! Implements: CR 305.9, CR 702.37a
+//! Implements: CR 305.9
 
 use std::cell::OnceCell;
 
