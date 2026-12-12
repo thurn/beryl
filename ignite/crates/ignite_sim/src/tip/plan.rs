@@ -219,6 +219,7 @@ impl Catalog {
             &scored,
             &budget,
             start.timestamp(),
+            tipround::STALE_S,
         )
         .after
         .into_iter()

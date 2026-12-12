@@ -9,8 +9,9 @@
 //!   again are forced too, and the caller passes them apart.
 //! - The rest are scored by [`gate::plan`] with no threshold: the best within the budget run
 //!   before `master` moves, the others after.
-//! - A check past the budget whose newest result is older than [`STALE_S`] at the round's start
-//!   also runs before `master` moves, oldest first, within a quarter of the budget.
+//! - A check past the budget whose newest result is older than [`super::STALE_S`] at the round's
+//!   start (or [`super::HELD_STALE_S`] while `master` is held back) also runs before `master`
+//!   moves, oldest first, within a quarter of the budget.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -20,7 +21,7 @@ use crate::ids::CheckName;
 use crate::score::BILLIONS_PER_CPU_SECOND;
 use crate::time::Timestamp;
 
-use super::{RoundBudget, STALE_S};
+use super::RoundBudget;
 
 /// One check a round set out to run, as the split sees it.
 #[derive(Clone, Copy, Debug)]
@@ -50,7 +51,8 @@ pub struct Selection {
 /// Splits `to_run` by `budget`, with `scored` the hub's record of the checks (frozen at the start
 /// of the UTC day) over `areas`, the areas the landings since `master` touched. `recheck` are
 /// cached failures being run again, which are forced and counted. `start` is the round's start,
-/// which decides which checks are stale.
+/// which decides which checks are stale: one is stale when its newest result is more than
+/// `stale_s` seconds old ([`super::STALE_S`], or [`super::HELD_STALE_S`] while `master` is held).
 ///
 /// The split is a function of its arguments alone, so two machines, or two rounds at different
 /// loads, split the same checks alike.
@@ -61,6 +63,7 @@ pub fn select(
     scored: &[GateCheck],
     budget: &Budget,
     start: Timestamp,
+    stale_s: f64,
 ) -> Selection {
     select_with(to_run, recheck, areas, scored, budget, start, true)
 }
@@ -136,7 +139,7 @@ pub(super) fn select_with(
         .collect();
     figures.within = count(plan.run.len());
     figures.within_billions = plan.scored_cost;
-    let stale = stale(&plan, &record, budget, start);
+    let stale = stale(&plan, &record, budget, start, stale_s);
     figures.stale = count(stale.len());
     figures.stale_billions = stale.iter().map(|left| left.cost).sum();
     let stale_names: HashSet<&CheckName> = stale.iter().map(|left| &left.check).collect();
@@ -323,7 +326,7 @@ fn portable_cost<'c>(
         .sum()
 }
 
-/// The checks `plan` leaves past the budget whose newest result is older than [`STALE_S`] at
+/// The checks `plan` leaves past the budget whose newest result is older than `stale_s` at
 /// `start`, or that have a record and no result, oldest first and then by name, as many as fit
 /// in a quarter of `budget`. A held check (see [`GateCheck::held`]) stays after `master` moves.
 ///
@@ -336,6 +339,7 @@ fn stale<'p>(
     record: &HashMap<&CheckName, &GateCheck>,
     budget: &Budget,
     start: Timestamp,
+    stale_s: f64,
 ) -> Vec<&'p gate::Left> {
     let mut old: Vec<(Option<Timestamp>, &gate::Left)> = plan
         .after_master()
@@ -345,7 +349,7 @@ fn stale<'p>(
                 && !check.held
                 && check
                     .last_result
-                    .is_none_or(|at| start.seconds_since(at) > STALE_S);
+                    .is_none_or(|at| start.seconds_since(at) > stale_s);
             stale.then_some((check.last_result, left))
         })
         .collect();

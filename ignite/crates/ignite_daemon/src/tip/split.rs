@@ -27,7 +27,7 @@
 //! - When nothing can be scored (the hub or git cannot be read), every check runs before
 //!   `master` moves, as before the budget.
 //! - A check past the budget whose newest result on its platform, at any input hash, is older
-//!   than [`ignite_core::tipround::STALE_S`] at the round's start runs before `master` moves, oldest first, within a
+//!   than [`ignite_core::tipround::STALE_S`] (or `HELD_STALE_S` while `master` is held back) at the round's start runs before `master` moves, oldest first, within a
 //!   quarter of the budget (see `ignite_core::tipround::select`).
 //! - With `repository.green` set, the checks of families declared `builds = true` (the build
 //!   checks, which fail when the code does not compile or type-check) are a group of their own,
@@ -139,7 +139,7 @@ impl TipVerifier {
     /// Keeps the candidate's selection fixed even when its selected verdicts arrive on
     /// different rounds. A racing proposal has to reuse the winning portable decision.
     /// `unlisted` holds the families this round could not list, whose checks it cannot decide.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     pub(super) fn split<'a>(
         &self,
         ctx: &Context,
@@ -149,6 +149,7 @@ impl TipVerifier {
         scope: &Scope<'_>,
         regressions: &HashSet<CheckName>,
         unlisted: &[Unlisted],
+        held: bool,
     ) -> Result<Split<'a>> {
         if scope.catch_up_only() {
             return Ok(Split::unbudgeted(&plan.queued, &plan.recheck));
@@ -198,6 +199,11 @@ impl TipVerifier {
                     regressions,
                     &self.carried,
                     start,
+                    if held {
+                        tipround::HELD_STALE_S
+                    } else {
+                        tipround::STALE_S
+                    },
                 );
             }
             let update = TipSelectionUpdate {
@@ -501,6 +507,7 @@ fn split_by<'a>(
     regressions: &HashSet<CheckName>,
     carried: &HashSet<CheckName>,
     start: Timestamp,
+    stale_s: f64,
 ) -> Split<'a> {
     let runs: Vec<ToRun<'_>> = to_run
         .iter()
@@ -512,7 +519,7 @@ fn split_by<'a>(
         })
         .collect();
     let rechecked: Vec<&CheckName> = recheck.iter().map(|check| &check.check).collect();
-    let selection = tipround::select(&runs, &rechecked, areas, scored, budget, start);
+    let selection = tipround::select(&runs, &rechecked, areas, scored, budget, start, stale_s);
     let (after, within): (Vec<&TipCheck>, Vec<&TipCheck>) = to_run
         .iter()
         .copied()
