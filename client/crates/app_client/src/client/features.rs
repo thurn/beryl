@@ -633,7 +633,7 @@ impl Mounted for BugReport {
                     .set_field(bug_report::DESCRIPTION, FieldState::default());
                 client.requests.push_back(Request::FreezeFrame);
             }
-            bug_report::Request::FocusOptions => client.enter_dialog(),
+            bug_report::Request::FocusOptions => client.reset_menu_focus(),
             bug_report::Request::FocusDescription => {
                 client.features.focus_after_show = Some(bug_report::DESCRIPTION);
             }

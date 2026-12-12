@@ -67,6 +67,12 @@ impl Client {
             return;
         }
         let defaults = self.features.start_form();
+        if self.views == 0
+            && self.screen() == Screen::Game
+            && (handoff.contains_key("start") || handoff.contains_key("menu"))
+        {
+            self.open_destination(Screen::Start);
+        }
         if let Some(form) = handoff.get("start").filter(|form| form.is_object()) {
             self.restore_form(form);
         }

@@ -82,6 +82,26 @@ impl Menu {
         (retrying || route(self.page).is_some()) && self.press.is_none() && self.popup.is_none()
     }
 
+    pub(super) fn path_to(&mut self, page: Page) {
+        self.parents.clear();
+        if matches!(page, Page::DeveloperTools | Page::Tool(_)) {
+            self.parent(Page::Home, Page::About);
+            self.parent(Page::About, Page::DeveloperTools);
+            if let Page::Tool(tool) = page {
+                self.parents.push((
+                    Page::DeveloperTools,
+                    Position {
+                        action: Some(Action::new(Message::Open(tool.screen()))),
+                        ..Position::default()
+                    },
+                ));
+            }
+        } else if page != Page::Home {
+            self.parent(Page::Home, page);
+        }
+        self.page = page;
+    }
+
     fn parent(&mut self, parent: Page, child: Page) {
         self.parents.push((
             parent,
@@ -115,7 +135,7 @@ impl Client {
         handoff: &Map<String, Value>,
         configured: bool,
     ) {
-        if self.menu_page().is_none() {
+        if self.screen() != Screen::Start || self.menu_page().is_none() {
             return;
         }
         let saved = handoff.get("menu");
@@ -146,14 +166,7 @@ impl Client {
         let Some(menu) = self.features.menu.as_mut() else {
             return;
         };
-        menu.parents.clear();
-        if page == Page::DeveloperTools {
-            menu.parent(Page::Home, Page::About);
-            menu.parent(Page::About, page);
-        } else if page != Page::Home {
-            menu.parent(Page::Home, page);
-        }
-        menu.page = page;
+        menu.path_to(page);
         let semantic = saved
             .and_then(|v| v.get("control"))
             .and_then(Value::as_str)

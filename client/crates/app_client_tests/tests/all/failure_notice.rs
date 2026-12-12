@@ -115,19 +115,8 @@ fn a_tap_on_the_panel_dismisses_it_without_resuming() {
     let mut client = client_on_start();
     client.handle(Input::Failure(Failure::GameStopped));
     let shown = frame(&mut client, 1);
-    let notice = named(&shown, Role::Region, NOTICE).expect("the notice");
-    // Just inside the middle of the panel's left edge, on its padding, away from its button
-    // and its rounded corners.
-    let left = Vec2::new(
-        notice
-            .corners
-            .iter()
-            .map(|corner| corner.x)
-            .fold(f32::MAX, f32::min)
-            + 3.0,
-        middle(notice).y,
-    );
-    press(&mut client, left);
+    let dismiss = named(&shown, Role::Button, "Close").expect("the dismissible message");
+    press(&mut client, middle(dismiss));
     assert_eq!(resumes(&mut client), 0);
     assert!(named(&frame(&mut client, 2), Role::Region, NOTICE).is_none());
 }

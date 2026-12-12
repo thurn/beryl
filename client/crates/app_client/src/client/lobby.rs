@@ -23,7 +23,7 @@ impl Client {
         let visible = self.features.screen == Screen::Start
             && matches!(
                 self.menu_page(),
-                None | Some(Page::Multiplayer | Page::TableForm(_))
+                Some(Page::Multiplayer | Page::TableForm(_))
             );
         self.update_lobby(&Message::Entry(EntryMessage::StartVisible(visible)));
     }

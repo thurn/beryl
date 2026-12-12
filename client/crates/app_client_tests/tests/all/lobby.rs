@@ -21,10 +21,13 @@ use vellum_protocol::ipc::decks::{DeckImportReply, DeckImportRequest, SavedDeck}
 use vellum_protocol::ipc::{LobbyChange, LobbyUpdate, TableRefusalReason, TableRefused};
 use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, lobby, table};
 
-/// A client on the Mac in a 1600 by 900 window, on the start screen.
-fn client_on_start() -> Client {
+/// A client on the Mac in a 1600 by 900 window, in Multiplayer.
+fn multiplayer() -> Client {
     let mut client = client_at_launch();
     client.handle(Input::Agents(Vec::new()));
+    press(&mut client, Role::Button, "Multiplayer");
+    assert_eq!(commands(&mut client), [SessionCommand::TableSaved]);
+    client.handle(Input::Reply(Reply::TableSaved(Ok(Vec::new()))));
     client
 }
 
@@ -58,6 +61,9 @@ fn frame(client: &mut Client) -> Frame {
         now.set(now.get() + 1_000_000_000);
         now.get()
     });
+    // The first draw starts the exchange. Its departing controls still
+    // have names but no longer accept input.
+    client.frame(now - 500_000_000);
     client.frame(now).clone()
 }
 
@@ -142,7 +148,7 @@ fn client_with_deck(main: &[(&str, u16)], side: &[(&str, u16)]) -> Client {
             .map(|(name, count)| ((*name).to_owned(), *count))
             .collect()
     };
-    let mut client = client_on_start();
+    let mut client = multiplayer();
     press(&mut client, Role::Button, "Solo table");
     let mut update = lobby(true);
     let view = update.view.as_mut().expect("a lobby with a state");
@@ -167,7 +173,7 @@ fn table_update() -> Input {
 
 #[test]
 fn solo_table_opens_a_lobby_that_loads_the_deck_and_starts_the_table() {
-    let mut client = client_on_start();
+    let mut client = multiplayer();
     press(&mut client, Role::Button, "Solo table");
     assert_eq!(changes(&mut client), vec![LobbyChange::Solo]);
     assert!(has(&frame(&mut client), Role::Region, "lobby"));
@@ -184,6 +190,7 @@ fn solo_table_opens_a_lobby_that_loads_the_deck_and_starts_the_table() {
     assert_eq!(commands(&mut client), vec![SessionCommand::DeckList]);
     client.handle(Input::Reply(Reply::DeckList(Ok(vec![saved("Control")]))));
     press(&mut client, Role::Button, "Control");
+    press(&mut client, Role::Button, "Load deck");
     let [LobbyChange::LoadDeck { main, side }] = &changes(&mut client)[..] else {
         panic!("picking a saved deck did not load it");
     };
@@ -215,7 +222,7 @@ fn solo_table_opens_a_lobby_that_loads_the_deck_and_starts_the_table() {
 
 #[test]
 fn copy_puts_the_full_invite_on_the_clipboard() {
-    let mut client = client_on_start();
+    let mut client = multiplayer();
     press(&mut client, Role::Button, "Host a table");
     paste(&mut client, "table name", "Host");
     press(&mut client, Role::Button, "Host");
@@ -238,7 +245,7 @@ fn copy_puts_the_full_invite_on_the_clipboard() {
 
 #[test]
 fn start_waits_for_a_deck() {
-    let mut client = client_on_start();
+    let mut client = multiplayer();
     press(&mut client, Role::Button, "Solo table");
     client.handle(Input::Lobby(Box::new(lobby(false))));
     changes(&mut client);
@@ -248,10 +255,11 @@ fn start_waits_for_a_deck() {
 
 #[test]
 fn the_assists_turn_on_and_off() {
-    let mut client = client_on_start();
+    let mut client = multiplayer();
     press(&mut client, Role::Button, "Solo table");
     client.handle(Input::Lobby(Box::new(lobby(true))));
     changes(&mut client);
+    press(&mut client, Role::Button, "Assists");
     press(&mut client, Role::Toggle, "Turn upkeep");
     press(&mut client, Role::Toggle, "Combat");
     press(&mut client, Role::Toggle, "Auto Tap");
@@ -270,7 +278,7 @@ fn the_assists_turn_on_and_off() {
 
 #[test]
 fn a_refused_change_says_so_and_leave_goes_back_to_the_start_screen() {
-    let mut client = client_on_start();
+    let mut client = multiplayer();
     press(&mut client, Role::Button, "Solo table");
     client.handle(Input::Lobby(Box::new(lobby(true))));
     client.handle(Input::Reply(Reply::TableLobby(Err(TableRefused {
@@ -280,6 +288,7 @@ fn a_refused_change_says_so_and_leave_goes_back_to_the_start_screen() {
     assert!(reads(&frame(&mut client), "Could not update the lobby."));
 
     press(&mut client, Role::Button, "Leave table");
+    press(&mut client, Role::Button, "Leave table");
     let left = std::iter::from_fn(|| client.next_command())
         .any(|command| command == SessionCommand::TableLeave);
     assert!(left, "'Leave table' did not leave the table");
@@ -288,7 +297,7 @@ fn a_refused_change_says_so_and_leave_goes_back_to_the_start_screen() {
 
 #[test]
 fn a_solo_table_that_does_not_open_says_so_on_the_start_screen() {
-    let mut client = client_on_start();
+    let mut client = multiplayer();
     press(&mut client, Role::Button, "Solo table");
     client.handle(Input::Reply(Reply::TableLobby(Err(TableRefused {
         refused: TableRefusalReason::Invalid,
@@ -305,7 +314,7 @@ fn a_solo_table_that_does_not_open_says_so_on_the_start_screen() {
 
 #[test]
 fn a_pasted_decklist_is_saved_and_loaded_under_its_name() {
-    let mut client = client_on_start();
+    let mut client = multiplayer();
     press(&mut client, Role::Button, "Solo table");
     client.handle(Input::Lobby(Box::new(lobby(false))));
     commands(&mut client);
@@ -334,6 +343,7 @@ fn a_pasted_decklist_is_saved_and_loaded_under_its_name() {
         reason: Msg::literal("The disk is full."),
     }))));
     assert!(reads(&frame(&mut client), "The disk is full."));
+    press(&mut client, Role::Button, "Back");
     press(&mut client, Role::Button, "Import");
     commands(&mut client);
     client.handle(Input::Reply(Reply::DeckImport(Ok(imported("Islands")))));
@@ -353,7 +363,7 @@ fn a_pasted_decklist_is_saved_and_loaded_under_its_name() {
 
 #[test]
 fn the_paste_key_opens_the_paste_field() {
-    let mut client = client_on_start();
+    let mut client = multiplayer();
     press(&mut client, Role::Button, "Solo table");
     client.handle(Input::Lobby(Box::new(lobby(false))));
     let modifiers = Modifiers {
@@ -400,7 +410,7 @@ fn the_sideboard_swap_moves_one_copy_each_way() {
 
 #[test]
 fn play_against_ai_reuses_the_saved_picker_for_each_seat() {
-    let mut client = client_on_start();
+    let mut client = multiplayer();
     press(&mut client, Role::Button, "Play against AI");
     assert_eq!(changes(&mut client), [LobbyChange::Ai]);
     let mut update = lobby(false);
@@ -416,6 +426,7 @@ fn play_against_ai_reuses_the_saved_picker_for_each_seat() {
     assert_eq!(commands(&mut client), [SessionCommand::DeckList]);
     client.handle(Input::Reply(Reply::DeckList(Ok(vec![saved("Opponent")]))));
     press(&mut client, Role::Button, "Opponent");
+    press(&mut client, Role::Button, "Load deck");
     assert_eq!(
         changes(&mut client),
         [LobbyChange::AiDeck {
@@ -427,6 +438,7 @@ fn play_against_ai_reuses_the_saved_picker_for_each_seat() {
     assert_eq!(commands(&mut client), [SessionCommand::DeckList]);
     client.handle(Input::Reply(Reply::DeckList(Ok(vec![saved("Mine")]))));
     press(&mut client, Role::Button, "Mine");
+    press(&mut client, Role::Button, "Load deck");
     assert!(matches!(
         changes(&mut client).as_slice(),
         [LobbyChange::LoadDeck { .. }]
@@ -437,7 +449,7 @@ fn play_against_ai_reuses_the_saved_picker_for_each_seat() {
 fn next_at_an_ai_combat_pause_sends_the_revision_on_screen() {
     use vellum_protocol::protocol::{AiTableView, Answer, TablePhase};
 
-    let mut client = client_on_start();
+    let mut client = multiplayer();
     press(&mut client, Role::Button, "Play against AI");
     commands(&mut client);
     let Input::Update(mut update) = table_update() else {

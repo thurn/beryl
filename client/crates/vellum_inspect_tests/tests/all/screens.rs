@@ -83,10 +83,10 @@ fn the_screens_file_names_a_fixture_for_every_prompt_shape() {
 /// Each screen the screens file marks built shows in its recording: at the moment its `at`
 /// names, the tree printout has the line its `shows` names. A screen marked built that its
 /// recording does not show would count in the parity list without being there.
-/// The start screen lists each saved table, the joined table by both players' names, with
+/// Multiplayer lists each saved table, the joined table by both players' names, with
 /// Resume table beside it, on the desktop and on the phone, which also lists the joined table.
 #[test]
-fn the_start_screen_offers_resume_table_for_saved_tables() {
+fn multiplayer_offers_resume_table_for_saved_tables() {
     for layout in ["desktop", "phone"] {
         for shows in ["text \"Sam · Alex\"", "button \"Resume table\""] {
             let entry = serde_json::json!({

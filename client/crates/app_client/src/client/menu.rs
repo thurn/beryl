@@ -5,8 +5,8 @@
 mod handoff;
 mod input;
 
-use app_screens::screens::Screen;
 use app_screens::screens::start::menu::{BODY, MenuAction, Page};
+use app_screens::screens::{Screen, tools::Tool};
 use game_manual::features::lobby::{self, EntryMessage, Message as LobbyMessage};
 use game_manual::screens::table_entries::EntryMode;
 use glam::Vec2;
@@ -30,6 +30,7 @@ pub(super) struct Menu {
     pub(super) editing_tool: Option<ElementId>,
     parents: Vec<(Page, Position)>,
     arriving: Option<Position>,
+    reset_focus: bool,
     covered: Option<Position>,
     lobby_history: Vec<(lobby::Page, Position)>,
     report: Option<Position>,
@@ -129,7 +130,7 @@ impl Menu {
                     .get(position.index?.min(self.stops.len().saturating_sub(1)))
             })
             .or_else(|| self.stops.iter().find(|stop| stop.area.is_some()))
-            // On read-only detail pages the footer follows Close. On a
+            // A detail page can have only Close and a footer. On a
             // confirmation the first footer action is the safe answer.
             .or_else(|| self.stops.iter().find(|stop| stop.group.is_some()))
             .or_else(|| self.stops.first());
@@ -153,6 +154,71 @@ impl Menu {
 }
 
 impl Client {
+    /// Use the same page and Back path for a direct open, a returning
+    /// session and a visit through the menu. The host can send a game
+    /// before any menu is mounted.
+    pub(super) fn begin_menu(&mut self, page: Page) {
+        if self.mouse().is_none() {
+            self.show_focus();
+        }
+        let mut menu = Menu {
+            editing_tool: None,
+            page,
+            parents: Vec::new(),
+            arriving: Some(Position::default()),
+            reset_focus: false,
+            covered: None,
+            lobby_history: Vec::new(),
+            report: None,
+            popup: None,
+            stops: Vec::new(),
+            press: None,
+            motion: kit_fx::effects::menu::Motion::default(),
+            pointer: None,
+        };
+        menu.path_to(page);
+        self.features.menu = Some(menu);
+    }
+
+    pub(super) fn prepare_menu(&mut self) {
+        if self.features.menu.is_some() {
+            return;
+        }
+        let page = match self.features.screen {
+            Screen::Start if self.game_in_progress() => Page::SinglePlayer,
+            Screen::Start => Page::Home,
+            Screen::Lobby => Page::Multiplayer,
+            Screen::Gallery => Page::Tool(Tool::Stories),
+            Screen::Testing => Page::Tool(Tool::Scenarios),
+            Screen::Game if self.features.sheet == Some(app_screens::screens::Sheet::Analytics) => {
+                Page::SinglePlayer
+            }
+            Screen::Game | Screen::Table => return,
+        };
+        self.begin_menu(page);
+    }
+
+    pub(super) fn open_destination(&mut self, screen: Screen) {
+        let from = self.features.screen;
+        // A replay and a playground example cover their tool. The ordinary
+        // New Game action after a match has no tool to return to.
+        if from == Screen::Game
+            && screen == Screen::Start
+            && let Some(tool) = self.features.tool()
+        {
+            self.features.screen = tool.screen();
+            return;
+        }
+        self.features.screen = screen;
+        match screen {
+            Screen::Start if self.game_in_progress() => self.begin_menu(Page::SinglePlayer),
+            Screen::Start => self.begin_menu(Page::Home),
+            Screen::Gallery => self.begin_menu(Page::Tool(Tool::Stories)),
+            Screen::Testing => self.begin_menu(Page::Tool(Tool::Scenarios)),
+            _ => self.prepare_menu(),
+        }
+    }
+
     /// The start page contributes to the identity of the displayed screen.
     /// A game, table or tool can cover the menu without taking its presentation.
     pub(super) fn menu_page(&self) -> Option<Page> {
@@ -181,11 +247,11 @@ impl Client {
         self.menu_page().map(Location::Start)
     }
 
-    /// A dialog opens on its safe action, even if the old page had focus
-    /// on the last control in its scroll area.
-    pub(super) fn enter_dialog(&mut self) {
+    /// A dialog or a new page of results starts at its first control,
+    /// even if focus was at the end of the previous list.
+    pub(super) fn reset_menu_focus(&mut self) {
         if let Some(menu) = &mut self.features.menu {
-            menu.arriving = Some(Position::default());
+            menu.reset_focus = true;
             menu.press = None;
         }
     }
@@ -202,23 +268,7 @@ impl Client {
                 return false;
             }
             self.features.screen = Screen::Start;
-            if self.mouse().is_none() {
-                self.show_focus();
-            }
-            self.features.menu = Some(Menu {
-                page: Page::Home,
-                editing_tool: None,
-                parents: Vec::new(),
-                arriving: Some(Position::default()),
-                covered: None,
-                lobby_history: Vec::new(),
-                report: None,
-                popup: None,
-                stops: Vec::new(),
-                press: None,
-                motion: kit_fx::effects::menu::Motion::default(),
-                pointer: None,
-            });
+            self.begin_menu(Page::Home);
             return true;
         }
         let Some(parent) = self.menu_page() else {
@@ -344,7 +394,9 @@ impl Client {
                 || element.role == Role::Custom("section")
         });
         let popup = self.layer.menu_open();
-        let entered = if self.features.screen == menu.page.screen() {
+        let entered = if std::mem::take(&mut menu.reset_focus) {
+            Some(Position::default())
+        } else if self.features.screen == menu.page.screen() {
             menu.arriving.take().or_else(|| {
                 if self.features.sheet.is_none() {
                     menu.covered.take()

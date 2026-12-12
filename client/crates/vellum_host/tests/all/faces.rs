@@ -121,9 +121,11 @@ fn open_table_story(client: &mut Client) {
     client.dispatch(&Action::new(app_screens::screens::start::Message::Open(
         Screen::Gallery,
     )));
-    client.dispatch(&Action::new(app_screens::screens::gallery::Message::Open(
-        "story/game_table/zones-and-card-states".to_owned(),
-    )));
+    client.dispatch(&Action::new(
+        app_screens::screens::gallery::Message::Preview(
+            "story/game_table/zones-and-card-states".to_owned(),
+        ),
+    ));
 }
 
 #[test]

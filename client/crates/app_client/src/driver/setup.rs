@@ -7,7 +7,7 @@ use kit_ui::input::{AssetReady, Input as DeviceInput, Size, Tier, Window};
 use vellum_protocol::{card_records::CardRecords, protocol::Side};
 
 use super::{Capture, Client, Config, Cues, DriverError, Page, Recording, Responses, TICK};
-use crate::client::{Input, SessionCommand};
+use crate::client::Input;
 
 impl Page {
     /// The recording at its start, as `seat` sees it in a window of `size` logical points.
@@ -217,13 +217,8 @@ impl Page {
         self.release();
         // After the first views, as the live app sends them once it has resumed a game, so
         // that a recording of a game stays on the game screen and one with no views shows the
-        // start screen. Every recording the web's fixtures share answers `list_agents`. The
-        // saved tables come first, as the live app sends them, so that the start screen's
-        // first frame lists them.
+        // start screen. Saved tables are requested when Multiplayer opens.
         if let Ok(Some(agents)) = self.recording.agents() {
-            if let Ok(saved) = self.responses.answer(&SessionCommand::TableSaved) {
-                self.give(Input::Reply(saved.reply));
-            }
             self.give(Input::Agents(agents));
         }
         for failure in self.recording.failures() {

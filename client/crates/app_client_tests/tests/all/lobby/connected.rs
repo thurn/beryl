@@ -5,17 +5,14 @@ mod decks;
 
 use super::{
     Client, DeviceInput, Input, Key, KeyCode, KeyPhase, LobbyChange, LobbyUpdate, Modifiers,
-    Request, Role, SessionCommand, changes, client_on_start, commands, frame, has, lobby, paste,
-    press, reads, table_update,
+    Request, Role, SessionCommand, changes, commands, frame, has, lobby, multiplayer, paste, press,
+    reads, table_update,
 };
-use app_screens::screens::start::{Message, menu::MenuAction};
 use game_manual::features::lobby::{EntryMessage, Message as Table};
 use kit_ui::element::Action;
 
 fn connected(update: LobbyUpdate) -> Client {
-    let mut client = client_on_start();
-    client.dispatch(&Action::new(Message::Menu(MenuAction::Preview)));
-    choose(&mut client, "Multiplayer");
+    let mut client = multiplayer();
     let entry = if update.view.as_ref().unwrap().ai {
         EntryMessage::Ai
     } else {

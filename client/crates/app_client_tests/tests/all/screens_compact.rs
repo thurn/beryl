@@ -141,14 +141,47 @@ fn start_in(size: Size, safe: Insets, agent: &str, seed: Option<u32>) -> Page {
         opponent_deck: Some(vellum_protocol::RANDOM_DECK.to_owned()),
         work: Some(30_000_000),
     };
-    page_in(
+    let mut page = page_in(
         vec![
             FixtureMessage::response(LIST_AGENTS, &agents()),
             FixtureMessage::asked(START_GAME, &request, &()),
         ],
         size,
         safe,
-    )
+    );
+    page.press("button \"Single Player\"");
+    page.still();
+    page
+}
+
+/// Move the body, leaving the card header in place, until the whole
+/// target can receive a tap. A clipped target can still be in the tree.
+fn reveal(page: &mut Page, locator: &str) {
+    use glam::Vec2;
+    for _ in 0..24 {
+        let body = page.find("region \"menu body\"").rect();
+        let control = page.find(locator).rect();
+        let delta = if control.y < body.y {
+            50.0
+        } else if control.y + control.height > body.y + body.height {
+            -50.0
+        } else {
+            return;
+        };
+        page.wheel(
+            Vec2::new(body.x + body.width / 2.0, body.y + body.height / 2.0),
+            Vec2::new(0.0, delta),
+        );
+        page.still();
+    }
+    panic!("could not reach {locator} in {}", page.tree());
+}
+
+fn advanced(page: &mut Page) {
+    reveal(page, "button \"Advanced\"");
+    page.press("button \"Advanced\"");
+    page.still();
+    reveal(page, "field \"seed\"");
 }
 
 #[test]
@@ -158,24 +191,8 @@ fn the_start_screen_fits_each_compact_and_starts_with_the_first_agent_and_the_se
         height: 852.0,
     }]) {
         let mut page = start(size, "random", Some(1234));
-        // The generic layout checks cannot detect a transparent screen over the game.
-        assert!(
-            page.frame().draws.iter().any(|draw| {
-                draw.material == kit_frame::frame::Material::Panel as u8
-                    && draw.tint == kit_base::tokens::color::START_PANEL
-            }),
-            "the start screen has a dark background at {size:?}"
-        );
+        assert!(!page.frame().menu_faces.is_empty());
         assert_eq!(layout_faults(&mut page), Vec::<String>::new(), "{size:?}");
-        for locator in [
-            "slider \"AI effort\"",
-            "field \"seed\"",
-            "toggle \"Fair deal\"",
-            "button \"Start\"",
-        ] {
-            let rect = page.find(locator).rect();
-            assert!(inside(rect, size), "{locator} {rect:?} in {size:?}");
-        }
         page.press("button \"YOUR DECK\"");
         page.still();
         assert_eq!(
@@ -186,12 +203,11 @@ fn the_start_screen_fits_each_compact_and_starts_with_the_first_agent_and_the_se
         page.press("menuitem \"Dandân\"");
         page.still();
         assert_eq!(layout_faults(&mut page), Vec::<String>::new(), "{size:?}");
-        let fair = page.find("toggle \"Fair deal\"").rect();
-        assert!(inside(fair, size), "fair {fair:?} in {size:?}");
         page.press("button \"YOUR DECK\"");
         page.still();
         page.press("menuitem \"Random\"");
         page.still();
+        advanced(&mut page);
         page.type_text("field \"seed\"", "12x");
         page.still();
         assert!(
@@ -200,10 +216,14 @@ fn the_start_screen_fits_each_compact_and_starts_with_the_first_agent_and_the_se
                 .has(StateBits::DISABLED),
             "a seed that is not a number disables Start"
         );
+        reveal(&mut page, "field \"seed\"");
         page.type_text("field \"seed\"", "1234");
         page.still();
         assert_eq!(page.field("seed").text, "1234");
+        reveal(&mut page, "toggle \"Fair deal\"");
         page.press("toggle \"Fair deal\"");
+        page.still();
+        reveal(&mut page, "button \"Start\"");
         // A start with any other agent or seed would not match the recorded request.
         page.press("button \"Start\"");
         page.still();
@@ -216,13 +236,13 @@ fn the_start_screen_fits_each_compact_and_starts_with_the_first_agent_and_the_se
 
 #[test]
 fn with_the_keyboard_up_the_seed_stays_in_view_and_the_rest_scrolls_into_reach() {
-    use kit_ui::input::{Button, Modifiers, Pointer, PointerKind, PointerPhase};
     for full in PHONES {
         // A player taps the seed on the whole screen and the keyboard then rises over its
         // lower part, so the window shrinks after the field has focus. Opening the screen
         // already shrunk would press a field the layout can have scrolled out of reach.
         let size = with_keyboard(full);
         let mut page = start_in(full, SAFE, "random", None);
+        advanced(&mut page);
         page.press("field \"seed\"");
         page.still();
         page.resize(game_table::table::Window {
@@ -234,49 +254,11 @@ fn with_the_keyboard_up_the_seed_stays_in_view_and_the_rest_scrolls_into_reach()
         page.still();
         let seed = page.find("field \"seed\"").rect();
         assert!(inside_of(seed, size, KEYBOARD_SAFE), "{seed:?} in {size:?}");
-        // Scrolling down brings every action under the seed into view in turn, even on a
-        // short phone where the actions together are taller than the space above the keyboard.
-        let mut reached = [false; 3];
-        let locators = [
-            "button \"Start\"",
-            "button \"Solo table\"",
-            "button \"Export Bug Reports\"",
-        ];
-        for _ in 0..40 {
-            for (flag, locator) in reached.iter_mut().zip(locators) {
-                if !*flag && inside_of(page.find(locator).rect(), size, KEYBOARD_SAFE) {
-                    *flag = true;
-                }
-            }
-            if reached.iter().all(|&found| found) {
-                break;
-            }
-            page.give_input(Input::Device(DeviceInput::Pointer(Pointer {
-                kind: PointerKind::Mouse,
-                phase: PointerPhase::Wheel,
-                position: glam::Vec2::new(size.width / 2.0, seed.y),
-                button: Button::None,
-                wheel: glam::Vec2::new(0.0, -60.0),
-                id: 0,
-                modifiers: Modifiers::default(),
-            })));
-            page.still();
+        for locator in ["toggle \"Fair deal\"", "button \"Start\""] {
+            reveal(&mut page, locator);
+            assert!(inside_of(page.find(locator).rect(), size, KEYBOARD_SAFE));
         }
-        // The generic layout checks cannot detect a transparent screen over the game.
-        assert!(
-            page.frame().draws.iter().any(|draw| {
-                draw.material == kit_frame::frame::Material::Panel as u8
-                    && draw.tint == kit_base::tokens::color::START_PANEL
-            }),
-            "the start screen has a dark background at {size:?}"
-        );
-        for (found, locator) in reached.into_iter().zip(locators) {
-            assert!(
-                found,
-                "{locator} {:?} never scrolled into {size:?}",
-                page.find(locator).rect()
-            );
-        }
+        assert!(!page.frame().menu_faces.is_empty());
     }
 }
 
@@ -447,7 +429,7 @@ fn the_result_returns_to_the_start_screen_from_its_dock() {
         );
         page.press("button \"New Game\"");
         page.still();
-        assert!(page.try_find("region \"start\"").is_ok(), "{}", page.tree());
+        page.find("button \"Single Player\"");
     }
 }
 

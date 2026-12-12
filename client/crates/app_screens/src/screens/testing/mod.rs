@@ -32,6 +32,7 @@ pub struct State {
     no_match: bool,
     seat: Side,
     filter: String,
+    offset: usize,
     /// What the card field holds.
     card: String,
     /// The card the session found for what the card field holds, if any.
@@ -50,6 +51,7 @@ impl Default for State {
             no_match: false,
             seat: Side::YOU,
             filter: String::new(),
+            offset: 0,
             card: String::new(),
             found: None,
             examples: None,
@@ -69,6 +71,7 @@ pub enum Message {
     },
     Seat(Side),
     Filter(String),
+    Offset(usize),
     /// The card field changed.
     Card(String),
     /// The session's closest card for what the card field held.
@@ -85,6 +88,7 @@ pub enum Message {
 }
 
 pub enum Request {
+    PageChanged,
     Details,
     Replay {
         name: String,
@@ -126,7 +130,12 @@ impl Feature for TestingScreen {
         context: &mut Context<'_, Self::Command, Request>,
     ) -> bool {
         match message {
-            Message::Recordings(names) => state.recordings.clone_from(names),
+            Message::Recordings(names) => {
+                if *names != state.recordings {
+                    state.recordings.clone_from(names);
+                    state.offset = 0;
+                }
+            }
             Message::Select(name) => {
                 if !state.recordings.contains(name) {
                     return false;
@@ -151,7 +160,17 @@ impl Feature for TestingScreen {
                 return false;
             }
             Message::Seat(seat) => state.seat = *seat,
-            Message::Filter(text) => state.filter.clone_from(text),
+            Message::Filter(text) => {
+                state.filter.clone_from(text);
+                state.offset = 0;
+            }
+            Message::Offset(offset) => {
+                if *offset >= state.recordings.len() {
+                    return false;
+                }
+                state.offset = *offset;
+                context.request(Request::PageChanged);
+            }
             Message::Card(text) => {
                 state.card.clone_from(text);
                 state.found = None;

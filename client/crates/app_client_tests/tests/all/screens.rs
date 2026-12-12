@@ -1,19 +1,17 @@
 //! The start screen, driven through the `Page` test driver: choosing an opponent, starting a
 //! game, conceding a game in progress first, and the screen's place at startup.
 
-use std::sync::Arc;
 use vellum_messages::Msg;
 
 use app_client::command::{Reply, Request};
-use app_client::driver::{Duration, OPEN, Page, Recording};
+use app_client::driver::{OPEN, Page, Recording};
 use app_client::{Client, Config};
 use app_client::{Failure, Input};
 use app_screens::screens::Screen;
-use kit_base::data::Data;
 use kit_frame::frame::StateBits;
 use kit_probe::agent::{self, Rule, TreeOptions};
 use kit_ui::input::Input as DeviceInput;
-use kit_ui::input::{Insets, Size, Window};
+use kit_ui::input::{Insets, Size};
 use vellum_protocol::ipc::{
     CONCEDE, ConcedeRequest, FixtureMessage, LIST_AGENTS, START_GAME, TABLE_HOST,
     TABLE_LOBBY_COMMAND, TableHostReply, TableHostRequest, TableHostSettings, TableLink,
@@ -22,6 +20,7 @@ use vellum_protocol::protocol::{LossReason, OutcomeView, Side, Status};
 use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 use vellum_protocol::{AgentView, SessionError, SessionId, StartRequest};
 
+mod gallery;
 mod solo;
 
 const START: &str = "button \"Start\"";
@@ -87,9 +86,28 @@ fn page_at(messages: Vec<FixtureMessage>, size: Size) -> Page {
     page
 }
 
+fn setup(messages: Vec<FixtureMessage>) -> Page {
+    let mut page = page(messages);
+    open_setup(&mut page);
+    page
+}
+
+fn open_setup(page: &mut Page) {
+    page.press("button \"Single Player\"");
+    page.still();
+    page.press("button \"Advanced\"");
+    page.still();
+}
+
+fn open_tools(page: &mut Page) {
+    page.press("button \"About\"");
+    page.still();
+    page.press("button \"Developer Tools\"");
+    page.still();
+}
+
 /// How many answers to commands the client has been given so far.
 fn replies(page: &Page) -> usize {
-    // The start screen asks for the saved tables itself whenever it opens.
     (page.inputs().iter())
         .filter(
             |input| matches!(input, Input::Reply(reply) if !matches!(reply, Reply::TableSaved(_))),
@@ -114,13 +132,13 @@ fn pressing_start_plays_the_first_agent_at_the_effort_the_slider_sets() {
         work: Some(20_000_000),
         ..request("random")
     };
-    let mut page = page(vec![
+    let mut page = setup(vec![
         FixtureMessage::response(LIST_AGENTS, &agents()),
         FixtureMessage::asked(START_GAME, &at_20m, &()),
     ]);
     assert!(
-        page.find(START).states().has(StateBits::PRIMARY),
-        "the tree marks Start as the button the screen expects"
+        !page.find(START).states().has(StateBits::DISABLED),
+        "a fresh setup can start immediately"
     );
     assert!(
         page.try_find("toggle \"GREEDY\"").is_err(),
@@ -153,18 +171,21 @@ fn choosing_the_shared_deck_sends_its_key_and_keeps_the_fair_deal() {
         fair: true,
         ..request("random")
     };
-    let mut page = page(vec![
+    let mut page = setup(vec![
         FixtureMessage::response(LIST_AGENTS, &agents()),
         FixtureMessage::asked(START_GAME, &dandan, &()),
     ]);
-    page.find("text \"Random vs. Random\"");
+    assert_eq!(page.client_mut().handoff()["start"]["deck"], "random");
     assert!(
         page.find("toggle \"Fair deal\"")
             .states()
             .has(StateBits::SELECTED)
     );
     pick(&mut page, OWN_DECK, "Dandân");
-    page.find("text \"Dandân · shared deck\"");
+    assert_eq!(
+        page.client_mut().handoff()["start"]["deck"],
+        "forgetful-fish"
+    );
     assert!(
         page.try_find(OPPONENT_DECK).is_err(),
         "a shared deck has no opponent's deck: {}",
@@ -191,7 +212,7 @@ fn a_commander_game_sends_its_format_deck_and_opponent_count() {
         fair: true,
         ..request("random")
     };
-    let mut page = page(vec![
+    let mut page = setup(vec![
         FixtureMessage::response(LIST_AGENTS, &agents()),
         FixtureMessage::asked(START_GAME, &expected, &()),
     ]);
@@ -204,7 +225,10 @@ fn a_commander_game_sends_its_format_deck_and_opponent_count() {
         page.tree()
     );
     pick(&mut page, OWN_DECK, "Urza");
-    page.find("text \"Urza · Commander\"");
+    assert_eq!(
+        page.client_mut().handoff()["start"]["commander"],
+        "commander-urza"
+    );
     page.press(START);
     page.still();
     // A request with any other format, deck or count would not match the recording.
@@ -221,7 +245,7 @@ fn each_player_can_play_a_deck_of_their_own_or_a_random_one() {
         fair: true,
         ..request("random")
     };
-    let mut page = page(vec![
+    let mut page = setup(vec![
         FixtureMessage::response(LIST_AGENTS, &agents()),
         FixtureMessage::asked(START_GAME, &expected, &()),
     ]);
@@ -250,7 +274,10 @@ fn each_player_can_play_a_deck_of_their_own_or_a_random_one() {
     );
     pick(&mut page, OPPONENT_DECK, "Dimir Hogaak");
     pick(&mut page, OWN_DECK, "Random");
-    page.find("text \"Random vs. Dimir Hogaak\"");
+    assert_eq!(
+        page.client_mut().handoff()["start"]["opponentDeck"],
+        "dimir-hogaak"
+    );
     page.press(START);
     page.still();
     // A request with any other decks would not match the recording.
@@ -272,7 +299,7 @@ fn fresh_games_default_to_fair_and_can_opt_out_for_either_deck() {
                 fair,
                 ..request("random")
             };
-            let mut page = page(vec![
+            let mut page = setup(vec![
                 FixtureMessage::response(LIST_AGENTS, &agents()),
                 FixtureMessage::asked(START_GAME, &expected, &()),
             ]);
@@ -324,7 +351,10 @@ fn the_host_form_defaults_to_internet_and_can_send_a_local_request() {
             ),
             FixtureMessage::response(TABLE_LOBBY_COMMAND, &()),
         ]);
+        page.press("button \"Multiplayer\"");
+        page.still();
         page.press("button \"Host a table\"");
+        page.still();
         page.type_text("field \"table name\"", "Host");
         page.check();
         let local = "toggle \"Local only\"";
@@ -352,10 +382,6 @@ fn with_a_game_in_progress_the_start_button_concedes_it_first() {
     update.view.status = Status::Thinking;
     let mut page = page(vec![
         FixtureMessage::response(LIST_AGENTS, &agents()),
-        FixtureMessage::Event {
-            event: OPEN.to_owned(),
-            payload: "start".into(),
-        },
         FixtureMessage::game_update(&update),
         FixtureMessage::asked(
             CONCEDE,
@@ -366,6 +392,12 @@ fn with_a_game_in_progress_the_start_button_concedes_it_first() {
         ),
         FixtureMessage::asked(START_GAME, &request("random"), &()),
     ]);
+    page.client_mut().dispatch(&kit_ui::element::Action::new(
+        app_screens::screens::start::Message::Open(Screen::Start),
+    ));
+    page.still();
+    page.press("button \"Advanced\"");
+    page.still();
     page.find("button \"Return to Game\"");
     page.press("toggle \"Fair deal\"");
     page.press("button \"New Game\"");
@@ -407,6 +439,8 @@ fn a_fair_start_keeps_the_start_screen_until_the_new_game_sends_a_view() {
     ]);
     page.press("button \"New Game\"");
     page.still();
+    page.press("button \"Single Player\"");
+    page.still();
     page.press(START);
     page.still();
     assert_eq!(replies(&page), 1, "the start was sent and answered");
@@ -441,7 +475,7 @@ fn a_refused_start_brings_back_the_start_screen_with_a_notice() {
     // forever: the refusal was only journaled, and the start screen waited for a view that
     // never came. A start without a fair deal had already moved to the game screen.
     for fair in [true, false] {
-        let mut page = page(vec![
+        let mut page = setup(vec![
             FixtureMessage::response(LIST_AGENTS, &agents()),
             FixtureMessage::asked(
                 START_GAME,
@@ -486,7 +520,7 @@ fn a_refused_start_brings_back_the_start_screen_with_a_notice() {
 fn a_start_that_stops_the_session_brings_back_the_start_screen() {
     // The session thread panicked while it judged the fair deal of the Lands deck. It caught the
     // panic and said the game stopped, but the start button still said "Dealing…" for good.
-    let mut page = page(vec![
+    let mut page = setup(vec![
         FixtureMessage::response(LIST_AGENTS, &agents()),
         FixtureMessage::asked(
             START_GAME,
@@ -510,6 +544,7 @@ fn a_start_that_stops_the_session_brings_back_the_start_screen() {
 #[test]
 fn a_seed_that_is_not_a_number_disables_start() {
     let mut page = no_game("random");
+    open_setup(&mut page);
     page.type_text("field \"seed\"", "abc");
     page.still();
     assert!(page.find(START).states().has(StateBits::DISABLED));
@@ -518,6 +553,7 @@ fn a_seed_that_is_not_a_number_disables_start() {
 #[test]
 fn the_export_button_asks_the_host_to_export_bug_reports() {
     let mut page = no_game("random");
+    open_tools(&mut page);
     while page.next_request().is_some() {}
     page.press("button \"Export Bug Reports\"");
     let requests: Vec<Request> = std::iter::from_fn(|| page.next_request()).collect();
@@ -529,7 +565,7 @@ fn the_new_game_screen_lists_no_sent_bug_reports() {
     // Players asked for the "Sent <time> · ID <id>" receipt lines under Export Bug Reports to go.
     // The report's capture holds no replayable moment, so this builds the same screen.
     let mut page = no_game("random");
-    page.still();
+    open_tools(&mut page);
     page.find("button \"Export Bug Reports\"");
     assert!(!page.tree().contains("Sent 20"), "{}", page.tree());
 }
@@ -559,196 +595,47 @@ fn the_first_view_after_the_agents_shows_the_game() {
     assert!(!screen(&mut client).contains("region \"start\""));
 }
 
+// A single frame cannot tell whether Confirm also triggered the old
+// start binding or whether the host received a table directory request.
+#[test]
+fn the_first_confirm_after_launch_only_opens_setup() {
+    let mut page = no_game("random");
+    assert_eq!(
+        page.client_mut().handoff()["menu"]["control"],
+        "single-player"
+    );
+    assert!(page.try_find(START).is_err());
+    page.key(kit_ui::input::KeyCode::Enter);
+    page.still();
+    page.find(START);
+    assert!(page.try_find("field \"seed\"").is_err());
+    assert_eq!(
+        page.client_mut().handoff()["menu"]["route"],
+        "single-player"
+    );
+    assert_eq!(replies(&page), 0);
+    assert!(
+        !page
+            .inputs()
+            .iter()
+            .any(|input| matches!(input, Input::Reply(Reply::TableSaved(_))))
+    );
+    page.key(kit_ui::input::KeyCode::Escape);
+    page.still();
+    assert_eq!(page.client_mut().handoff()["menu"]["route"], "home");
+}
+
 #[test]
 fn the_start_screen_passes_the_checks_at_1440_by_900() {
     let mut page = no_game("random");
     page.check();
 }
 
-fn gallery(data: Arc<Data>, size: Size) -> Page {
-    Page::in_window(
-        data,
-        Recording(vec![FixtureMessage::Event {
-            event: OPEN.to_owned(),
-            payload: "gallery".into(),
-        }])
-        .into(),
-        Side::YOU,
-        Window {
-            size,
-            ..Window::default()
-        },
-    )
-    .unwrap()
-}
-
-// The generic checks cannot assert the empty-state text or that Back actually works.
 #[test]
-fn empty_gallery_shows_the_message_and_back_works() {
-    for size in [
-        Size {
-            width: 1440.0,
-            height: 900.0,
-        },
-        Size {
-            width: 393.0,
-            height: 759.0,
-        },
-    ] {
-        let mut page = gallery(crate::test_data::data(), size).with_stories(Arc::from([]));
-        if size.width < 500.0 {
-            page = page.with_safe_area(Insets {
-                top: 44.0,
-                bottom: 34.0,
-                ..Insets::default()
-            });
-        }
-        page.still();
-        page.find("text \"No stories available\"");
-        page.check();
-        page.press("button \"Back\"");
-        page.still();
-        page.find("region \"start\"");
-    }
-}
-
-#[test]
-fn compact_profiles_can_arrange_the_gallery_differently_in_the_same_window() {
-    let data = crate::test_data::data();
-    let size = Size {
-        width: 759.0,
-        height: 393.0,
-    };
-    let mut stacked = (*data).clone();
-    stacked.profiles = data.profiles.selecting("phone").unwrap();
-    let mut page = gallery(Arc::new(stacked), size);
-    page.still();
-    let catalog = page.find("list \"Stories\"").rect();
-    let preview = page.find("region \"Story preview\"").rect();
-    assert!(catalog.y + catalog.height <= preview.y);
-
-    let mut wide = (*data).clone();
-    let (name, _) = game_table::profiles::landscape::SOURCE;
-    wide.profiles = wide.profiles.selecting(name).unwrap();
-    page.give_input(Input::Data(Arc::new(wide)));
-    page.still();
-    let catalog = page.find("list \"Stories\"").rect();
-    let preview = page.find("region \"Story preview\"").rect();
-    assert!(catalog.x + catalog.width <= preview.x);
-}
-
-#[test]
-fn the_gallery_plays_stories_in_their_authored_window() {
-    use app_client::stories::Source;
-
-    let size = Size {
-        width: 1440.0,
-        height: 900.0,
-    };
-    let mut page = gallery(crate::test_data::data(), size).with_stories(
-        [
-            Source::new("story/kit_ui/example", "story element 200x200 desktop\nbutton \"Sample\" #1 25,25 120x50 | widget=button\n"),
-            Source::new("story/kit_fx/sample", "story effect 393x759 phone\neffect glow 48,90 110x140\n"),
-        ]
-        .into(),
-    );
-    page.still();
-    page.find("list \"Stories\"");
-    page.find("region \"Story preview\"");
-    page.press("button \"story/kit_ui/example\"");
-    let inset = page.frame().inset.as_ref().expect("the selected story");
-    assert_eq!(
-        inset.size,
-        Size {
-            width: 200.0,
-            height: 200.0
-        }
-    );
-    assert!(
-        agent::tree(&inset.frame, &TreeOptions::default())
-            .unwrap()
-            .contains("button \"Sample\"")
-    );
-    page.find("text \"desktop · 200 × 200\"");
-
-    page.press("button \"story/kit_fx/sample\"");
-    let start = page.frame().inset.as_ref().unwrap().frame.draws.clone();
-    page.step(Duration(180_000_000));
-    let later = &page.frame().inset.as_ref().unwrap().frame.draws;
-    assert_ne!(&start, later);
-    page.find("text \"phone · 393 × 759\"");
-    page.find("button \"Replay\"");
-
-    page.press("button \"Back\"");
-    page.still();
-    assert!(page.try_find("region \"Story preview\"").is_err());
-    assert!(page.frame().inset.as_ref().unwrap().viewport.width <= 0.0);
-}
-
-#[test]
-fn opening_the_gallery_from_start_turns_off_music() {
-    let mut page = no_game("random");
-    assert!(
-        std::iter::from_fn(|| page.next_request())
-            .any(|r| r == Request::Music(Some(app_screens::screens::Music::Menu)))
-    );
-
-    page.chord("G");
-    page.still();
-
-    page.find("region \"gallery\"");
-    assert!(std::iter::from_fn(|| page.next_request()).any(|r| r == Request::Music(None)));
-}
-
-/// Runs `body` on a thread with the 1 MB stack an iPhone gives its main thread, where the iOS
-/// host builds the client and draws every frame. The desktop's 8 MB main thread and the
-/// simulator's hide a client that overflows it.
-fn on_one_megabyte_stack(body: impl FnOnce() + Send + 'static) {
-    std::thread::Builder::new()
-        .stack_size(1 << 20)
-        .spawn(body)
-        .unwrap()
-        .join()
-        .expect("the client fits an iPhone main thread's stack");
-}
-
-/// On an iPhone the app crashed as it started: listing the stories made the hidden gallery build
-/// its first story, and with the client built on the same stack that overflowed it. The story
-/// waits until the gallery is shown, and both fit in 1 MB.
-#[test]
-fn the_gallery_builds_its_story_only_when_shown_within_a_small_stack() {
-    on_one_megabyte_stack(|| {
-        let size = Size {
-            width: 393.0,
-            height: 852.0,
-        };
-        let mut start = Page::in_window(
-            crate::test_data::data(),
-            Recording(Vec::new()).into(),
-            Side::YOU,
-            Window {
-                size,
-                ..Window::default()
-            },
-        )
-        .unwrap()
-        .with_stories(app_client::stories::embedded());
-        start.still();
-        assert!(start.frame().inset.is_none());
-
-        let mut page =
-            gallery(crate::test_data::data(), size).with_stories(app_client::stories::embedded());
-        page.still();
-        page.find("region \"Story preview\"");
-        assert!(page.frame().inset.is_some());
-    });
-}
-
-#[test]
-fn the_menu_preview_restores_nested_openers_and_keeps_the_form_draft() {
+fn the_menu_restores_nested_openers_and_keeps_the_form_draft() {
     use kit_ui::input::Nav;
 
-    let mut page = solo::home(Vec::new());
+    let mut page = no_game("random");
     for name in ["Single Player", "Multiplayer", "Settings", "About"] {
         page.find(&format!("button \"{name}\""));
     }
@@ -779,7 +666,7 @@ fn the_menu_preview_restores_nested_openers_and_keeps_the_form_draft() {
 }
 
 #[test]
-fn a_saved_game_before_the_agents_replaces_a_preview() {
+fn a_saved_game_before_the_agents_replaces_a_menu_open() {
     let mut view = ViewBuilder::sample();
     view.script(ScriptBuilder::reset().build());
     let mut update = view.update();
@@ -788,7 +675,7 @@ fn a_saved_game_before_the_agents_replaces_a_preview() {
         FixtureMessage::response(LIST_AGENTS, &agents()),
         FixtureMessage::Event {
             event: OPEN.to_owned(),
-            payload: "amethyst".into(),
+            payload: "start".into(),
         },
         FixtureMessage::game_update(&update),
     ]);

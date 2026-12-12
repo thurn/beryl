@@ -56,7 +56,10 @@ fn a_fresh_client_given_the_handoff_hands_off_the_same_form_screen_and_focus() {
     });
     let first = handed(client(), &set);
     let handoff = first.handoff();
-    assert_eq!(handoff, set, "the client hands off what it was set to");
+    for key in ["start", "screen", "focus"] {
+        assert_eq!(handoff[key], set[key], "{key}");
+    }
+    assert_eq!(handoff["menu"]["control"], "seed");
     assert_eq!(
         first.field("seed").text,
         "1234",

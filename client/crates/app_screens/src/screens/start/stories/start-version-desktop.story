@@ -3,9 +3,8 @@ feature start
 replay
 placeholder-faces
 
-// The start screen of the new version of the library showing its own version number, with the
-// form the previous version handed over: "v123, clear of the sound button" in the bottom right corner.
-message {"kind":"event","event":"vellum-client-handoff","payload":{"screen":"start","start":{"deck":"forgetful-fish","effort":40,"fair":false,"seed":"1234"},"focus":"seed"}}
+// The installed version remains available in About.
+message {"kind":"event","event":"vellum-client-handoff","payload":{"screen":"start","menu":{"route":"about"}}}
 message {"kind":"event","event":"vellum-client-update","payload":{"version":123}}
 message {"kind":"response","command":"list_agents","value":[{"description":{"id":"agent-pimc72-hidden-30m-anchor-description"},"name":"pimc72-hidden-30m-anchor","title":{"id":"agent-pimc72-hidden-30m-anchor-title"}}]}
 message {"kind":"event","event":"vellum-client-open","payload":"start"}

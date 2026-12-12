@@ -471,7 +471,7 @@ fn concede_is_absent_on_the_start_screen() {
     )));
     client.dispatch(&Action::new(SettingsMessage::Open));
     let names = controls(&mut client);
-    assert!(names.contains(&"Gameplay".to_owned()));
+    assert!(names.contains(&"Auto Tap".to_owned()), "{names:?}");
     assert!(!names.contains(&"Concede".to_owned()), "{names:?}");
 }
 

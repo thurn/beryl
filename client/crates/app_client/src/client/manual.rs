@@ -507,6 +507,9 @@ impl Client {
         self.features.table_connected = false;
         self.commands.push_back(SessionCommand::TableLeave);
         self.features.screen = Screen::Start;
+        if self.menu_page() != Some(app_screens::screens::start::menu::Page::Multiplayer) {
+            self.begin_menu(app_screens::screens::start::menu::Page::Multiplayer);
+        }
         self.change_sheet(None);
         self.show_screen();
     }

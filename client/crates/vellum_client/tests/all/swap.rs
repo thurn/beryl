@@ -137,15 +137,21 @@ pub(super) fn connected_table_update() -> Input {
     }))
 }
 
-fn key_down(code: KeyCode, command: bool) -> Input {
-    Input::Device(DeviceInput::Key(Key {
-        code,
-        phase: KeyPhase::Down,
-        modifiers: Modifiers {
-            command,
-            ..Modifiers::default()
-        },
-    }))
+fn key(client: &mut Client, watch: &mut SwapWatch, code: KeyCode, command: bool) {
+    for phase in [KeyPhase::Down, KeyPhase::Up] {
+        give(
+            client,
+            watch,
+            Input::Device(DeviceInput::Key(Key {
+                code,
+                phase,
+                modifiers: Modifiers {
+                    command,
+                    ..Modifiers::default()
+                },
+            })),
+        );
+    }
 }
 
 fn click(client: &mut Client, watch: &mut SwapWatch, clock: u64, role: Role, name: &str) {
@@ -187,7 +193,7 @@ fn no_swap_while_game_in_progress_or_sheet_open_or_table_connected() {
     let fake = FakeUpdater::with_ready("new-sha");
     let mut watch = SwapWatch::new(Box::new(fake), "old-sha", None);
     let mut client = client_on_start();
-    give(&mut client, &mut watch, key_down(KeyCode::B, true));
+    key(&mut client, &mut watch, KeyCode::B, true);
     assert_eq!(step(&mut client, &mut watch, 0), None);
     assert!(client.sheet_open());
     assert_eq!(watch.wake(), Wake::Never);
@@ -215,13 +221,13 @@ fn swaps_once_as_soon_as_the_start_screen_is_safe() {
     let fake = FakeUpdater::with_ready("new-sha");
     let mut watch = SwapWatch::new(Box::new(fake), "old-sha", None);
     let mut client = client_on_start();
-    give(&mut client, &mut watch, key_down(KeyCode::B, true));
+    key(&mut client, &mut watch, KeyCode::B, true);
     assert_eq!(step(&mut client, &mut watch, 0), None);
     assert!(client.sheet_open());
 
     // The sheet closing makes the start screen safe: the swap is asked for in that frame, with
     // no wait for the player to stop pressing keys.
-    give(&mut client, &mut watch, key_down(KeyCode::Escape, false));
+    key(&mut client, &mut watch, KeyCode::Escape, false);
     assert_eq!(
         step(&mut client, &mut watch, SEC),
         Some(Request::SwapLibrary("new-sha".to_owned()))
@@ -394,7 +400,7 @@ fn an_update_waits_for_the_player_to_leave_the_seed_editor() {
     }));
     assert_eq!(step(&mut client, &mut watch, 0), None);
     assert_eq!(step(&mut client, &mut watch, IDLE_INTERVAL_NS), None);
-    give(&mut client, &mut watch, key_down(KeyCode::Tab, false));
+    key(&mut client, &mut watch, KeyCode::Tab, false);
     assert_eq!(
         step(&mut client, &mut watch, IDLE_INTERVAL_NS + SEC),
         Some(Request::SwapLibrary("new-sha".to_owned()))

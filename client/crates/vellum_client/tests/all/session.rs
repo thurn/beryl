@@ -377,12 +377,9 @@ fn the_live_session_saves_a_pasted_decklist_and_lists_it() {
         },
         Inbox::new(sender, || true),
     );
-    // The session sends the saved tables unasked when it begins, before any command's reply.
     let reply = |inbox: &Receiver<Input>| loop {
-        match inbox.recv().expect("the session thread answers") {
-            Input::Reply(Reply::TableSaved(_)) => {}
-            Input::Reply(reply) => break reply,
-            _ => {}
+        if let Input::Reply(reply) = inbox.recv().expect("the session thread answers") {
+            break reply;
         }
     };
     commands.send(SessionCommand::DeckImport(DeckImportRequest {
@@ -867,11 +864,13 @@ fn launch_moves_bad_save_aside_notifies_and_resumes_older_game() {
         client.handle(input);
     }
     let frame = client.frame(2_000_000_000);
+    assert!(!frame.menu_faces.is_empty());
     assert!(
         frame
             .resolved
             .iter()
-            .any(|element| frame.name(element.name) == "start panel")
+            .any(|element| element.role == Role::Button
+                && frame.name(element.name) == "Single Player")
     );
     assert!(frame.resolved.iter().any(
         |element| element.role == Role::Region && frame.name(element.name) == "failure notice"

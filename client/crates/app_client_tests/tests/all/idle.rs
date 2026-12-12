@@ -60,15 +60,17 @@ fn table_update(link: LinkState) -> GameUpdate {
     }
 }
 
-fn key_down(code: KeyCode, command: bool) -> Input {
-    Input::Device(DeviceInput::Key(Key {
-        code,
-        phase: KeyPhase::Down,
-        modifiers: Modifiers {
-            command,
-            ..Modifiers::default()
-        },
-    }))
+fn key(client: &mut Client, code: KeyCode, command: bool) {
+    for phase in [KeyPhase::Down, KeyPhase::Up] {
+        client.handle(Input::Device(DeviceInput::Key(Key {
+            code,
+            phase,
+            modifiers: Modifiers {
+                command,
+                ..Modifiers::default()
+            },
+        })));
+    }
 }
 
 fn click(client: &mut Client, now: u64, role: Role, name: &str) {
@@ -100,13 +102,13 @@ fn accessors_report_start_screen_and_sheets() {
     assert!(!client.table_connected());
 
     // Opening the bug report sheet sets `sheet_open` without leaving the start screen.
-    client.handle(key_down(KeyCode::B, true));
+    key(&mut client, KeyCode::B, true);
     client.frame(1_000_000);
     assert_eq!(client.screen(), Screen::Start);
     assert!(client.sheet_open());
 
     // Escape closes the sheet again.
-    client.handle(key_down(KeyCode::Escape, false));
+    key(&mut client, KeyCode::Escape, false);
     client.frame(2_000_000);
     assert_eq!(client.screen(), Screen::Start);
     assert!(!client.sheet_open());
@@ -159,13 +161,16 @@ fn accessors_report_lobby_and_connected_table() {
 
     // Leaving the lobby returns to the start screen and clears `table_connected`.
     click(&mut client, 2_000_000, Role::Button, "Leave table");
+    assert!(client.table_connected());
     client.frame(3_000_000);
+    click(&mut client, 300_000_000, Role::Button, "Leave table");
+    client.frame(301_000_000);
     assert_eq!(client.screen(), Screen::Start);
     assert!(!client.table_connected());
 
     // A table whose peer left is not connected.
     client.handle(Input::Update(Box::new(table_update(LinkState::Left))));
-    client.frame(4_000_000);
+    client.frame(302_000_000);
     assert_eq!(client.screen(), Screen::Table);
     assert!(!client.table_connected());
 }

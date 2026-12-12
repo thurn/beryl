@@ -9,7 +9,7 @@ use app_client::stories::Source;
 use app_screens::screens::{Screen, start};
 use kit_ui::element::Action;
 use kit_ui::input::{Insets, KeyCode, Nav, PadButton, PadEvent, Size, Window};
-use vellum_protocol::protocol::Side;
+use vellum_protocol::protocol::{LossReason, OutcomeView, Side, Status};
 
 fn directory() -> Page {
     let mut page = home();
@@ -88,6 +88,34 @@ fn cancel_leaves_an_untouched_search_but_finishes_a_real_edit_first() {
 }
 
 #[test]
+fn a_large_recording_library_pages_through_matches_and_restarts_on_search() {
+    let mut page = directory();
+    let names = (0..4_000).map(|index| format!("game/{index:04}"));
+    page.give_input(Input::Recordings(names.collect()));
+    page.key(KeyCode::T);
+    page.still();
+    page.find("button \"game/0000\"");
+    assert!(page.try_find("button \"game/0064\"").is_err());
+    page.press("button \"Next page\"");
+    page.still();
+    assert_eq!(page.client_mut().handoff()["focus"], "filter");
+    page.press("button \"game/0064\"");
+    page.still();
+    pad(&mut page, PadButton::East);
+    assert_eq!(page.client_mut().handoff()["focus"], "game/0064");
+    page.press("button \"Previous page\"");
+    page.still();
+    page.find("button \"game/0000\"");
+    page.press("button \"Next page\"");
+    page.still();
+    page.type_text("field \"filter\"", "3999");
+    page.still();
+    page.find("button \"game/3999\"");
+    assert!(page.try_find("button \"Next page\"").is_err());
+    assert!(page.try_find("button \"Previous page\"").is_err());
+}
+
+#[test]
 fn filtering_a_long_list_then_replaying_preserves_the_seat_and_scroll_position() {
     let mut page = directory();
     let names = (0..50)
@@ -123,6 +151,22 @@ fn filtering_a_long_list_then_replaying_preserves_the_seat_and_scroll_position()
             seat: Side::OPPONENT
         }));
     assert_eq!(page.client_mut().screen(), Screen::Game);
+    // The first view in a replay can be the first board since launch.
+    // It must not discard the return path as a resumed match would.
+    let mut replay = vellum_protocol::testing::ViewBuilder::sample().update();
+    replay.view.status = Status::Thinking;
+    page.give_input(Input::Update(Box::new(replay.clone())));
+    page.still();
+    assert!(page.frame().menu_faces.is_empty());
+    replay.view.status = Status::Over {
+        outcome: OutcomeView::Win {
+            winner: Side::YOU,
+            reason: LossReason::Concede,
+            by: None,
+        },
+    };
+    page.give_input(Input::Update(Box::new(replay)));
+    page.still();
     // This is the same request the result screen sends after a match.
     page.client_mut()
         .dispatch(&Action::new(start::Message::Open(Screen::Start)));

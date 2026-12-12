@@ -555,7 +555,7 @@ pub fn search_report(searches: &[Searched]) -> Option<String> {
 impl Session for Live {
     /// Starts the game `played_by` asked for, or resumes the replay file `resuming` named, or
     /// otherwise resumes the newest unfinished game, as the web app does on launch. Then it
-    /// sends the saved tables and the agents a person may play, which put the client on the
+    /// sends the agents a person may play, which put the client on the
     /// start screen when no game has sent a view.
     fn begin(&mut self) {
         let mut moved_aside = false;
@@ -586,12 +586,7 @@ impl Session for Live {
             resumed = restored.session.is_some();
         }
         self.give_cards();
-        // Before the agents, which open the start screen, so that its first frame lists the
-        // saved tables rather than moving everything once they arrive.
-        let saved = self.tables.saved(Platform::current());
-        (self.inbox).send(Input::Reply(Reply::TableSaved(
-            saved.map_err(|error| error.reason),
-        )));
+        // The Multiplayer page requests the directory when it opens.
         let mut agents = self.offered.clone();
         agents.extend(vellum_session::agents());
         self.inbox.send(Input::Agents(agents));

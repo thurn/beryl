@@ -404,7 +404,8 @@ impl Client {
             // order Start has not yet been told to expect a resumed game.
             let resuming = self.views == 0
                 && !self.features.analytics().match_chosen
-                && self.features.menu.is_some()
+                && self.features.screen != Screen::Game
+                && self.menu_location().is_some()
                 && start::in_progress(Some(&update.view));
             self.update_start(&start::Message::NewSession { resuming });
             self.features.companion_inspected = None;

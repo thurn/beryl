@@ -49,6 +49,10 @@ fn start_screen(work: u64) -> Page {
     )
     .unwrap();
     page.still();
+    page.press("button \"Single Player\"");
+    page.still();
+    page.press("button \"Advanced\"");
+    page.still();
     page
 }
 

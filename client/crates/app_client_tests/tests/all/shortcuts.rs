@@ -140,11 +140,13 @@ fn every_declared_row_keeps_the_key_it_had() {
 }
 
 fn press(client: &mut Client, code: KeyCode, modifiers: Modifiers) {
-    client.handle(Input::Device(DeviceInput::Key(Key {
-        code,
-        phase: KeyPhase::Down,
-        modifiers,
-    })));
+    for phase in [KeyPhase::Down, KeyPhase::Up] {
+        client.handle(Input::Device(DeviceInput::Key(Key {
+            code,
+            phase,
+            modifiers,
+        })));
+    }
 }
 
 /// A client on the start screen whose player has bound `id` to `key`, if given.
@@ -167,14 +169,29 @@ fn on_start(rebound: Option<(&str, &str)>) -> Client {
     client
 }
 
+fn tools(client: &mut Client) {
+    use app_screens::screens::start::{
+        Message,
+        menu::{MenuAction, Page},
+    };
+    use kit_ui::element::Action;
+
+    for page in [Page::About, Page::DeveloperTools] {
+        client.dispatch(&Action::new(Message::Menu(MenuAction::Visit(page))));
+        client.frame(1);
+    }
+}
+
 #[test]
 fn a_rebound_start_key_answers_and_the_old_key_does_not() {
     let mut client = on_start(None);
     assert_eq!(client.screen(), Screen::Start);
+    tools(&mut client);
     press(&mut client, KeyCode::G, Modifiers::default());
     assert_eq!(client.screen(), Screen::Gallery, "G is the default");
 
     let mut client = on_start(Some(("start_gallery", "H")));
+    tools(&mut client);
     press(&mut client, KeyCode::G, Modifiers::default());
     assert_eq!(
         client.screen(),
@@ -258,7 +275,9 @@ fn declared_shortcuts_are_labelled_as_they_were_before_they_were_messages() {
 fn nav_context_covers_start_gallery_testing_and_playground_dock() {
     use app_client::command::Reply;
     use app_screens::screens::testing::playground::{Card, Example};
+    use app_screens::screens::{start, testing, tools::Tool};
     use kit_frame::frame::Role;
+    use kit_ui::element::Action;
     use kit_ui::input::PointerPhase;
     use vellum_protocol::testing::ViewBuilder;
     use vellum_protocol::{GameUpdate, SessionId};
@@ -266,19 +285,26 @@ fn nav_context_covers_start_gallery_testing_and_playground_dock() {
     let mut client = on_start(None);
     client.handle(Input::Recordings(vec!["demo".to_owned()]));
     assert_eq!(client.screen(), Screen::Start);
-    assert_eq!(client.nav_context(), "start");
+    assert_eq!(client.nav_context(), "global");
+    tools(&mut client);
 
-    // Gallery uses the start context for its Back shortcut.
+    // The menu owns navigation until the example opens the game.
     press(&mut client, KeyCode::G, Modifiers::default());
     assert_eq!(client.screen(), Screen::Gallery);
-    assert_eq!(client.nav_context(), "start");
+    assert_eq!(client.nav_context(), "global");
 
     // Back returns to Start, and T opens Testing.
     press(&mut client, KeyCode::Escape, Modifiers::default());
     assert_eq!(client.screen(), Screen::Start);
     press(&mut client, KeyCode::T, Modifiers::default());
     assert_eq!(client.screen(), Screen::Testing);
-    assert_eq!(client.nav_context(), "testing");
+    assert_eq!(client.nav_context(), "global");
+    client.dispatch(&Action::new(start::Message::Menu(Tool::Playground.visit())));
+    client.handle(Input::Reply(Reply::PlaygroundFound(
+        String::new(),
+        Some("Counterspell".to_owned()),
+    )));
+    client.dispatch(&Action::new(testing::Message::Pick));
 
     // Playing an example opens the playground dock over Screen::Game, which stays in the
     // testing context while the dock is active for that session.

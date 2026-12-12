@@ -6,9 +6,9 @@
 //! request alone. A `choose`, or a `click` whose reply says it answered, plays the recording
 //! on to its next views.
 //!
-//! The start screen asks for the saved tables each time it opens. A recording that holds no
+//! Multiplayer asks for saved tables each time it opens. A recording that holds no
 //! `table_saved` response answers with none, as a profile that never hosted or joined a table
-//! does, so that every recording that reaches the start screen need not record one. A
+//! does, so that every recording that opens Multiplayer need not record one. A
 //! recorded `table_host`, `table_join` or `table_resume` response whose value is a
 //! `TableConnectionError` (`{"reason": ...}`) is that command failing.
 

@@ -352,6 +352,8 @@ screen-find-a-card = Find a card
 
 # Composed.
 screen-scenarios = Scenarios
+screen-previous-page = Previous page
+screen-next-page = Next page
 
 # Composed.
 screen-stories = Stories

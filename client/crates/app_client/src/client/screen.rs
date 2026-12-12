@@ -45,6 +45,7 @@ impl Client {
     /// Rebuilds the flat layer's screen, or the sheet open over it, from what the client holds
     /// now, and asks the host for the music it calls for if that has changed.
     pub(super) fn show_screen(&mut self) {
+        self.prepare_menu();
         self.sync_failure();
         self.ask_saved_tables();
         self.load_pending_story();

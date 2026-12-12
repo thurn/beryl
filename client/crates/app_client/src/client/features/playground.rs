@@ -67,6 +67,10 @@ impl Mounted for TestingScreen {
 
     fn request(client: &mut Client, request: Self::Request) -> bool {
         match request {
+            testing::Request::PageChanged => {
+                client.reset_menu_focus();
+                true
+            }
             testing::Request::Details => client.navigate_menu(Tool::Recording.visit()),
             testing::Request::Replay { name, seat } => {
                 client.requests.push_back(Request::Replay { name, seat });
