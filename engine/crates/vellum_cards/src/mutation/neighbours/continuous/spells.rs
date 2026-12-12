@@ -66,9 +66,8 @@ pub(super) fn spell_cost_neighbours(spells: Filter, change: SpellCost) -> Neighb
 }
 
 /// The neighbours of "[sources'] activated abilities cost {less} less to activate": one less
-/// or one more off, a floor one lower or higher, and the sources of a filter's neighbours.
-/// Whether mana abilities cost less is not changed: the rules do not yet reduce what
-/// activating a mana ability costs, so no scenario could tell the two apart.
+/// or one more off, a floor one lower or higher, whether mana abilities cost less too, and
+/// the sources of a filter's neighbours.
 pub(super) fn ability_cost_neighbours(cost: AbilityCost) -> Neighbours<Governed> {
     let mut out: Neighbours<Governed> = costs::unsigned(cost.less)
         .map(|less| (format!("{less} less"), AbilityCost { less, ..cost }))
@@ -78,6 +77,18 @@ pub(super) fn ability_cost_neighbours(cost: AbilityCost) -> Neighbours<Governed>
                 AbilityCost { min_mana, ..cost },
             )
         }))
+        .chain(std::iter::once((
+            if cost.mana_abilities {
+                "not of mana abilities"
+            } else {
+                "of mana abilities too"
+            }
+            .to_owned(),
+            AbilityCost {
+                mana_abilities: !cost.mana_abilities,
+                ..cost
+            },
+        )))
         .map(|(name, cost)| (name, Governed::AbilityCosts(cost)))
         .collect();
     if let AbilitySources::Matching(sources) = cost.sources {

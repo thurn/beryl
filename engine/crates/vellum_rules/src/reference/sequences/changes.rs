@@ -199,7 +199,7 @@ pub(in crate::reference) fn activation_on<L: Layout>(
             terms.push((kinds, n, term.uniform));
         }
     }
-    let mut price = a.cost().mana;
+    let mut price = crate::continuous::ability_cost::reduced_mana(s, t, s.controller(slot), slot, a);
     if crate::reference::reference_spends_as_any_color(s, t, s.controller(slot), slot) {
         price = price.as_any_color();
     }

@@ -102,7 +102,7 @@ fn mana_price<L: Layout>(
     slot: L::Slot,
     a: &Ability,
 ) -> ManaCost {
-    let mut price = a.cost().mana;
+    let mut price = crate::continuous::ability_cost::reduced_mana(s, t, player, slot, a);
     if crate::continuous::rule_change::spends_as_any_color(s, t, player, slot) {
         price = price.as_any_color();
     }
