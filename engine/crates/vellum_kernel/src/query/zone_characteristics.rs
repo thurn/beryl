@@ -291,7 +291,7 @@ impl<L: Layout> State<L> {
         self.granted_from(t, card.slot(), Modification::GrantEscape)
     }
 
-    /// Whether an effect gives this graveyard card retrace now (see [CR 702.81a]): "Retrace is a
+    /// The first effect that gives this graveyard card retrace now (see [CR 702.81a]): "Retrace is a
     /// static ability that functions while the card with retrace is in a player's graveyard."
     /// The filter sees the card after any changes to its types or colors, since retrace is
     /// granted in layer 6 (see [CR 613.1f]): "Layer 6: Ability-adding effects, keyword counters,
@@ -302,9 +302,8 @@ impl<L: Layout> State<L> {
     /// [CR 613.1f]: https://yawgatog.com/resources/magic-rules/#R6131f
     #[cold]
     #[inline(never)]
-    pub fn retrace_from(&self, t: &GameTable, card: CardIn<Graveyard, L>) -> bool {
+    pub fn retrace_from(&self, t: &GameTable, card: CardIn<Graveyard, L>) -> Option<Reach<L>> {
         self.granted_from(t, card.slot(), Modification::GrantRetrace)
-            .is_some()
     }
 
     /// The first effect that grants the card in `slot` the ability `granted` says (escape or

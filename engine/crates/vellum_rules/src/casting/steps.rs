@@ -102,6 +102,9 @@ pub(crate) fn begin_cast<L: Layout>(
             }
         }
     }
+    if cfg!(debug_assertions) && costs.retraces() && from == Zone::Graveyard {
+        super::legal::hit_granted_retrace(s, t, slot);
+    }
     // CR 702.37c: "Put it onto the stack (as a face-down spell with the same characteristics)".
     // CR 708.4: "Objects that are cast face down are turned face down before they are put
     // onto the stack". The stack record carries only the public characteristics.

@@ -350,7 +350,7 @@ fn has_granted_escape<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> 
 /// Whether the card in `slot` is a card in a graveyard that an effect gives retrace now.
 fn has_granted_retrace<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
     s.card_in(s.object_ref(slot), Graveyard)
-        .is_some_and(|card| s.retrace_from(t, card))
+        .is_some_and(|card| s.retrace_from(t, card).is_some())
 }
 
 /// Notes that the static ability that gives the card in `slot` escape did what it says, as the
@@ -366,6 +366,25 @@ pub(in crate::casting) fn hit_granted_escape<L: Layout>(
 ) {
     if let Some(card) = s.card_in(s.object_ref(slot), Graveyard)
         && let Some(reach) = s.escape_from(t, card)
+    {
+        let face = s.definition(reach.source).face(t);
+        crate::coverage::hit(&face.abilities[usize::from(reach.ability)]);
+    }
+}
+
+/// Notes that the static ability that gives the card in `slot` retrace did what it says, as the
+/// card is cast for it ([`crate::coverage`]).
+#[allow(
+    clippy::disallowed_methods,
+    reason = "marks the retrace ability covered, by its place on the granting permanent's face"
+)]
+pub(in crate::casting) fn hit_granted_retrace<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+) {
+    if let Some(card) = s.card_in(s.object_ref(slot), Graveyard)
+        && let Some(reach) = s.retrace_from(t, card)
     {
         let face = s.definition(reach.source).face(t);
         crate::coverage::hit(&face.abilities[usize::from(reach.ability)]);

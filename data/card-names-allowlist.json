@@ -4,6 +4,7 @@
     "engine/crates/vellum_card/src/designations.rs": 1,
     "engine/crates/vellum_card/src/render/effects.rs": 1,
     "engine/crates/vellum_card/src/walk/ability.rs": 1,
+    "engine/crates/vellum_card_build/src/catalogs.rs": 1,
     "engine/crates/vellum_kernel/src/table/dungeons.rs": 1,
     "engine/crates/vellum_rules/src/interpret/run/instructions.rs": 1,
     "engine/crates/vellum_rules/src/replacement/entering.rs": 1,

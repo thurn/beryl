@@ -222,6 +222,12 @@ const UNREACHED: &[(&str, &str)] = &[
          library's combat::MUST_BLOCK scenarios exercise it",
     ),
     (
+        "Luminous Phantom: ability 0 (Triggered)",
+        "it is the back face of a disturb card, which a generated position never casts from a \
+         graveyard with another of its controller's creatures on the battlefield to leave; the \
+         card's hand-written scenarios disturb it and bounce another creature",
+    ),
+    (
         "Lurrus of the Dream-Den: ability 0 (Static)",
         "the companion ability works only for a card revealed before the game, and generated \
          positions reveal none; the card's hand-written scenarios reveal it and take the {3} \
