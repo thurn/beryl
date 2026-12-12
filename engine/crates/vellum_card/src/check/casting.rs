@@ -31,11 +31,19 @@ pub(super) const fn conditions(face: &Face, has_source: bool) -> Checked {
 }
 
 /// Whether a face's casting options are within the vocabulary's limits: at most two
-/// [`CastingOption::Kicker`] entries (`Kicker [cost1] and/or [cost2]`).
+/// [`CastingOption::Kicker`] entries (`Kicker [cost1] and/or [cost2]`), and megamorph or
+/// disguise only on a creature card.
 pub(super) const fn check_casting(face: &Face) -> Checked {
     let mut kickers = 0u8;
     let mut i = 0;
     while i < face.casting.len() {
+        if matches!(
+            face.casting[i],
+            CastingOption::Megamorph(_) | CastingOption::Disguise(_)
+        ) && !crate::Types::CREATURE.minus(face.types).is_empty()
+        {
+            return Err(Malformed::FaceDownCost);
+        }
         if matches!(face.casting[i], CastingOption::Kicker { .. }) {
             kickers += 1;
             if kickers > 2 {

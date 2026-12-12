@@ -201,6 +201,9 @@ pub enum Malformed {
     /// overlap, leave a result between 1 and the die's sides out, or name a result outside it.
     /// An empty table is allowed: a roll whose result only a later instruction reads.
     DieTable,
+    /// A face with [`crate::CastingOption::Megamorph`] or [`crate::CastingOption::Disguise`]
+    /// that is no creature card: the face-down routes turn up only a creature card.
+    FaceDownCost,
 }
 
 impl Malformed {
@@ -366,6 +369,9 @@ impl Malformed {
             }
             Malformed::SizedToken => {
                 "`Effect::CreateSizedTokens` creates a token of one face that has `Ability::sized_by_x()` and `*`/`*` power and toughness"
+            }
+            Malformed::FaceDownCost => {
+                "`CastingOption::Megamorph` and `CastingOption::Disguise` belong on a creature card's face: a card cast face down with them turns face up as a creature"
             }
             Malformed::NotYet(_) => {
                 "this vocabulary entry is declared, but no game carries it out until its mechanism is built (the entry is named in the error): build the mechanism and remove its refusal from `check`, or escalate the card in `data/card-escalations.json`"
