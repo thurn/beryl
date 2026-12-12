@@ -34,6 +34,13 @@
       "covered": "CastingOption::Casualty"
     }
   ],
+  "Abomination": [
+    {
+      "published_at": "2004-10-04",
+      "hash": "2d76d5326c92",
+      "covered": "Effect::Delay"
+    }
+  ],
   "Abundant Countryside": [
     {
       "published_at": "2025-11-17",

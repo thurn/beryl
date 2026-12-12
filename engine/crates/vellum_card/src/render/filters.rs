@@ -390,6 +390,24 @@ impl Ctx {
             noun.suffix("with a basic land type".to_owned());
             return;
         }
+        // "A green or white creature": alternative colors are one adjective, in the order the
+        // card lists them (Oracle text does not always put colors in WUBRG order).
+        if let Some(each) = filters
+            .iter()
+            .map(|f| {
+                if let Filter::ColorWords(set) = f {
+                    Some(colors(set.read(&self.words)))
+                } else {
+                    None
+                }
+            })
+            .collect::<Option<Vec<_>>>()
+            && !each.is_empty()
+        {
+            let names: Vec<String> = each.into_iter().flatten().collect();
+            noun.adjectives.push(list(&names, "or"));
+            return;
+        }
         let simple = filters
             .iter()
             .all(|f| matches!(f, Filter::Types(_) | Filter::SubtypeWord(_)));

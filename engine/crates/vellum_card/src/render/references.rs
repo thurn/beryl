@@ -205,6 +205,7 @@ impl Ctx {
             Objects::Carried | Objects::CarriedYouControl => match self.carried_tokens_plural {
                 Some(false) => "it",
                 Some(true) => "them",
+                None if self.carried_noun() == "creature" => "that creature",
                 None => "that card",
             }
             .to_owned(),

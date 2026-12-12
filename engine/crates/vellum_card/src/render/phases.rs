@@ -195,7 +195,7 @@ impl Ctx {
             }
         }
         match carried.get() {
-            Some(Objects::PutOntoBattlefieldWithThis) => "creature",
+            Some(Objects::PutOntoBattlefieldWithThis | Objects::TriggeredOn) => "creature",
             Some(_) | None => "permanent",
         }
     }

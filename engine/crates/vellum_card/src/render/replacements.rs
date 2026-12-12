@@ -177,7 +177,13 @@ impl Ctx {
                         ]
                     )
             );
-        let what = if objects == Filter::Any {
+        // "If a permanent would be put into a graveyard, exile it instead": the filter is the
+        // battlefield, so the move is from there and Oracle text does not say "from anywhere"
+        // (Samurai of the Pale Curtain).
+        let from_battlefield = objects == Filter::InZone(Zone::Battlefield);
+        let what = if from_battlefield {
+            "a permanent".to_owned()
+        } else if objects == Filter::Any {
             "a card or token".to_owned()
         } else if opponents_graveyard {
             "a card".to_owned()
@@ -204,7 +210,12 @@ impl Ctx {
             }
             (zone, _) => replacement_destination(zone),
         };
-        format!("if {what} would be put into {place} from anywhere, {instead}")
+        let from = if from_battlefield {
+            ""
+        } else {
+            " from anywhere"
+        };
+        format!("if {what} would be put into {place}{from}, {instead}")
     }
 
     /// "If [player] would draw one or more cards, they draw that many cards plus N instead."
