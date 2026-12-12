@@ -586,6 +586,7 @@ mod tests {
         let clock = clock();
         register(&conn, &register_message(), clock.now()).unwrap();
         let mut beat = Heartbeat {
+            booted_at: None,
             tip_activity: None,
             tip_rounds_without_verdict: None,
             tree_volumes: None,
@@ -625,6 +626,7 @@ mod tests {
         let clock = clock();
         register(&conn, &register_message(), clock.now()).unwrap();
         let mut beat = Heartbeat {
+            booted_at: None,
             tip_activity: None,
             tip_rounds_without_verdict: None,
             tree_volumes: None,
@@ -648,6 +650,7 @@ mod tests {
     fn a_heartbeat_from_an_unregistered_machine_is_refused() {
         let mut conn = hub::open_in_memory().unwrap();
         let beat = Heartbeat {
+            booted_at: None,
             tip_activity: None,
             tip_rounds_without_verdict: None,
             tree_volumes: None,
@@ -731,6 +734,7 @@ mod tests {
         running.command_since = Some(clock.now());
         running.command_running = true;
         let beat = Heartbeat {
+            booted_at: None,
             tip_activity: None,
             tip_rounds_without_verdict: None,
             tree_volumes: None,

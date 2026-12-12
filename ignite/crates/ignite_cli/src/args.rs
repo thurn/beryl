@@ -223,6 +223,10 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<FleetCommand>,
     },
+    /// Plan a reboot of this machine: it stops taking work an hour ahead, tells its sessions to
+    /// wrap up 15 minutes ahead, stops the rest at the deadline with their work saved for other
+    /// machines, and takes work again once it has rebooted. With no flag, show the plan.
+    Shutdown(crate::shutdown::ShutdownArgs),
     /// Manage where this machine keeps its build trees.
     Trees {
         #[command(subcommand)]
@@ -819,6 +823,7 @@ impl Command {
             Command::Guide { .. } => "guide",
             Command::Install => "install",
             Command::Fleet { .. } => "fleet",
+            Command::Shutdown(_) => "shutdown",
             Command::Trees { .. } => "trees",
             Command::Pool { .. } => "pool",
             Command::Tell { .. } => "tell",

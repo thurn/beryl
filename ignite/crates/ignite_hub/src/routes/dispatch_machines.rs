@@ -394,6 +394,19 @@ pub(super) fn register(
     ))
 }
 
+/// Ends the machine's planned shutdown once it has rebooted, so that its first heartbeat back
+/// restores its state and the reply's notice already carries it.
+fn end_shutdown(
+    conn: &mut Connection,
+    beat: &Heartbeat,
+    now: Timestamp,
+) -> ignite_store::Result<()> {
+    if let Some(name) = fleet::name_of(conn, beat.machine.as_str())? {
+        crate::upkeep::machine_states::returned(conn, &name, beat.booted_at, now)?;
+    }
+    Ok(())
+}
+
 pub(super) fn heartbeat(conn: &mut Connection, beat: &Heartbeat, now: Timestamp) -> Answer {
     fleet::heartbeat(conn, beat, now).map_err(|error| match error {
         StoreError::Invalid(message) => failure(404, &message),
@@ -404,6 +417,13 @@ pub(super) fn heartbeat(conn: &mut Connection, beat: &Heartbeat, now: Timestamp)
         eprintln!("ignite: claims of {} not reconciled: {error}", beat.machine);
         Vec::new()
     });
+    // Like the reconciliation, a failure here leaves the shutdown to the next heartbeat.
+    if let Err(error) = end_shutdown(conn, beat, now) {
+        eprintln!(
+            "ignite: the shutdown of {} was not ended: {error}",
+            beat.machine
+        );
+    }
     // An order goes out with the build tickets it is carried out against.
     let shed = beat
         .sample

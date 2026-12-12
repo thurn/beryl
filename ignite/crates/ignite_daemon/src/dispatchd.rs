@@ -32,6 +32,8 @@ mod returning;
 mod shared;
 #[path = "dispatchd_shed.rs"]
 mod shed;
+#[path = "dispatchd_shutdown.rs"]
+pub mod shutdown;
 #[path = "dispatchd_stall.rs"]
 mod stall;
 #[path = "dispatchd_stop.rs"]
@@ -499,6 +501,9 @@ mod returning_tests;
 #[cfg(test)]
 #[path = "dispatchd_shed_tests.rs"]
 mod shed_tests;
+#[cfg(test)]
+#[path = "dispatchd_shutdown_tests.rs"]
+mod shutdown_tests;
 #[cfg(test)]
 #[path = "dispatchd_stall_tests.rs"]
 mod stall_tests;

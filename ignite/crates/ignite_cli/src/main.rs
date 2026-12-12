@@ -19,6 +19,7 @@ mod reattach;
 mod rejected;
 mod replay;
 mod restore;
+mod shutdown;
 mod ticket;
 mod trees;
 mod values;
@@ -128,6 +129,7 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
         Command::Ticket { command } => ticket::run(command),
         Command::Show { .. } | Command::List { .. } => ticket::run(&ticket_shorthand(&cli.command)),
         Command::Fleet { command } => fleet::run(command.as_ref(), &current_dir()),
+        Command::Shutdown(args) => shutdown::run(args, &current_dir()),
         // Answered here: a cloud session's container runs no daemon of its own.
         Command::Start {
             ticket,

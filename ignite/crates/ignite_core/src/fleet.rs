@@ -85,6 +85,10 @@ pub struct MachineSetting {
     /// (`crate::machine_speed`). `None` uses the measurement.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub speed: Option<crate::machine_speed::Speed>,
+    /// A planned shutdown (`ignite shutdown`), which drains the machine before its deadline and
+    /// ends when the machine has rebooted (see [`crate::shutdown`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shutdown: Option<crate::shutdown::Shutdown>,
     #[serde(flatten)]
     pub trees: TreeSettings,
 }
@@ -515,6 +519,44 @@ fn allocation_changes(before: &FleetSettings, after: &FleetSettings, changes: &m
     }
 }
 
+/// One machine's entry in a fleet change log line.
+fn machine_change(name: &str, previous: &MachineSetting, setting: &MachineSetting) -> String {
+    let mut change = format!("machine {name}: {}", setting.state);
+    if let Some(until) = setting.state_until {
+        let _ = write!(change, " until {until}");
+    }
+    crate::shutdown::describe_change(previous.shutdown, setting.shutdown, &mut change);
+    let trees = &setting.trees;
+    if previous.trees.trees_root != trees.trees_root {
+        let _ = write!(
+            change,
+            ", trees root {}",
+            trees.trees_root.as_deref().unwrap_or("repository default")
+        );
+    }
+    if previous.trees.tree_space_gb != trees.tree_space_gb {
+        let _ = write!(
+            change,
+            ", tree space {}",
+            trees
+                .tree_space_gb
+                .map_or_else(|| "unset".to_owned(), |space| space.to_string())
+        );
+    }
+    if previous.trees.tree_ceiling_gb != trees.tree_ceiling_gb {
+        let _ = write!(change, ", tree ceiling {} GB", trees.tree_ceiling_gb);
+    }
+    if previous.speed != setting.speed {
+        match setting.speed {
+            Some(speed) => {
+                let _ = write!(change, ", speed {speed}");
+            }
+            None => change.push_str(", speed measured"),
+        }
+    }
+    change
+}
+
 /// One line describing the entries changed in a fleet settings write.
 pub fn summary(before: &FleetSettings, after: &FleetSettings) -> String {
     let mut changes = Vec::new();
@@ -526,40 +568,7 @@ pub fn summary(before: &FleetSettings, after: &FleetSettings) -> String {
     {
         match after.machines.get(name) {
             Some(setting) if before.machines.get(name) != Some(setting) => {
-                let mut change = format!("machine {name}: {}", setting.state);
-                if let Some(until) = setting.state_until {
-                    let _ = write!(change, " until {until}");
-                }
-                let previous = before.machine(name).trees;
-                let trees = &setting.trees;
-                if previous.trees_root != trees.trees_root {
-                    let _ = write!(
-                        change,
-                        ", trees root {}",
-                        trees.trees_root.as_deref().unwrap_or("repository default")
-                    );
-                }
-                if previous.tree_space_gb != trees.tree_space_gb {
-                    let _ = write!(
-                        change,
-                        ", tree space {}",
-                        trees
-                            .tree_space_gb
-                            .map_or_else(|| "unset".to_owned(), |space| space.to_string())
-                    );
-                }
-                if previous.tree_ceiling_gb != trees.tree_ceiling_gb {
-                    let _ = write!(change, ", tree ceiling {} GB", trees.tree_ceiling_gb);
-                }
-                if before.machine(name).speed != setting.speed {
-                    match setting.speed {
-                        Some(speed) => {
-                            let _ = write!(change, ", speed {speed}");
-                        }
-                        None => change.push_str(", speed measured"),
-                    }
-                }
-                changes.push(change);
+                changes.push(machine_change(name, &before.machine(name), setting));
             }
             None => changes.push(format!("machine {name}: defaults restored")),
             Some(_) => {}
@@ -628,6 +637,10 @@ pub struct FleetNotice {
     pub state_actor: Option<String>,
     #[serde(default, flatten)]
     pub trees: TreeSettings,
+    /// The machine's planned shutdown, whose deadline its daemon wraps up and stops work for.
+    /// A hub that predates it sends none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shutdown: Option<crate::shutdown::Shutdown>,
     /// Platforms on which every machine is off or has sent no heartbeat for half an hour, so
     /// tip verification defers their checks.
     pub off_platforms: BTreeSet<Os>,

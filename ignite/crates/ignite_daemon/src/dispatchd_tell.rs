@@ -69,7 +69,7 @@ impl Verb for TellVerb {
 }
 
 /// The tickets a tell reads and writes, through the machine's hub client.
-struct HubStore<'a>(&'a dyn Hub);
+pub(super) struct HubStore<'a>(pub(super) &'a dyn Hub);
 
 impl TellStore for HubStore<'_> {
     fn ticket(&mut self, id: &TicketId) -> Result<TicketDetail> {

@@ -133,6 +133,7 @@ mod tests {
         ignite_store::hub::fleet::heartbeat(
             conn,
             &Heartbeat {
+                booted_at: None,
                 tip_activity: None,
                 tip_rounds_without_verdict: None,
                 tree_volumes: None,

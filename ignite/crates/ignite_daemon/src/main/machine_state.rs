@@ -165,6 +165,7 @@ impl Parts {
                         workers: headless_dispatch.view().unwrap_or_default(),
                         cli_apps: headless_dispatch.cli_apps().map(str::to_owned).collect(),
                         families: current_families(&ctx.repo, &ctx.config.repository, &hostname),
+                        booted_at: booted_at(),
                     },
                     || {
                         let (mut sample, mut capacity) =
@@ -192,9 +193,7 @@ impl Parts {
                     },
                 )?;
                 heard(pool, &reply, &home, &trees, &actions);
-                headless_dispatch.reconciled(&ctx, &reply.reconciled);
-                headless_dispatch.heard_builds(&ctx, &reply);
-                headless_dispatch.heard_stops(&ctx, &reply);
+                heard_orders(&headless_dispatch, &ctx, &reply);
                 *hub_version.borrow_mut() = Some(reply.hub_version);
                 emergencies.heard(reply.emergency);
                 Ok(())
@@ -231,6 +230,29 @@ impl Parts {
                 });
             }
         });
+    }
+}
+
+/// When the machine last booted, which ends a planned shutdown at the hub once it is back.
+fn booted_at() -> Option<Timestamp> {
+    ignite_os::system::booted_at_millis()
+        .ok()
+        .map(Timestamp::from_millis)
+}
+
+/// Carries out what a heartbeat's reply asks of this machine's sessions: claims reconciled,
+/// sheds, stops and a planned shutdown, whose notice that the machine may reboot is posted here.
+fn heard_orders(
+    dispatch: &crate::dispatchd::HeadlessDispatch,
+    ctx: &crate::server::Context,
+    reply: &ignite_core::protocol::hub::HeartbeatReply,
+) {
+    dispatch.reconciled(ctx, &reply.reconciled);
+    dispatch.heard_builds(ctx, reply);
+    dispatch.heard_stops(ctx, reply);
+    let offset = ignite_os::system::local_offset_minutes();
+    if let Some(ready) = dispatch.heard_shutdown(ctx, reply, offset) {
+        ignite_os::notify::post(&ready.title, &ready.text);
     }
 }
 
@@ -363,6 +385,7 @@ mod tests {
 
     fn beat(machine: &ignite_core::ids::MachineId) -> Heartbeat {
         Heartbeat {
+            booted_at: None,
             tip_activity: None,
             tip_rounds_without_verdict: None,
             tree_volumes: None,

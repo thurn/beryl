@@ -493,6 +493,7 @@ fn a_reporting_cli_pool_can_start_workers_for_a_regression() {
     let mut conn = seeded();
     let now = Timestamp::parse(NOW).unwrap();
     let mut beat = ignite_core::protocol::hub::Heartbeat {
+        booted_at: None,
         tip_activity: None,
         tip_rounds_without_verdict: None,
         tree_volumes: None,

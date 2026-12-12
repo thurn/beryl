@@ -25,6 +25,7 @@ pub(super) fn notice(conn: &Connection, machine: &str, now: Timestamp) -> Result
         state: machine.state,
         state_actor: fleet_settings::state_actor(conn, &name)?,
         trees: machine.trees,
+        shutdown: machine.shutdown,
         holds: provider_usage::held(conn, &settings, now)?,
         checks_only_platforms: fleet_settings::checks_only_platforms(conn, &settings, now)?,
         waited_platforms: fleet_settings::waited_platforms(conn)?,

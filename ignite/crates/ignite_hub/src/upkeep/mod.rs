@@ -637,6 +637,10 @@ fn lapse_and_release(
         machine_states::lapse(conn, now).map(|_| ()),
     );
     steps.keep(
+        "machine_states::drain",
+        machine_states::drain(conn, now).map(|_| ()),
+    );
+    steps.keep(
         "placement_deferrals::prune",
         ignite_store::hub::placement_deferrals::prune(conn),
     );

@@ -530,6 +530,7 @@ mod tests {
         initial.machines.insert(
             "host".to_owned(),
             MachineSetting {
+                shutdown: None,
                 state: MachineState::Active,
                 state_until: None,
                 speed: None,
@@ -547,6 +548,7 @@ mod tests {
         assert_eq!(
             stored.machine("host"),
             MachineSetting {
+                shutdown: None,
                 state: MachineState::ChecksOnly,
                 state_until: None,
                 speed: None,
@@ -674,6 +676,7 @@ mod tests {
         proposed.machines.insert(
             "host".to_owned(),
             MachineSetting {
+                shutdown: None,
                 state: MachineState::ChecksOnly,
                 state_until: None,
                 speed: None,

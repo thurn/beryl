@@ -225,6 +225,11 @@ pub struct Heartbeat {
     /// Capacity measured with the machine sample.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capacity: Option<CapacityReport>,
+    /// When the machine last booted, so that the hub can end a planned shutdown once the
+    /// machine is back (see [`crate::shutdown`]). `None` from a daemon that cannot read it or
+    /// predates the field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub booted_at: Option<crate::time::Timestamp>,
 }
 
 /// `POST /machines/storage-stuck`: the authenticated machine's monitor found that a drive holding
