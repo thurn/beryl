@@ -256,7 +256,19 @@ impl TipVerifier {
         if last != tip {
             observe_failed_verdicts(ctx, tip, checks.iter(), &verdicts);
         }
-        let split = self.split(ctx, last, tip, &plan, scope, &regressions, &unlisted)?;
+        // While `master` is held back, a check counts as stale sooner (see `HELD_STALE_S`).
+        // A round verifying an ancestor of a failed tip never counts as held.
+        let held_now = failed_descendant.is_none() && self.master_held(ctx, last, tip);
+        let split = self.split(
+            ctx,
+            last,
+            tip,
+            &plan,
+            scope,
+            &regressions,
+            &unlisted,
+            held_now,
+        )?;
         tally.decisions = super::decisions::collect(
             checks.iter().filter(|check| !is_build(check)),
             &verdicts,
@@ -300,7 +312,7 @@ impl TipVerifier {
         // selected, then the checks past the budget, and reports every failure at once (see
         // `held`). A round verifying an ancestor of a failed tip exists only to promote what it
         // can, so it never counts as held.
-        self.held_back = failed_descendant.is_none() && self.master_held(ctx, last, tip);
+        self.held_back = held_now;
         let held = self.held_back;
         self.prepare_held_filing(ctx, last, scope, &split, &regressions);
         let mut left_elsewhere = super::families::Elsewhere::new();

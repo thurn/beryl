@@ -85,6 +85,7 @@ fn the_best_checks_fill_the_budget_and_an_open_regression_is_forced() {
         &HashSet::new(),
         &HashSet::new(),
         START,
+        ignite_core::tipround::STALE_S,
     );
 
     assert_eq!(names(&split.within), ["unit:a", "unit:b", "unit:d"]);
@@ -142,6 +143,7 @@ fn twenty_thousand_platform_checks_share_the_budget_with_portable_checks() {
         &HashSet::new(),
         &HashSet::new(),
         START,
+        ignite_core::tipround::STALE_S,
     );
     let figures = split.budget.as_ref().unwrap();
 
@@ -172,6 +174,7 @@ fn a_check_without_a_record_runs_before_master() {
         &HashSet::new(),
         &HashSet::new(),
         START,
+        ignite_core::tipround::STALE_S,
     );
     assert_eq!(split.within.len(), 1);
     assert!(split.after.is_empty());
@@ -213,6 +216,7 @@ fn a_fixed_budget_selects_the_same_checks_at_any_rate() {
             &HashSet::new(),
             &carried,
             START,
+            ignite_core::tipround::STALE_S,
         );
         let mut within: Vec<String> = split.within.iter().map(|c| c.check.to_string()).collect();
         within.sort();
@@ -261,6 +265,7 @@ fn a_check_unrun_for_six_hours_runs_before_master_moves() {
         &HashSet::new(),
         &HashSet::new(),
         START,
+        ignite_core::tipround::STALE_S,
     );
 
     assert_eq!(names(&split.within), ["unit:a", "unit:old"]);
@@ -317,6 +322,7 @@ fn stale_checks_take_at_most_a_quarter_of_the_budget_oldest_first() {
         &HashSet::new(),
         &HashSet::new(),
         START,
+        ignite_core::tipround::STALE_S,
     );
 
     let mut within = names(&split.within);

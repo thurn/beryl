@@ -3542,7 +3542,9 @@ How a daemon verifies a tip:
   `ignite status` names each owed family and how long it has been owed.
 
 - A check past the budget that has not run for six hours (`STALE_S`) runs before
-  `master` moves. When the hub scores a round's checks, it also gives each check
+  `master` moves. While `master` is held back (`[tip] held_minutes`), two hours
+  (`HELD_STALE_S`) is enough, because a held `master` waits only for the last
+  failure to be found. When the hub scores a round's checks, it also gives each check
   the time of its newest result on the round's platform at any input hash
   (`platform=` on `/checks/stats`, read from the result cache as it is now, not
   from the record frozen at the day's start). The first verifier's split takes
@@ -3558,6 +3560,10 @@ How a daemon verifies a tip:
   the round after `master` moved before it reached the check, and the next tip
   scored it past the budget again. A landing at 6:06 AM had broken it, and it
   was found only once landings had been frozen for almost three hours.
+  On 2026-12-11, while `master` was held, a check broke at 7:04 PM Pacific
+  with a pass from 5:50 PM as its newest result. It was under six hours old, so
+  no round ran it before `master` moved until about 1:00 AM, and it was the
+  last failure holding `master` back. Hence the two-hour threshold.
 
 - An owed family is swept across tips. The gap records, for each owed family,
   how far its sweep has got (`swept`): the last of its checks, in name order,

@@ -240,6 +240,15 @@ pub const OWED_LIMIT_S: f64 = 24.0 * 60.0 * 60.0;
 /// landings changed its inputs, and was found broken only after landings had been frozen.
 pub const STALE_S: f64 = 6.0 * 60.0 * 60.0;
 
+/// The age at which a check's newest result counts as stale, in place of [`STALE_S`], while
+/// `master` is held back (`[tip] held_minutes`). A held-back `master` is waiting for the last
+/// failure to be found, so every hour a broken check goes unrun lengthens the hold. On
+/// 2026-12-11, while `master` was held, `client-autoplay:70/forgetful-fish/0` broke at a
+/// landing at 7:04 PM Pacific. Its newest result was a pass at 5:50 PM, less than six hours
+/// old, so no round ran it before `master` moved until about 1:00 AM, and it was fixed 11
+/// minutes after that run. It was the last failure holding `master` back.
+pub const HELD_STALE_S: f64 = 2.0 * 60.0 * 60.0;
+
 impl DeferredPlatform {
     /// The families owed for at least [`OWED_LIMIT_S`] at `now`.
     pub fn overdue(&self, now: Timestamp) -> BTreeSet<&str> {

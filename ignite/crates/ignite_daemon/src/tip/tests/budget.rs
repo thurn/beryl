@@ -599,6 +599,55 @@ fn a_newer_tip_ends_the_checks_past_the_budget_at_the_next_batch() {
     assert_eq!(budget.ended_by, Some(commit("cccc000")));
 }
 
+/// A check past the budget whose newest result is 3 hours old runs before `master` moves while
+/// `master` is held back (`HELD_STALE_S` is 2 hours), and after `master` moves otherwise
+/// (`STALE_S` is 6 hours). On 2026-12-11 such a check broke while `master` was held and went
+/// unrun for about six hours.
+#[test]
+fn a_check_past_the_budget_with_a_three_hour_result_runs_first_only_while_master_is_held() {
+    for held in [true, false] {
+        let world = World::new();
+        let mut ctx = world.ctx("m-1");
+        // The budget holds `unit:a` (100 billion); `unit:b` costs 10 and scores past it.
+        ctx.config.tip.seconds = 100.0 / DEFAULT_TIP_RATE;
+        if held {
+            world
+                .clock
+                .advance(ctx.config.tip.held_minutes * 60.0 + 60.0);
+        }
+        let mut cheap = scored("unit:b", 0);
+        cheap.history.as_mut().unwrap().median_cost = Cost::Billions(10.0);
+        cheap.family_median_cost = Cost::Billions(10.0);
+        cheap.last_result = Some(ctx.clock.now().plus_seconds(-3.0 * 3600.0));
+        *world.work.scoring.lock().unwrap() = Some(Scoring {
+            areas: vec!["src".to_owned()],
+            checks: vec![scored("unit:a", 9), cheap],
+        });
+        world.work.add_landing("tk.34", &["bbbb000"], &["src/b"]);
+        let tip = commit("bbbb000");
+        world.land(&tip);
+        world
+            .work
+            .set_checks(&tip, vec![check("a", 'a'), check("b", 'b')]);
+
+        let outcome = world.verifier().verify(&ctx, &tip).unwrap();
+
+        assert_eq!(outcome, TipOutcome::Verified);
+        let ran = ran_with_master(&world);
+        let before: Vec<&str> = ran
+            .iter()
+            .filter(|(_, master)| *master == commit("aaaa000"))
+            .flat_map(|(names, _)| names.iter().map(String::as_str))
+            .collect();
+        let expected: &[&str] = if held {
+            &["unit:a", "unit:b"]
+        } else {
+            &["unit:a"]
+        };
+        assert_eq!(before, expected, "held: {held}, ran: {ran:?}");
+    }
+}
+
 #[test]
 #[allow(clippy::too_many_lines)]
 fn an_active_peer_finishes_its_budget_before_master_and_catches_up_afterward() {
