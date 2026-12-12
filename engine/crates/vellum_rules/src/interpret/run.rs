@@ -40,7 +40,7 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
         let entry = &resolving.entry;
         let (ability, controller) = match entry.item {
             StackItem::Triggered { of, .. } => (of.ability, of.controller),
-            StackItem::Activated { of } => (TriggeredAbility::of(of.ability), of.controller),
+            StackItem::Activated { of, .. } => (TriggeredAbility::of(of.ability), of.controller),
             StackItem::Spell { controller, .. } => (TriggeredAbility::default(), controller.into()),
         };
         let subject = PendingTrigger {

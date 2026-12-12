@@ -9,7 +9,7 @@
 //! mutators keep. The entry goes on once the object is there and comes off before the object
 //! leaves; the invariants hold a state to it ([`crate::invariants`]).
 
-use vellum_card::{Castings, FaceAbility, FaceIx, SpecIx};
+use vellum_card::{Castings, FaceAbility, FaceIx, ModePicks, SpecIx};
 
 use crate::bitboard::Bitboard;
 use crate::event::Sink;
@@ -24,6 +24,7 @@ use crate::table::GameTable;
 
 mod carried;
 mod damage;
+mod modes;
 mod places;
 mod spent;
 mod transform;
@@ -227,7 +228,7 @@ pub struct AbilityRef<L: Layout = Small, A = FaceAbility> {
 }
 
 /// What a [`StackEntry`] is: a spell, an activated ability or a triggered ability.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StackItem<L: Layout = Small> {
     /// A spell: its card, in the stack zone, who controls it, the characteristics cast and their
     /// casting options paid.
@@ -238,8 +239,9 @@ pub enum StackItem<L: Layout = Small> {
         face: FaceIx,
         costs: Castings,
     },
-    /// An activated ability (see CR 602.2a).
-    Activated { of: AbilityRef<L> },
+    /// An activated ability (see CR 602.2a), and the modes chosen as it was activated if it
+    /// is modal (see CR 700.2a); a spell's are a memo of its object ([`State::entry_modes`]).
+    Activated { of: AbilityRef<L>, modes: ModePicks },
     /// A triggered ability, and what it triggered on (see CR 603.3).
     Triggered {
         of: AbilityRef<L, TriggeredAbility>,
@@ -258,6 +260,7 @@ impl<L: Layout> Default for StackItem<L> {
                 ability: FaceAbility::own(0),
                 controller: Seat::default().into(),
             },
+            modes: ModePicks::default(),
         }
     }
 }
@@ -342,7 +345,7 @@ impl<L: Layout> StackEntry<L> {
     pub fn object(&self) -> Option<ObjectRef<L>> {
         match self.item {
             StackItem::Spell { object, .. } => Some(object),
-            StackItem::Activated { of } => of.source,
+            StackItem::Activated { of, .. } => of.source,
             StackItem::Triggered { of, .. } => of.source,
         }
     }
@@ -352,7 +355,7 @@ impl<L: Layout> StackEntry<L> {
     pub fn source(&self) -> Option<ObjectRef<L>> {
         match self.item {
             StackItem::Spell { .. } => None,
-            StackItem::Activated { of } => of.source,
+            StackItem::Activated { of, .. } => of.source,
             StackItem::Triggered { of, .. } => of.source,
         }
     }
@@ -362,7 +365,7 @@ impl<L: Layout> StackEntry<L> {
     pub fn controller(&self) -> Seat {
         match self.item {
             StackItem::Spell { controller, .. } => controller,
-            StackItem::Activated { of } => of.controller.seat(),
+            StackItem::Activated { of, .. } => of.controller.seat(),
             StackItem::Triggered { of, .. } => of.controller.seat(),
         }
     }
@@ -372,7 +375,7 @@ impl<L: Layout> StackEntry<L> {
     pub fn card(&self) -> L::Card {
         match self.item {
             StackItem::Spell { card, .. } => card,
-            StackItem::Activated { of } => of.card,
+            StackItem::Activated { of, .. } => of.card,
             StackItem::Triggered { of, .. } => of.card,
         }
     }
@@ -382,7 +385,7 @@ impl<L: Layout> StackEntry<L> {
     pub fn face(&self) -> FaceIx {
         match self.item {
             StackItem::Spell { face, .. } => face,
-            StackItem::Activated { of } => of.face,
+            StackItem::Activated { of, .. } => of.face,
             StackItem::Triggered { of, .. } => of.face,
         }
     }
@@ -393,7 +396,7 @@ impl<L: Layout> StackEntry<L> {
     pub fn ability(&self) -> Option<FaceAbility> {
         match self.item {
             StackItem::Spell { .. } => None,
-            StackItem::Activated { of } => Some(of.ability),
+            StackItem::Activated { of, .. } => Some(of.ability),
             StackItem::Triggered { of, .. } => of.ability.face_ability(),
         }
     }
@@ -406,7 +409,7 @@ impl<L: Layout> StackEntry<L> {
         let face = t.def(self.card()).face(self.face());
         match self.item {
             StackItem::Spell { costs, .. } => face.spell_ability_with(costs),
-            StackItem::Activated { of } => Some(face.ability(of.ability)),
+            StackItem::Activated { of, .. } => Some(face.ability(of.ability)),
             StackItem::Triggered { of, .. } => Some(of.ability.of_face(face)),
         }
     }
@@ -691,7 +694,7 @@ impl<L: Layout> State<L> {
         self.casting_mut().targets.push(target)
     }
 
-    fn casting_mut(&mut self) -> &mut StackEntry<L> {
+    pub(crate) fn casting_mut(&mut self) -> &mut StackEntry<L> {
         self.stack
             .as_mut_slice()
             .last_mut()

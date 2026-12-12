@@ -39,7 +39,7 @@ pub(super) fn first<L: Layout>(
             return None;
         }
         let (declaration, effect, local) = if let Some(modal) = ability.modes() {
-            let picks = state.spell_modes(entry.spell()?.slot);
+            let picks = state.entry_modes(entry);
             let (mode, local) = modal.target(picks, spec)?;
             (&mode.targets[local.index()], mode.effect, local)
         } else {

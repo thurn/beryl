@@ -722,7 +722,7 @@ pub fn target_takes<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bo
         && ability.is_some_and(|ability| {
             if let Some(modal) = ability.modes() {
                 let entry = top(s);
-                let picks = s.spell_modes(entry.spell().expect("a modal spell").slot);
+                let picks = s.entry_modes(entry);
                 modal
                     .target(picks, c.spec)
                     .is_some_and(|(mode, spec)| mode.ability().takes_target(spec, how))

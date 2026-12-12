@@ -165,6 +165,10 @@ pub struct Permanent {
     /// Entered by resolving a face-down spell cast for morph.
     #[serde(default, skip_serializing_if = "is_default")]
     pub morphed: bool,
+    /// Manifested or cloaked, so it can be turned face up for its mana cost
+    /// ([CR 701.40b](https://yawgatog.com/resources/magic-rules/#R70140b)).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub manifested: bool,
     /// Was a spell its controller cast, which "if you cast it" asks.
     #[serde(default, skip_serializing_if = "is_default")]
     pub cast: bool,
@@ -246,6 +250,9 @@ pub enum Face {
     /// Face down, a 2/2 with no name or text
     /// ([CR 708.2](https://yawgatog.com/resources/magic-rules/#R7082)).
     Down,
+    /// Face down with ward {2}, as a cloaked or disguised permanent is
+    /// ([CR 701.58a](https://yawgatog.com/resources/magic-rules/#R70158a)).
+    DownWard,
 }
 
 impl Face {
@@ -254,6 +261,7 @@ impl Face {
             FaceIx::FRONT => Face::Front,
             FaceIx::BACK => Face::Back,
             FaceIx::DOWN => Face::Down,
+            FaceIx::DOWN_WARD => Face::DownWard,
             face => unreachable!("no face {}", face.get()),
         }
     }
@@ -263,6 +271,7 @@ impl Face {
             Face::Front => FaceIx::FRONT,
             Face::Back => FaceIx::BACK,
             Face::Down => FaceIx::DOWN,
+            Face::DownWard => FaceIx::DOWN_WARD,
         }
     }
 }
@@ -437,6 +446,9 @@ impl Checkpoint {
             if b.morphed {
                 s.board().remember(slot, Memo::Morphed).map_err(full)?;
             }
+            if b.manifested {
+                s.board().remember(slot, Memo::Manifested).map_err(full)?;
+            }
             if b.cast {
                 s.board().remember(slot, Memo::Cast).map_err(full)?;
             }
@@ -455,7 +467,7 @@ impl Checkpoint {
             if b.skips_next_untap {
                 s.mark(slot, ObjectMarks::SKIPS_NEXT_UNTAP).map_err(full)?;
             }
-            if b.face == Face::Down {
+            if matches!(b.face, Face::Down | Face::DownWard) {
                 for p in s.seated().in_seat_order() {
                     s.board().set_known(p, slot, b.known.contains(&p.get()));
                 }
@@ -709,12 +721,13 @@ fn permanent<L: Layout>(
         enchanted_player: o.enchanted_player().map(Seat::get),
         impending: s.paid(slot, CastingKind::Impending),
         morphed: s.morphed(slot),
+        manifested: s.memos(slot).iter().any(|m| matches!(m, Memo::Manifested)),
         cast: s.was_cast(slot),
         class_level: (class_level > 1).then_some(class_level),
         solved: s.is_solved(slot),
         monstrous: s.is_monstrous(slot),
         skips_next_untap: s.marks(slot).contains(ObjectMarks::SKIPS_NEXT_UNTAP),
-        known: if face == Face::Down {
+        known: if matches!(face, Face::Down | Face::DownWard) {
             knowers(s, slot)
         } else {
             Vec::new()

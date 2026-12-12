@@ -432,6 +432,8 @@ fn permanent_source(b: &Permanent) -> String {
     match b.face {
         FaceIx::FRONT => {}
         FaceIx::BACK => text.push_str(".transformed()"),
+        FaceIx::DOWN_WARD if b.manifested => text.push_str(".cloaked()"),
+        FaceIx::DOWN if b.manifested => text.push_str(".manifested()"),
         face if face.is_face_down() => text.push_str(".face_down()"),
         face => {
             let _ = write!(text, " /* face {} */", face.get());

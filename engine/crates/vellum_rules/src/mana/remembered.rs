@@ -107,7 +107,7 @@ impl<L: Layout> Paying<L> {
                 abilities: 0,
                 colors: false,
             },
-            StackItem::Activated { of } => (of.source)
+            StackItem::Activated { of, .. } => (of.source)
                 .and_then(|source| s.permanent(source))
                 .map_or(Paying::NOTHING, |permanent| {
                     abilities_of(s, t, permanent.slot())

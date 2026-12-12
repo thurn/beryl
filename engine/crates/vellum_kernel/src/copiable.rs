@@ -618,6 +618,11 @@ impl<L: Layout> Copiable<L> {
     #[inline]
     pub fn may_listen(self, t: &GameTable) -> Listens {
         if self.face.is_face_down() {
+            // A cloaked or disguised permanent's one ability is ward
+            // ([`vellum_card::FACE_DOWN_WARD`]), found in the table's card for that face.
+            if self.face == FaceIx::DOWN_WARD {
+                return t.listens(t.face_down_ward::<L>());
+            }
             Listens::NONE
         } else {
             t.listens(self.card)
@@ -733,12 +738,15 @@ impl<L: Layout> Copiable<L> {
     /// trigger's, last-known information's, and what a token copy is made of. A face-down
     /// permanent's are the one face of [`vellum_card::FACE_DOWN_COPY`], never its hidden card: being
     /// face down is a status, which a copy does not have (see [CR 110.5], CR 707.2), and the blank
-    /// values are what it copies (see CR 708.2).
+    /// values are what it copies (see CR 708.2). A cloaked or disguised one's are the one face of
+    /// [`vellum_card::FACE_DOWN_WARD_CARD`], a 2/2 with ward {2}, whose ward is found there.
     ///
     /// [CR 110.5]: https://yawgatog.com/resources/magic-rules/#R1105
     #[inline]
     pub fn record(self, t: &GameTable) -> (L::Card, FaceIx) {
-        if self.face.is_face_down() {
+        if self.face == FaceIx::DOWN_WARD {
+            (t.face_down_ward::<L>(), FaceIx::FRONT)
+        } else if self.face.is_face_down() {
             (t.face_down_copy::<L>(), FaceIx::FRONT)
         } else {
             (self.card, self.face)

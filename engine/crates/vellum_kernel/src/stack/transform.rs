@@ -108,7 +108,7 @@ impl<L: Layout> StackEntry<L> {
     /// (see CR 701.27g).
     pub fn source_has_transformed(&self) -> bool {
         match self.item {
-            StackItem::Activated { of } => of.controller.source_has_transformed(),
+            StackItem::Activated { of, .. } => of.controller.source_has_transformed(),
             StackItem::Triggered { of, .. } => of.controller.source_has_transformed(),
             StackItem::Spell { .. } => false,
         }
@@ -117,7 +117,7 @@ impl<L: Layout> StackEntry<L> {
     /// Records that this ability's source has transformed (see CR 701.27g).
     pub fn mark_source_transformed(&mut self) {
         match &mut self.item {
-            StackItem::Activated { of } => of.controller.mark_transformed(),
+            StackItem::Activated { of, .. } => of.controller.mark_transformed(),
             StackItem::Triggered { of, .. } => of.controller.mark_transformed(),
             StackItem::Spell { .. } => {}
         }

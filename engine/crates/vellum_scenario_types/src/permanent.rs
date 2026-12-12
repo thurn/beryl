@@ -22,6 +22,9 @@ pub struct Permanent {
     /// It came under its controller's control this turn, so it can't attack or use its tap
     /// abilities yet ([CR 302.6](https://yawgatog.com/resources/magic-rules/#R3026)).
     pub sick: bool,
+    /// Face down because it was manifested or cloaked, so it can be turned face up for its
+    /// mana cost.
+    pub manifested: bool,
 }
 
 impl Permanent {
@@ -34,6 +37,7 @@ impl Permanent {
             exiled_with: &[],
             token: false,
             sick: false,
+            manifested: false,
         }
     }
 
@@ -85,12 +89,34 @@ impl Permanent {
         }
     }
 
-    /// Face down, as a manifested permanent (CR 701.40a): a 2/2 creature with no name or
-    /// text, which only its controller knows.
+    /// Face down: a 2/2 creature with no name or text, which only its controller knows. A
+    /// card with disguise is face down as a resolved disguise spell is, with ward {2}; any
+    /// other card as manifest dread leaves it.
     #[must_use]
     pub const fn face_down(self) -> Permanent {
         Permanent {
             face: FaceIx::DOWN,
+            ..self
+        }
+    }
+
+    /// Manifested (CR 701.40a): face down, and can be turned face up for its mana cost if it is
+    /// a creature card.
+    #[must_use]
+    pub const fn manifested(self) -> Permanent {
+        Permanent {
+            face: FaceIx::DOWN,
+            manifested: true,
+            ..self
+        }
+    }
+
+    /// Cloaked (CR 701.58a): manifested with ward {2}.
+    #[must_use]
+    pub const fn cloaked(self) -> Permanent {
+        Permanent {
+            face: FaceIx::DOWN_WARD,
+            manifested: true,
             ..self
         }
     }

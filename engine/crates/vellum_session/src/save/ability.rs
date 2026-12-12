@@ -98,7 +98,7 @@ impl AbilityRef {
                     merged: None,
                 },
             },
-            StackItem::Activated { of } => match of.ability {
+            StackItem::Activated { of, .. } => match of.ability {
                 FaceAbility::Own(i) => AbilityRef {
                     granted: false,
                     n: place(

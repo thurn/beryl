@@ -199,6 +199,9 @@ pub struct GameTable {
     /// ([`GameTable::face_down_copy`]); index 0, never read, in a width that does not number
     /// it.
     face_down_copy: (CardIx, LargeCardIx),
+    /// The game index of [`vellum_card::FACE_DOWN_WARD_CARD`] in the width of each layout's, if
+    /// a card of the game can cloak or has disguise ([`GameTable::face_down_ward`]).
+    face_down_ward: Option<(CardIx, LargeCardIx)>,
     /// Whether a card of the game has an activated ability that may do nothing
     /// ([`vellum_card::Ability::needs`]), so that no other game pays to check.
     needy: bool,
@@ -339,6 +342,15 @@ impl GameTable {
             CardIx::try_from_index(last).unwrap_or_default(),
             LargeCardIx::try_from_index(last).unwrap_or_default(),
         );
+        let face_down_ward = last
+            .checked_sub(1)
+            .filter(|&i| std::ptr::eq(defs[i], &raw const vellum_card::FACE_DOWN_WARD_CARD))
+            .map(|i| {
+                (
+                    CardIx::try_from_index(i).unwrap_or_default(),
+                    LargeCardIx::try_from_index(i).unwrap_or_default(),
+                )
+            });
         for def in &defs {
             listed(def, &defs)?;
             payable::check(def).map_err(|unpayable| TableError::Cost {
@@ -478,6 +490,7 @@ impl GameTable {
             face_rules,
             rules,
             face_down_copy,
+            face_down_ward,
             needy,
             capabilities,
             rule_changes,
@@ -533,6 +546,18 @@ impl GameTable {
     #[inline]
     pub fn face_down_copy<L: Layout>(&self) -> L::Card {
         L::of::<GameIndex>(self.face_down_copy.0, self.face_down_copy.1)
+    }
+
+    /// The game index of [`vellum_card::FACE_DOWN_WARD_CARD`], whose one face is a cloaked or
+    /// disguised permanent's ([`FaceIx::DOWN_WARD`]), as a state of layout `L` stores it: what
+    /// the triggers of such a permanent are found in, and what a copy of it copies. Only a game
+    /// with a card that cloaks or has disguise has such a permanent, and the table.
+    #[inline]
+    pub fn face_down_ward<L: Layout>(&self) -> L::Card {
+        let (small, large) = self
+            .face_down_ward
+            .expect("a face-down permanent with ward in a game whose cards make one");
+        L::of::<GameIndex>(small, large)
     }
 
     /// The game index of the definition that holds the abilities of `designation`
