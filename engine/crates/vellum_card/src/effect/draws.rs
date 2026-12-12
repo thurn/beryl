@@ -95,6 +95,7 @@ impl Effect {
             | Effect::CreateCopies { .. }
             | Effect::CreateTokens { .. }
             | Effect::CreateTappedTokens { .. }
+            | Effect::CreateSizedTokens(_)
             | Effect::CumulativeUpkeep
             | Effect::OnStack(_)
             | Effect::DealDamage { .. }

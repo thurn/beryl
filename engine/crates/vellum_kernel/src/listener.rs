@@ -171,7 +171,9 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         | ClassifiedTrigger::LeavesGraveyard
         | ClassifiedTrigger::Targeted(_)
         // The exploiting creature, and the exploit ability's controller.
-        | ClassifiedTrigger::Exploits => (About::Either, true),
+        | ClassifiedTrigger::Exploits
+        // The cycled card, "this card" or another, and the cycler.
+        | ClassifiedTrigger::Cycled => (About::Either, true),
         ClassifiedTrigger::Step(_)
         | ClassifiedTrigger::Draw(_)
         | ClassifiedTrigger::DesignationTaken(_)

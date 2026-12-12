@@ -584,6 +584,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::LoseLife { .. }
         | Effect::CreateTokens { .. }
         | Effect::CreateTappedTokens { .. }
+        | Effect::CreateSizedTokens(_)
         | Effect::CreateAttackingTokens { .. }
         | Effect::CreateCopies { .. }
         | Effect::BecomeCopy { .. }

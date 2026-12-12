@@ -392,3 +392,26 @@ pub const SPEED_RISES_ONCE_A_TURN: &[Scenario] =
                 THEM.speed(0),
             ]),
     ];
+
+/// "When you cycle this card" triggers as the cycling ability is activated (see [CR 702.29c]):
+/// "'When you cycle this card' means 'When you discard this card to pay an activation cost of
+/// a cycling ability.'" The trigger goes on the stack above the cycling ability, so Shark
+/// Typhoon's Shark, as large as the X paid, is there before the card is drawn.
+///
+/// [CR 702.29c]: https://yawgatog.com/resources/magic-rules/#R70229c
+pub const CYCLED: &[Scenario] =
+    &[
+        Scenario::new("Shark Typhoon cycled for X = 2 makes a 2/2 flying Shark, then draws")
+            .battlefield(P0, &[names::ISLAND; 4])
+            .hand(P0, &[names::SHARK_TYPHOON])
+            .library(P0, &[names::ISLAND, names::ISLAND])
+            .actions(&[
+                ME.activates(names::SHARK_TYPHOON, 1),
+                ME.x(2),
+                Resolve,
+                ME.token_pt(crate::tokens::SHARK_TOKEN, 2, 2),
+                ME.has_cards(Zone::Hand, 0),
+                Resolve,
+                ME.has(Zone::Hand, names::ISLAND, 1),
+            ]),
+    ];

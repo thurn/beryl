@@ -303,7 +303,8 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         // The Ring tempting the player, or any spell they cast.
         | Event::RingTempts => Event::Casts,
         Event::Casts if matches!(trigger.subject, Subject::This) => Event::BecomesTarget,
-        Event::Casts => Event::Discards,
+        // Cycling discards the card: any discard, cycling or not.
+        Event::Casts | Event::Cycles => Event::Discards,
         // One trigger for the batch, or one for each creature of it; any damage to a player,
         // or combat damage only.
         Event::DealsCombatDamageToPlayer(

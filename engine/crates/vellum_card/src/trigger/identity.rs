@@ -77,9 +77,8 @@ impl PartialEq for TriggerEvent {
             | TriggerEvent::LeavesGraveyard
             | TriggerEvent::CommitsCrime
             | TriggerEvent::RingTempts
-            | TriggerEvent::CastsOrCopies => {
-                std::mem::discriminant(self) == std::mem::discriminant(other)
-            }
+            | TriggerEvent::CastsOrCopies
+            | TriggerEvent::Cycles => std::mem::discriminant(self) == std::mem::discriminant(other),
         }
     }
 }
@@ -144,6 +143,7 @@ impl std::hash::Hash for TriggerEvent {
             | TriggerEvent::CommitsCrime
             | TriggerEvent::RingTempts
             | TriggerEvent::CastsOrCopies
+            | TriggerEvent::Cycles
             | TriggerEvent::State(_) => {}
         }
     }

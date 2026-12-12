@@ -106,6 +106,7 @@ impl Effect {
                 | Effect::LoseLife { .. }
                 | Effect::CreateTokens { .. }
                 | Effect::CreateTappedTokens { .. }
+                | Effect::CreateSizedTokens(_)
                 | Effect::CreateAttackingTokens { .. }
                 | Effect::CreateCopies { .. }
                 | Effect::BecomeCopy { .. }
@@ -253,6 +254,7 @@ impl Effect {
             | Effect::LoseLife { .. }
             | Effect::CreateTokens { .. }
             | Effect::CreateTappedTokens { .. }
+            | Effect::CreateSizedTokens(_)
             | Effect::CreateAttackingTokens { .. }
             | Effect::CreateCopies { .. }
             | Effect::BecomeCopy { .. }
@@ -309,7 +311,7 @@ impl Effect {
         for objects in [operands.objects, operands.to].into_iter().flatten() {
             objects.walk(visit);
         }
-        if let Some(amount) = operands.amount {
+        for amount in [operands.amount, operands.size].into_iter().flatten() {
             amount.walk(visit);
         }
         if let Some(filter) = operands.filter {

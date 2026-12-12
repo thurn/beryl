@@ -171,8 +171,10 @@ impl<L: Layout> State<L> {
                 GraveyardScope::of(objects).expect("card table checks graveyard amounts"),
                 you,
             ),
-            Amount::X
-            | Amount::ThatMany
+            // An X/X token's X lasts as long as the permanent (`Ability::sized_by_x`): off the
+            // battlefield, until it ceases to exist, it has none.
+            Amount::X => 0,
+            Amount::ThatMany
             | Amount::Carried
             | Amount::ThoseOf(_)
             | Amount::Power(_)

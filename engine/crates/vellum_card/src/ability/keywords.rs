@@ -272,6 +272,22 @@ impl Ability {
         )
     }
 
+    /// "When you cycle this card, [effect]" ([CR 702.29c]): "'When you cycle this card' means
+    /// 'When you discard this card to pay an activation cost of a cycling ability.' These
+    /// abilities trigger from whatever zone the card winds up in after it's cycled." It works
+    /// in the graveyard and in exile, where the discarded card is once it has been cycled, and
+    /// its effect reads the X paid in the cycling cost as [`Amount::X`]. It triggers as the
+    /// cycling ability is activated, so it resolves before the draw; the two are abilities, not
+    /// spells, and each resolves if the other is countered. Shark Typhoon's, Decree of
+    /// Justice's and Krosan Tusker's.
+    ///
+    /// [CR 702.29c]: https://yawgatog.com/resources/magic-rules/#R70229c
+    pub const fn when_cycled(effect: &'static Effect) -> Ability {
+        Ability::triggered(&Trigger::CYCLED)
+            .in_zones(ZoneSet::GRAVEYARD.union(ZoneSet::EXILE))
+            .effect(effect)
+    }
+
     /// “[Type]cycling [cost]” ([CR 702.29e]): pay the cost and discard this card to search
     /// for a card of the type named by [`crate::effect::build::typecycling_search`].
     ///

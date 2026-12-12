@@ -56,7 +56,9 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
                 Some(GraveyardScope::All) | None => Characteristics::NONE,
             },
             // The counters on the permanent with the ability, which no layer changes.
+            // The X an X/X token remembers, which no layer changes.
             Amount::Fixed(_)
+            | Amount::X
             | Amount::ManaValue(Objects::Those)
             | Amount::Counters(Objects::This, _) => Characteristics::NONE,
             Amount::Times(_, amount)
@@ -72,8 +74,7 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
             {
                 Characteristics::CONTROLLER
             }
-            Amount::X
-            | Amount::ThatMany
+            Amount::ThatMany
             | Amount::Carried
             | Amount::ThoseOf(_)
             | Amount::Count(_)

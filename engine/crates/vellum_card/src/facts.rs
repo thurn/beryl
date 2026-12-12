@@ -182,6 +182,7 @@ impl Effect {
             | Effect::LoseLife { .. }
             | Effect::CreateTokens { .. }
             | Effect::CreateTappedTokens { .. }
+            | Effect::CreateSizedTokens(_)
             | Effect::CreateAttackingTokens { .. }
             | Effect::CreateCopies { .. }
             | Effect::BecomeCopy { .. }

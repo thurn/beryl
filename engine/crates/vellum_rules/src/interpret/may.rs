@@ -163,6 +163,7 @@ pub(super) fn instruction<L: Layout>(
         | Effect::LoseLife { .. }
         | Effect::CreateTokens { .. }
         | Effect::CreateTappedTokens { .. }
+        | Effect::CreateSizedTokens(_)
         | Effect::CreateAttackingTokens { .. }
         | Effect::CreateCopies { .. }
         | Effect::BecomeCopy { .. }

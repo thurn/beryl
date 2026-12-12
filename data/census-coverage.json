@@ -64,6 +64,7 @@
   "keyword:Vigilance": "Keywords::VIGILANCE",
   "trigger:Attacks": "TriggerEvent::Attacks",
   "trigger:CommitCrime": "TriggerEvent::CommitsCrime",
+  "trigger:Cycled": "TriggerEvent::Cycles",
   "trigger:Discarded": "TriggerEvent::Discards",
   "trigger:Drawn": "TriggerEvent::Draws",
   "trigger:LifeGained": "TriggerEvent::GainsLife",

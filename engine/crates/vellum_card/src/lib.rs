@@ -83,7 +83,7 @@ pub use effect::{
     Amount, Attacking, CastFace, CastTerms, Comparison, Condition, CopyChange, CopyException,
     DieResult, Drawers, Effect, ExileMatch, Found, KeywordEffect, LibraryOrder, LibraryPosition,
     LibraryRest, Objects, PermitStatus, Players, PreventSide, Prevention, PutOnto, Recipients,
-    Regeneration, Roll, StackEffect, Stop, Taken, TargetChange, TimeOfDay,
+    Regeneration, Roll, SizedTokens, StackEffect, Stop, Taken, TargetChange, TimeOfDay,
 };
 pub use filter::Filter;
 pub use ids::{Seat, TurnPhase, TurnStep, Zone, ZoneSet};
@@ -129,9 +129,9 @@ pub mod prelude {
         ManaRestriction, ManaSet, Measure, Modal, Mode, Modification, Named, Objects, OpeningHand,
         OptionKind, Place, PlayerDesignation, PlayerRules, Players, PreventSide, Prevention,
         Prompt, Protection, Purpose, PutOnto, Recipients, Replacement, Rewrite, Room, RuleChange,
-        SUSPEND_CAST, SUSPEND_UPKEEP, SourceClass, SpellCost, StackEffect, Stop, Subtype, Subtypes,
-        Supertypes, Taken, Tapped, TargetChange, TargetKind, TargetSpec, Term, TextWord, TextWords,
-        TimeOfDay, Trigger, TriggerEvent, TurnPhase, TurnStep, Types, When, Zone, ZoneSet, card,
-        card_with_shape, mana,
+        SUSPEND_CAST, SUSPEND_UPKEEP, SizedTokens, SourceClass, SpellCost, StackEffect, Stop,
+        Subtype, Subtypes, Supertypes, Taken, Tapped, TargetChange, TargetKind, TargetSpec, Term,
+        TextWord, TextWords, TimeOfDay, Trigger, TriggerEvent, TurnPhase, TurnStep, Types, When,
+        Zone, ZoneSet, card, card_with_shape, mana,
     };
 }

@@ -519,6 +519,7 @@ fn modify<L: Layout>(
 /// The card table admits only amounts supported by `static_ability::read_amounts`.
 ///
 /// [CR 202.3]: https://yawgatog.com/resources/magic-rules/#R2023
+#[allow(clippy::too_many_lines)] // One arm per amount the layers read.
 fn defined<L: Layout>(
     s: &Rederive<'_, L>,
     t: &GameTable,
@@ -592,8 +593,19 @@ fn defined<L: Layout>(
             };
             usize::try_from(s.counters_of(s.battlefield()[at], kind).to_i64()).unwrap_or(0)
         }
-        Amount::X
-        | Amount::ThatMany
+        // An X/X token's characteristic-defining ability reads the X it remembers from the
+        // effect that created it (`Ability::sized_by_x`), which the card table admits only for
+        // the permanent itself.
+        Amount::X => {
+            let Some(at) = by.at else {
+                unreachable!("the card table admits X only in a permanent's own definition");
+            };
+            usize::try_from(vellum_kernel::UnsignedNumber::to_u64(
+                s.x_of(s.battlefield()[at]),
+            ))
+            .map_err(|_| Full::here())?
+        }
+        Amount::ThatMany
         | Amount::Carried
         | Amount::ThoseOf(_)
         | Amount::Power(_)

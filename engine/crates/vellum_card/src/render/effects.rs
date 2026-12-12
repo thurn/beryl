@@ -354,6 +354,7 @@ impl Ctx {
             } => vec![self.clause(player, ("create", "creates"), |c| {
                 c.tokens_with_adjectives(token, count, "tapped ")
             })],
+            Effect::CreateSizedTokens(sized) => vec![self.create_sized_tokens(sized)],
             Effect::AddCounters {
                 objects,
                 kind,

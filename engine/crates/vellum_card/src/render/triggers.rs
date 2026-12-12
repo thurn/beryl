@@ -98,6 +98,25 @@ impl Ctx {
                 };
                 format!("whenever {} {what}", player_verb("sacrifice"))
             }
+            // CR 702.29c: "When you cycle this card"; "whenever you cycle another card".
+            TriggerEvent::Cycles => match trigger.subject {
+                Subject::This => format!("when {} this card", player_verb("cycle")),
+                Subject::Another(filter) => {
+                    let kind = Kind::Card(None);
+                    let card = self.noun(filter, kind).singular(kind);
+                    format!("whenever {} another {card}", player_verb("cycle"))
+                }
+                Subject::A(filter) => {
+                    let card = self
+                        .noun(filter, Kind::Card(None))
+                        .indefinite(Kind::Card(None));
+                    format!("whenever {} {card}", player_verb("cycle"))
+                }
+                Subject::AttachedTo
+                | Subject::Carried(_)
+                | Subject::AttackingYouOrYourPlaneswalkers
+                | Subject::ThisOr(_) => format!("whenever {} a card", player_verb("cycle")),
+            },
             TriggerEvent::IsDealtDamage { to, combat } => {
                 self.dealt_damage_text(trigger, to, combat)
             }
@@ -380,6 +399,7 @@ impl Ctx {
             | TriggerEvent::Draws(_)
             | TriggerEvent::PutIntoGraveyard { .. }
             | TriggerEvent::LeavesGraveyard
+            | TriggerEvent::Cycles
             | TriggerEvent::DiesOrExiled => "that card",
             TriggerEvent::Casts
             | TriggerEvent::CastsFrom(_)
@@ -531,6 +551,7 @@ impl Ctx {
             TriggerEvent::BecomesTapped => "becomes tapped".to_owned(),
             TriggerEvent::BecomesUntapped => "becomes untapped".to_owned(),
             TriggerEvent::Sacrifices => "is sacrificed".to_owned(),
+            TriggerEvent::Cycles => "is cycled".to_owned(),
             TriggerEvent::Exploits => "exploits a creature".to_owned(),
             TriggerEvent::Miracle => "is revealed this way".to_owned(),
             TriggerEvent::Room(_) => "is entered".to_owned(),

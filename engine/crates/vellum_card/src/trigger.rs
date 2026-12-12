@@ -7,6 +7,7 @@ use crate::effect::{Condition, Players};
 use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone};
 
+mod acts;
 mod counters;
 mod damage;
 mod event;
@@ -457,6 +458,17 @@ pub enum TriggerEvent {
     /// "Whenever the Ring tempts [whose]" (see CR 701.54a), with no creature to choose too (see
     /// CR 701.54d). The player is the one tempted. Sméagol, Helpful Guide's.
     RingTempts,
+    /// "When you cycle [subject]" and "whenever [whose] cycles [subject]" ([CR 702.29c]):
+    /// "'When you cycle this card' means 'When you discard this card to pay an activation cost
+    /// of a cycling ability.' These abilities trigger from whatever zone the card winds up in
+    /// after it's cycled." Typecycling and landcycling are cycling. The subject is the cycled
+    /// card ([`Subject::This`], or [`Subject::Another`] for "another card"), the player the
+    /// cycler, the object the card as it now is and the amount the X paid in the cycling cost
+    /// ([`crate::Amount::X`]). Shark Typhoon's and Decree of Justice's
+    /// ([`crate::Ability::when_cycled`]), Drake Haven's ([`Trigger::cycles`]).
+    ///
+    /// [CR 702.29c]: https://yawgatog.com/resources/magic-rules/#R70229c
+    Cycles,
 }
 
 impl Trigger {
@@ -629,20 +641,6 @@ impl Trigger {
         Trigger::of(TriggerEvent::Casts, Subject::A(spell)).whose(whose)
     }
 
-    /// "Whenever [whose] cast or copy a spell" that `spell` accepts
-    /// ([`TriggerEvent::CastsOrCopies`]).
-    pub const fn casts_or_copies(whose: Players, spell: Filter) -> Trigger {
-        Trigger::of(TriggerEvent::CastsOrCopies, Subject::A(spell)).whose(whose)
-    }
-
-    /// "Whenever [whose] commit a crime" ([`TriggerEvent::CommitsCrime`]).
-    pub const fn commits_crime(whose: Players) -> Trigger {
-        Trigger::of(TriggerEvent::CommitsCrime, Subject::A(Filter::Any)).whose(whose)
-    }
-
-    /// "Whenever you commit a crime": Blood Hustler, Magda, the Hoardmaster.
-    pub const YOU_COMMIT_A_CRIME: Trigger = Trigger::commits_crime(Players::You);
-
     /// "Whenever [whose] cast a spell" that `spell` accepts, from `zone`.
     pub const fn casts_from(whose: Players, spell: Filter, zone: Zone) -> Trigger {
         Trigger::of(TriggerEvent::CastsFrom(zone), Subject::A(spell)).whose(whose)
@@ -725,11 +723,6 @@ impl Trigger {
     /// "Whenever [subject] becomes untapped" ([`TriggerEvent::BecomesUntapped`]).
     pub const fn becomes_untapped(subject: Subject) -> Trigger {
         Trigger::of(TriggerEvent::BecomesUntapped, subject)
-    }
-
-    /// "Whenever [whose] sacrifice [subject]" ([`TriggerEvent::Sacrifices`]).
-    pub const fn sacrifices(whose: Players, subject: Subject) -> Trigger {
-        Trigger::of(TriggerEvent::Sacrifices, subject).whose(whose)
     }
 
     /// "When [condition]", a state trigger (CR 603.8).

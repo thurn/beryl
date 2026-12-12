@@ -171,6 +171,9 @@ pub enum Malformed {
     /// [`Ability::flanking`] of its face's [`Face::grants`], or grants that ability without
     /// adding the bit.
     FlankingGrant,
+    /// An [`crate::Effect::CreateSizedTokens`] whose token has no [`Ability::sized_by_x`] on its
+    /// one face: the size would make no token X/X.
+    SizedToken,
     /// A vocabulary entry that is declared so that the tickets building its mechanism can
     /// work in parallel, but that no game carries out yet: the name of the entry. The
     /// mechanism's change removes the refusal.
@@ -360,6 +363,9 @@ impl Malformed {
             }
             Malformed::DieTable => {
                 "`Effect::RollDie` rolls a die of at least one side, and its rows (`row(low, high, ...)`), in order, cover 1 to the die's sides once each, with \"N+\" written last as `row_up(N, ...)`: fix the row bounds"
+            }
+            Malformed::SizedToken => {
+                "`Effect::CreateSizedTokens` creates a token of one face that has `Ability::sized_by_x()` and `*`/`*` power and toughness"
             }
             Malformed::NotYet(_) => {
                 "this vocabulary entry is declared, but no game carries it out until its mechanism is built (the entry is named in the error): build the mechanism and remove its refusal from `check`, or escalate the card in `data/card-escalations.json`"

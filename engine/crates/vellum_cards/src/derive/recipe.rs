@@ -301,8 +301,10 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         // a sacrifice (such as an activation with a sacrifice cost), a permanent becoming
         // monstrous and a transform (also as day and night change; only "this" enters or
         // transforms). Miracle's ability triggers as its own card is revealed while drawn, which
-        // no recipe of another object reaches. No recipe yet takes a card out of a graveyard,
-        // or makes the source's controller lose life.
+        // no recipe of another object reaches, and "when you cycle this card" as its own
+        // cycling ability is activated, which the recipes of that ability reach. No recipe yet
+        // takes a card out of a graveyard, makes the source's controller lose life, or cycles
+        // another card.
         TriggerEvent::LosesLife
         | TriggerEvent::LeavesGraveyard
         | TriggerEvent::DiesOrExiled
@@ -317,7 +319,8 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         | TriggerEvent::Takes(_)
         | TriggerEvent::Miracle
         | TriggerEvent::Room(_)
-        | TriggerEvent::CountersPut(_) => Vec::new(),
+        | TriggerEvent::CountersPut(_)
+        | TriggerEvent::Cycles => Vec::new(),
         TriggerEvent::Chapter { first, .. } => vec![Recipe::Chapter(first)],
         TriggerEvent::ClassLevel(level) => vec![Recipe::ClassLevel(level)],
         TriggerEvent::State(condition) => vec![match *condition {

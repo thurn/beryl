@@ -153,6 +153,9 @@ pub enum ClassifiedTrigger {
     CountersPut(Option<CounterKind>),
     /// A permanent transforms into the face with the ability ([`TriggerEvent::Transforms`]).
     Transformed,
+    /// A player cycles a card ([`TriggerEvent::Cycles`]): the card itself ("this card"), or
+    /// one the subject's filter accepts.
+    Cycled,
 }
 
 impl ClassifiedTrigger {
@@ -224,6 +227,7 @@ impl ClassifiedTrigger {
             TriggerEvent::CountersPut(kind) => Self::CountersPut(kind),
             TriggerEvent::Transforms => Self::Transformed,
             TriggerEvent::EntersOrTransformsInto => Self::Enters(EntersTrigger::EntersOrTransforms),
+            TriggerEvent::Cycles => Self::Cycled,
         })
     }
 
@@ -266,6 +270,7 @@ impl ClassifiedTrigger {
             Self::LifeLost => EventKind::LifeLost,
             Self::CountersPut(_) => EventKind::CountersPut,
             Self::Transformed => EventKind::Transformed,
+            Self::Cycled => EventKind::Cycled,
         }
     }
 }

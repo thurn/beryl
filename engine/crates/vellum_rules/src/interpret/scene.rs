@@ -120,6 +120,8 @@ pub(crate) struct Known<L: Layout> {
     pub(crate) toughness: L::Pt,
     pub(crate) mana_value: u32,
     pub(crate) counters: CountersHeld<L>,
+    /// The X it remembers: an X/X token's size, which a copy of it made after it left has.
+    pub(crate) x: L::Count,
 }
 
 /// What a resolution keeps between its instructions.
@@ -716,6 +718,7 @@ impl<L: Layout> Scene<'_, L> {
             toughness: self.s.toughness(self.t, slot),
             mana_value: u32::try_from(self.s.mana_value(self.t, slot)).unwrap_or(u32::MAX),
             counters: self.s.counters(slot).held(),
+            x: self.s.x_of(slot),
         }
     }
 

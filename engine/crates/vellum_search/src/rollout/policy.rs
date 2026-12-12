@@ -18,6 +18,7 @@ use super::{Candidate, LIBRARY_LOW, Pick, PolicyWeights, Rules};
 use crate::values::{CardInfo, CardValues};
 
 mod combat;
+mod cycling;
 mod limits;
 mod sacrifice;
 
@@ -491,6 +492,11 @@ impl<L: Layout> Policy<'_, L> {
         }
         if RESTRICTED && super::targets::return_cost_untap(a) {
             return self.untap_worth(slot, i, a);
+        }
+        if a.is_cycling()
+            && let Some(worth) = self.x_cycling_worth(self.t.def(card).face(o.face()), a)
+        {
+            return worth;
         }
         // An ability with {X} in its cost activated with no mana to spare for X is activated
         // for X = 0, which does the least the ability can, and could be activated so again and

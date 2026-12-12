@@ -25,6 +25,7 @@ pub const INSECT_TOKEN: &str = "Insect Token";
 pub const MAP_TOKEN: &str = "Map Token";
 pub const ROGUE_TOKEN: &str = "Rogue Token";
 pub const SAMURAI_TOKEN: &str = "Samurai Token";
+pub const SHARK_TOKEN: &str = "Shark Token";
 
 /// The Food token's name: its subtype plus the word "Token"
 /// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)).
@@ -465,3 +466,14 @@ pub static GIFT_A_TREASURE: Effect = create_tokens(Players::GiftRecipient, &TREA
 ///
 /// [CR 702.174i]: https://yawgatog.com/resources/magic-rules/#R702174i
 pub static GIFT_AN_OCTOPUS: Effect = create_tokens(Players::GiftRecipient, &OCTOPUS, 1);
+
+// Token printings as made by: Shark Typhoon
+
+/// The blue Shark creature token with flying that Shark Typhoon creates X/X
+/// ([`vellum_card::Effect::CreateSizedTokens`]): its power and toughness are each the X it was
+/// created with ([`Ability::sized_by_x`]). Other cards that create an X/X Shark, such as
+/// Shark Typhoon's Commander printings, share it.
+pub static SHARK: CardDef = Token::SharkToken
+    .keywords(Keywords::FLYING)
+    .abilities(&[Ability::sized_by_x()])
+    .card();

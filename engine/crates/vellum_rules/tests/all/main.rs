@@ -62,6 +62,7 @@ mod counter_replacements;
 mod counters_put;
 mod craft;
 mod crimes;
+mod cycling_triggers;
 mod damage_counters;
 mod damage_to_player;
 mod dash;

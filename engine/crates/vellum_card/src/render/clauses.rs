@@ -688,6 +688,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::CreateTappedTokens { player, .. }
         | Effect::CreateAttackingTokens { player, .. }
         | Effect::CreateCopies { player, .. }
+        | Effect::CreateSizedTokens(&crate::SizedTokens { player, .. })
         | Effect::AddMana { player, .. }
         | Effect::AddManaOfKind { player, .. }
         | Effect::AddManaInAnyCombination { player, .. }

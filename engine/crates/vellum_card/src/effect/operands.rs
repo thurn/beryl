@@ -23,6 +23,8 @@ pub struct Operands<'a> {
     /// A second set of objects, as the creature an Equipment is attached to.
     pub to: Option<&'a Objects>,
     pub amount: Option<&'a Amount>,
+    /// A second amount, as the size of the X/X tokens [`Effect::CreateSizedTokens`] creates.
+    pub size: Option<&'a Amount>,
     pub filter: Option<&'a Filter>,
     pub condition: Option<&'a Condition>,
 }
@@ -34,6 +36,7 @@ impl<'a> Operands<'a> {
         objects: None,
         to: None,
         amount: None,
+        size: None,
         filter: None,
         condition: None,
     };
@@ -281,6 +284,10 @@ impl Effect {
                 player,
                 amount: count,
             } => Operands::of_players(player).amount(count),
+            Effect::CreateSizedTokens(sized) => Operands {
+                size: Some(&sized.size),
+                ..Operands::of_players(&sized.player).amount(&sized.count)
+            },
             Effect::CreateAttackingTokens {
                 player,
                 count,

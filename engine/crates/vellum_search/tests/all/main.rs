@@ -50,6 +50,7 @@ mod shared;
 mod shrink;
 mod turn;
 mod waste;
+mod x_cycling;
 
 /// The other seat of a table of two. A test at a table of two names it this way; rules code
 /// asks the state for `opponents_of` or `next_player`.

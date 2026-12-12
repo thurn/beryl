@@ -455,8 +455,14 @@ pub(super) fn fires<L: Layout>(
             };
             counters::put(&subject, wanted, object, kind, count, words)
         }
-        // No trigger is classified under these kinds yet.
-        MatchedEvent::Cycled { .. } => None,
+        // The cycled card where it now is, the cycler, and the X paid in the cycling cost (see
+        // CR 702.29c). "This card" is the card's own ability, found where the card went.
+        MatchedEvent::Cycled { player, card, x } => {
+            let ClassifiedTrigger::Cycled = classified else {
+                return Ok(None);
+            };
+            (whose(player) && subject.matches(card, words)).then(|| info(Some(card), player, x))
+        }
     })
 }
 

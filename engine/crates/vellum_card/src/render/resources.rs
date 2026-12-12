@@ -565,6 +565,39 @@ impl Ctx {
         count: Amount,
         adjectives: &str,
     ) -> String {
+        self.sized_tokens(token, count, adjectives, None)
+    }
+
+    /// "Create an X/X blue Shark creature token with flying", with ", where X is [size]" when
+    /// the size is another amount ([`crate::Effect::CreateSizedTokens`]).
+    pub(super) fn create_sized_tokens(&mut self, sized: &crate::SizedTokens) -> String {
+        self.clause(sized.player, ("create", "creates"), |c| {
+            let tokens = c.sized_tokens(sized.token, sized.count, "", Some("X/X"));
+            // "X" is said "ex": "an X/X".
+            let tokens = match tokens.strip_prefix("a X/X") {
+                Some(rest) => format!("an X/X{rest}"),
+                None => tokens,
+            };
+            if sized.size == Amount::X {
+                tokens
+            } else if sized.size == Amount::ManaValue(crate::Objects::TriggeredOn) {
+                // After the token, "its" would be the token's: "that spell's mana value".
+                format!("{tokens}, where X is {}'s mana value", c.triggered_on())
+            } else {
+                format!("{tokens}, where X is {}", c.amount(sized.size))
+            }
+        })
+    }
+
+    /// [`Ctx::tokens_with_adjectives`], with the power and toughness `size` says in place of
+    /// the face's when it has one.
+    fn sized_tokens(
+        &mut self,
+        token: &'static CardDef,
+        count: Amount,
+        adjectives: &str,
+        size: Option<&str>,
+    ) -> String {
         let Some(face) = token.faces.first() else {
             return self.count_of(count, "token", "tokens");
         };
@@ -620,7 +653,12 @@ impl Ctx {
             // An ability of a token is the token's own, so its quoted text names the
             // token ("Sacrifice this token: Add {C}."), not the spell that creates it.
             let spell_this = std::mem::replace(&mut self.this, "this token".to_owned());
-            keywords.extend(face.abilities.iter().map(|ability| self.quoted(ability)));
+            // The size is said as its power and toughness ("an X/X"), not quoted.
+            keywords.extend(
+                (face.abilities.iter())
+                    .filter(|ability| !ability.is_sized_by_x())
+                    .map(|ability| self.quoted(ability)),
+            );
             self.this = spell_this;
             let with = if keywords.is_empty() {
                 String::new()
@@ -631,8 +669,8 @@ impl Ctx {
             if !supertypes.is_empty() {
                 supertypes.push(' ');
             }
-            let named =
-                format!("{adjectives}{supertypes}{power}/{toughness} {colors} {subtypes} {types}");
+            let size = size.map_or_else(|| format!("{power}/{toughness}"), str::to_owned);
+            let named = format!("{adjectives}{supertypes}{size} {colors} {subtypes} {types}");
             // A token the effect names, as "create Marit Lage, a legendary 20/20 black Avatar
             // creature token" does. One the effect doesn't name is named by its subtypes and
             // the word "Token" (CR 111.4), which the text doesn't say.

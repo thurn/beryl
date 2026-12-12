@@ -167,14 +167,18 @@ pub fn read_amounts(spec: &LayerSpec) -> Result<(), Unapplied> {
             continue;
         };
         let base = matches!(modification, Modification::SetBasePt(..));
-        if matches!(
+        let defining = matches!(
             modification,
             Modification::SetPower(_) | Modification::SetPt(..)
-        ) {
+        );
+        if defining {
             defines(spec)?;
         }
         for amount in [Some(power), toughness].into_iter().flatten() {
-            if !(base && is_its_mana_value(amount)) {
+            // An X/X token's own X, which it remembers from the effect that created it
+            // (`Ability::sized_by_x`).
+            let its_x = defining && matches!(amount, Amount::X);
+            if !((base && is_its_mana_value(amount)) || its_x) {
                 read_as_the_layer_applies(amount)?;
             }
         }

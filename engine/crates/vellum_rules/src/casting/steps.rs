@@ -533,6 +533,9 @@ pub(super) fn finish<L: Layout>(
         return crate::game::special::take(s, t, sink, c.player);
     } else {
         sink.push(ability_event(entry));
+        if t.listens_anywhere().hears(EventKind::Cycled) {
+            super::cycled::top_cycled(s, t)?;
+        }
     }
     if t.listens_anywhere().hears(EventKind::Targeted) {
         top_targeted(s, t)?;

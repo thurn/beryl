@@ -2,6 +2,7 @@
 
 use crate::characteristics::{Colors, Subtype, Supertypes};
 use crate::counter::CounterKind;
+use crate::definition::CardDef;
 use crate::effect::{Amount, Condition, Effect, Objects, Players};
 use crate::filter::Filter;
 use crate::index::GrantIx;
@@ -492,4 +493,21 @@ pub enum Regeneration {
     Allowed,
     /// "[It] can't be regenerated": no regeneration shield applies.
     Forbidden,
+}
+
+/// What [`Effect::CreateSizedTokens`] creates: "[player] creates [count] X/X [token] tokens,
+/// where X is [size]". `size` is read once, as the instruction begins (see CR 608.2h), and
+/// each token remembers it as its X, which its characteristic-defining ability
+/// ([`crate::Ability::sized_by_x`], which `token` must have) makes its power and toughness
+/// (see CR 111.3: "The spell or ability that creates a token may define the values of any
+/// number of characteristics for the token. This becomes the token's "text." The
+/// characteristic values defined this way are the token's copiable values."). A copy of
+/// the token copies that X. Shark Typhoon's Shark, Hydra Broodmaster's Hydras, Grakmaw,
+/// Skyclave Ravager's Hydra and Quartzwood Crasher's Dinosaur.
+#[derive(Clone, Copy, Debug)]
+pub struct SizedTokens {
+    pub player: Players,
+    pub token: &'static CardDef,
+    pub count: Amount,
+    pub size: Amount,
 }

@@ -18,6 +18,7 @@ mod commander;
 mod convoke;
 pub(crate) mod cost_choice;
 mod costs;
+mod cycled;
 mod delve;
 mod disturb;
 mod divide;

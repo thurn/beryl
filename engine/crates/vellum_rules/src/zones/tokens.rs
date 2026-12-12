@@ -278,6 +278,49 @@ pub(crate) fn create_tapped_instruction<L: Layout>(
     create_entering_instruction(run, players, token, count, how)
 }
 
+/// [`Effect::CreateSizedTokens`](vellum_card::Effect::CreateSizedTokens): "[Player] creates
+/// [count] X/X [token] tokens, where X is [size]". The size is read once, as the instruction
+/// begins, and each token remembers it as its X, which its characteristic-defining ability
+/// makes its power and toughness (see [CR 111.3]): "The spell or ability that creates a token
+/// may define the values of any number of characteristics for the token." The outcome is the
+/// tokens.
+///
+/// [CR 111.3]: https://yawgatog.com/resources/magic-rules/#R1113
+pub(crate) fn create_sized_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    sized: &vellum_card::SizedTokens,
+) -> Result<Outcome<L>, Full> {
+    let count = run.scene().amount(sized.count)?;
+    if count.is_zero() {
+        return Ok(Outcome::NOTHING);
+    }
+    let size = run.scene().amount(sized.size)?;
+    let mut tokens = Bitboard::EMPTY;
+    for player in run.in_turn_order(sized.player) {
+        let game = run.game();
+        let what = predefined(game.table, sized.token);
+        tokens |= create_sized(game, player, what, count, size)?;
+    }
+    Ok(Outcome::acted_on(run.state(), tokens))
+}
+
+/// Creates `count` tokens with the copiable values `what`, each remembering `x` as the X its
+/// characteristic-defining ability reads (`Ability::sized_by_x`). With no X, the tokens are
+/// created as any are.
+fn create_sized<L: Layout>(
+    game: &mut Game<'_, L>,
+    controller: Seat,
+    what: Copiable<L>,
+    count: L::Count,
+    x: L::Count,
+) -> Result<Bitboard<L::Slot>, Full> {
+    let entry = Entry {
+        x,
+        ..Entry::default()
+    };
+    create_batch(game, controller, what, count, entry, x.is_zero())
+}
+
 /// Each of `players`, in turn order, creates `count` tokens of `token`, entering as `how` says.
 fn create_entering_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
@@ -333,11 +376,10 @@ pub(crate) fn create_copies_instruction<L: Layout>(
     let who = run.scene().players(players);
     let mut created = Bitboard::EMPTY;
     let mut copy =
-        |game: &mut Game<'_, L>, what: Copiable<L>, copies: L::Count| -> Result<(), Full> {
+        |game: &mut Game<'_, L>, what: Copiable<L>, copies: L::Count, x| -> Result<(), Full> {
             let what = what.with_flipped_status(game.table, false);
             for player in game.state.players_in_turn_order(who) {
-                let how = TokenEntry::default();
-                created |= create(game, player, excepted(what)?, copies, how)?;
+                created |= create_sized(game, player, excepted(what)?, copies, x)?;
             }
             Ok(())
         };
@@ -347,7 +389,7 @@ pub(crate) fn create_copies_instruction<L: Layout>(
             .scene()
             .departed_source_copiable()
             .unwrap_or_else(|| Copiable::of_card(run.resolution().entry.card()));
-        copy(run.game(), what, count)?;
+        copy(run.game(), what, count, L::Count::ZERO)?;
     }
     let scale_by_stack = !matches!(of, Objects::This);
     while let Some(object) = run.state().next_permanent(&mut originals) {
@@ -365,15 +407,18 @@ pub(crate) fn create_copies_instruction<L: Layout>(
         } else {
             count
         };
-        copy(run.game(), what, copies)?;
+        let x = sized_x(table, what, run.state().x_of(object.slot()));
+        copy(run.game(), what, copies, x)?;
     }
     // A target for each place at most, in the order they were chosen.
     let mut moved: L::Queue<_, TARGETS> = Default::default();
-    for what in run.scene().moved(of).filter_map(|known| known.copiable) {
-        moved.push_bounded(what);
+    for known in run.scene().moved(of) {
+        if let Some(what) = known.copiable {
+            moved.push_bounded((what, sized_x(table, what, known.x)));
+        }
     }
-    for &what in moved.as_slice() {
-        copy(run.game(), what, count)?;
+    for &(what, x) in moved.as_slice() {
+        copy(run.game(), what, count, x)?;
     }
     Ok(Outcome::acted_on(run.state(), created))
 }
@@ -400,4 +445,20 @@ pub(crate) fn create_attacking_instruction<L: Layout>(
         tokens |= create_attacking(game, resolution, player, what, count, defending)?;
     }
     Ok(Outcome::acted_on(run.state(), tokens))
+}
+
+/// The X a copy of a permanent whose copiable values are `what` and which remembers `x`
+/// keeps: that of an X/X token (`Ability::sized_by_x`), whose size its creator defined as a
+/// copiable value (see [CR 707.2]): "When copying an object, the copy acquires the copiable
+/// values of the original object's characteristics". Any other permanent's X is its spell's,
+/// which a copy does not have.
+///
+/// [CR 707.2]: https://yawgatog.com/resources/magic-rules/#R7072
+#[allow(
+    clippy::disallowed_methods,
+    reason = "whether the copiable values define their size by X is printed on their face"
+)]
+fn sized_x<L: Layout>(t: &GameTable, what: Copiable<L>, x: L::Count) -> L::Count {
+    let sized = (what.face(t).abilities.iter()).any(vellum_card::Ability::is_sized_by_x);
+    if sized { x } else { L::Count::ZERO }
 }

@@ -139,6 +139,7 @@ impl Scope<'_> {
         };
         let entry = match effect {
             Effect::Keyword(keyword) => keyword.check(),
+            Effect::CreateSizedTokens(sized) => sized_token(sized.token),
             Effect::OnStack(crate::StackEffect::Ward) => {
                 if ward_cost_ok(self.ability) {
                     Ok(())
@@ -573,6 +574,10 @@ impl Scope<'_> {
             Some(amount) => self.amount(amount),
             None => Ok(()),
         };
+        let size = match operands.size {
+            Some(amount) => self.amount(amount),
+            None => Ok(()),
+        };
         let filter = match operands.filter {
             Some(filter) => self.filter(filter),
             None => Ok(()),
@@ -583,7 +588,26 @@ impl Scope<'_> {
         };
         both(
             both(players, others),
-            both(both(objects, to), both(both(amount, filter), condition)),
+            both(
+                both(objects, to),
+                both(both(both(amount, size), filter), condition),
+            ),
         )
     }
+}
+
+/// Whether `token` can be created X/X ([`Effect::CreateSizedTokens`]): one face with
+/// [`crate::Ability::sized_by_x`].
+const fn sized_token(token: &crate::CardDef) -> Checked {
+    let [face] = token.faces else {
+        return Err(Malformed::SizedToken);
+    };
+    let mut i = 0;
+    while i < face.abilities.len() {
+        if face.abilities[i].is_sized_by_x() {
+            return Ok(());
+        }
+        i += 1;
+    }
+    Err(Malformed::SizedToken)
 }

@@ -766,8 +766,7 @@ pub enum Effect {
     Proliferate,
     /// An instruction about a spell or ability on the stack ([`super::StackEffect`]).
     OnStack(super::StackEffect),
-    /// "[First] fights [second]": each creature deals damage equal to its power to the other
-    /// ([`super::build::fight`]), as Prey Upon, Kraul Harpooner and Primal Might say.
+    /// "[First] fights [second]" ([`super::build::fight`]): Prey Upon and Kraul Harpooner.
     Fight(Objects, Objects),
     /// "[Player] creates [count] tapped [token] tokens", which never became tapped (see
     /// CR 603.2e): Baloth Prime's 4/4 Beast and Magda, the Hoardmaster's Treasure.
@@ -796,4 +795,6 @@ pub enum Effect {
     RingTempts(Players),
     /// "Roll a d[sides]." and its results table, one ability (see CR 706): [`super::dice`].
     RollDie(super::Roll),
+    /// "[Player] creates [count] X/X [token] tokens, where X is [size]" ([`super::SizedTokens`]).
+    CreateSizedTokens(&'static super::SizedTokens),
 }
