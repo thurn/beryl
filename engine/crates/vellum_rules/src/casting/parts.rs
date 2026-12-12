@@ -551,10 +551,15 @@ pub(super) fn decision<L: Layout>(
     let entry = top(s);
     let (action, chosen) = part_being_paid(t, entry, c);
     // Craft's materials are never the craft permanent, which its cost exiles first: "exile".
+    // Only a tap of creatures by power or of one creature can be saddle's or station's.
     let purpose = if materials::is_materials(part_at(t, entry, step(c).part)) {
         Purpose::ExileCost
-    } else {
+    } else if action == CostAction::Tap
+        && matches!(chosen.measure, Measure::TotalPower(_) | Measure::Count(1))
+    {
         keyword_purpose(t, entry).unwrap_or_else(|| purpose(action, chosen))
+    } else {
+        purpose(action, chosen)
     };
     let (prompt, left) = (Prompt::new(purpose), step(c).left);
     let (kind, candidates, prompt) = match chosen.measure {
