@@ -178,6 +178,9 @@ pub struct Permanent {
     /// Doesn't untap during its controller's next untap step.
     #[serde(default, skip_serializing_if = "is_default")]
     pub skips_next_untap: bool,
+    /// The seat of the player who exerted it, until that player's next untap step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exerted_by: Option<u8>,
     /// Who knows a face-down permanent's card.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub known: Vec<u8>,
@@ -455,6 +458,10 @@ impl Checkpoint {
             if b.skips_next_untap {
                 s.mark(slot, ObjectMarks::SKIPS_NEXT_UNTAP).map_err(full)?;
             }
+            if let Some(seat) = b.exerted_by {
+                let seat = Seat::try_new(seat).ok_or_else(|| format!("no seat {seat}"))?;
+                s.mark(slot, ObjectMarks::exerted_by(seat)).map_err(full)?;
+            }
             if b.face == Face::Down {
                 for p in s.seated().in_seat_order() {
                     s.board().set_known(p, slot, b.known.contains(&p.get()));
@@ -714,6 +721,7 @@ fn permanent<L: Layout>(
         solved: s.is_solved(slot),
         monstrous: s.is_monstrous(slot),
         skips_next_untap: s.marks(slot).contains(ObjectMarks::SKIPS_NEXT_UNTAP),
+        exerted_by: s.marks(slot).exerter().map(Seat::get),
         known: if face == Face::Down {
             knowers(s, slot)
         } else {

@@ -159,6 +159,11 @@ impl Capability {
             if a.is_split_second() {
                 found |= Capability::StackStatics.bit();
             }
+            // Exert is chosen as its creature is declared as an attacker (see CR 701.43d), and
+            // an exerted creature skips its exerter's next untap (see CR 701.43a).
+            if a.is_exert() {
+                found |= Capability::AttackChoices.bit() | Capability::SkipsUntap.bit();
+            }
             // Day and night change as each turn begins by the spells its previous active
             // player cast (see CR 502.2), and the designation is kept among the player marks.
             if a.is_daybound() || a.is_nightbound() {

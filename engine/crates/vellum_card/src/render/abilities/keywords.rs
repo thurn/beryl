@@ -19,7 +19,7 @@ impl Ctx {
         if let Some((quality, cost)) = ability.splice() {
             return Some(self.splice(quality, cost, reminder));
         }
-        if let Some(line) = plot(ability, reminder) {
+        if let Some(line) = plot(ability, reminder).or_else(|| self.exert_line(ability, reminder)) {
             return Some(line);
         }
         if let Some(line) = self.suspend(ability, reminder) {

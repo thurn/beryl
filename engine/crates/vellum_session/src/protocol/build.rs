@@ -457,13 +457,13 @@ fn stunned<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> bool {
     vellum_engine::UnsignedNumber::to_u64(obs.counters(slot).get(CounterKind::Stun)) > 0
 }
 
-/// Whether the permanent in `slot` carries the mark that keeps it tapped through its
-/// controller's next untap step. Without `Capability::SkipsUntap` no game writes the mark.
+/// Whether the permanent in `slot` carries a mark that keeps it tapped through an untap step:
+/// its controller's next one, or that of the player who exerted it (see CR 701.43a). Without
+/// `Capability::SkipsUntap` no game writes either mark.
 fn skips_next_untap<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> bool {
-    t.can(Capability::SkipsUntap)
-        && obs.memos(slot).iter().any(|memo| {
-            matches!(memo, Memo::Marks(marks) if marks.contains(ObjectMarks::SKIPS_NEXT_UNTAP))
-        })
+    let skips = ObjectMarks::SKIPS_NEXT_UNTAP.union(ObjectMarks::EXERTED);
+    let marked = |memo: Memo<L>| matches!(memo, Memo::Marks(m) if m.intersects(skips));
+    t.can(Capability::SkipsUntap) && obs.memos(slot).iter().any(marked)
 }
 
 fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> ObjectView {

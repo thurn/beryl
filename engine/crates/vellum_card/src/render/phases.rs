@@ -68,6 +68,17 @@ impl Ctx {
         condition: Option<Condition>,
         ability: AbilityIx,
     ) -> Vec<String> {
+        self.reflexive_after(condition, ability, false)
+    }
+
+    /// [`Ctx::reflexive`], where `named` says the sentence before named the source, so the
+    /// reflexive ability calls it "it", as exert's "When you do, it deals 4 damage".
+    pub(super) fn reflexive_after(
+        &mut self,
+        condition: Option<Condition>,
+        ability: AbilityIx,
+        named: bool,
+    ) -> Vec<String> {
         let lead = match condition {
             Some(condition) => self.reflexive_condition(condition),
             None => "you do".to_owned(),
@@ -87,10 +98,11 @@ impl Ctx {
         );
         self.begin(reflexive.targets(), reflexive.trigger());
         let lead = self.trigger_condition(format!("when {lead}"), reflexive);
-        let source_was_named = matches!(
-            reflexive.condition(),
-            Some(Condition::Compare(Amount::Count(Objects::Other(_)), _, _))
-        );
+        let source_was_named = named
+            || matches!(
+                reflexive.condition(),
+                Some(Condition::Compare(Amount::Count(Objects::Other(_)), _, _))
+            );
         let saved_this = std::mem::replace(&mut self.this_is_it, source_was_named);
         let mut clauses = self.body(reflexive.body());
         self.this_is_it = saved_this;

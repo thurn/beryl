@@ -23,6 +23,7 @@ use crate::table::{Capability, GameTable};
 use vellum_kernel::reference::Permanent;
 
 mod assignment;
+pub(crate) mod attack_choices;
 pub(crate) mod attack_cost;
 pub(crate) mod attacks_player;
 mod banding;

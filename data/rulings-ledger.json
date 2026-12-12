@@ -3921,6 +3921,37 @@
     }
   ],
   "Glorious Anthem": [],
+  "Glorybringer": [
+    {
+      "published_at": "2017-04-18",
+      "hash": "35eeeaa8b643",
+      "scenario": [
+        "Glorybringer stolen and exerted untaps in its owner's untap step"
+      ]
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "5714e47c186b",
+      "scenario": [
+        "Glorybringer stolen and exerted untaps in its owner's untap step"
+      ]
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "852d0736822f",
+      "covered": "Ability::exert"
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "d06df0da90c5",
+      "covered": "Ability::exert"
+    },
+    {
+      "published_at": "2017-04-18",
+      "hash": "660fe4dd26b8",
+      "untestable": "Glorybringer only exerts itself, and no implemented card taps a creature and keeps it from untapping, so no scenario can compare such an effect with exert."
+    }
+  ],
   "Gold Myr": [],
   "Grafdigger's Cage": [
     {

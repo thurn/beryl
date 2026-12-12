@@ -474,6 +474,11 @@ impl Holes<'_> {
                 |card| Msg::prompt_madness_title(card),
                 Msg::prompt_madness_unnamed(),
             )),
+            Purpose::Exert => Said::may(named(
+                self.source,
+                |card| Msg::prompt_exert_title(card),
+                Msg::prompt_exert_unnamed(),
+            )),
             Purpose::CommandZone => Said::may(named(
                 self.source,
                 |card| Msg::prompt_command_zone_title(card),

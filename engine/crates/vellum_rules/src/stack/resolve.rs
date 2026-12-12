@@ -136,7 +136,8 @@ fn resolve_top<L: Layout>(
         | Pending::CompanionPayment { .. }
         | Pending::PayingToAttack { .. }
         | Pending::ArrangePiles { .. }
-        | Pending::CommandZone { .. } => Default::default(),
+        | Pending::CommandZone { .. }
+        | Pending::Exert { .. } => Default::default(),
     };
     let may_ask = replacement::resolution_may_ask(s, t, entry, ability);
     // The source is asked first: whether an ability written as data asks is read from its

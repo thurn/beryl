@@ -65,6 +65,7 @@ impl<L: Layout> ManaActionStart<L> {
             | Pending::Companion { .. }
             | Pending::ArrangePiles { .. }
             | Pending::CommandZone { .. }
+            | Pending::Exert { .. }
             | Pending::ManaType(_)
             | Pending::EnterPaying { .. }
             | Pending::ManaAction(_) => return None,

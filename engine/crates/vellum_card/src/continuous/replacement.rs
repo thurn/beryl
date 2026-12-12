@@ -650,6 +650,7 @@ impl ChosenKind {
             | Purpose::Multikicker
             | Purpose::Splice
             | Purpose::Madness
+            | Purpose::Exert
             | Purpose::Fight
             | Purpose::KeepByType
             | Purpose::TakeByType => None,

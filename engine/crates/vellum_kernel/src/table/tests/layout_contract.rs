@@ -200,10 +200,19 @@ fn store_bits() {
         (ObjectMarks::RENOWNED, 1),
         (ObjectMarks::SADDLED, 2),
         (ObjectMarks::ECHO_DUE, 3),
+        (ObjectMarks::EXERTED, 4),
     ];
     for (mark, bit) in marks {
         assert_eq!(mark.bits(), 1 << bit, "{mark:?}");
     }
+    // Exert keeps the exerting player's seat in the three bits above `EXERTED`.
+    for seat in Seat::ALL {
+        let exerted = ObjectMarks::exerted_by(seat);
+        assert!(ObjectMarks::EXERT.contains(exerted), "{seat:?}");
+        assert_eq!(exerted.exerter(), Some(seat));
+    }
+    // The exert question names its attacker within the size the open questions already had.
+    assert_eq!(size_of::<crate::pending::Pending<Small>>(), 424);
 
     let flags = [
         (TurnFlag::DealtDamage, 3, Capability::DealtDamageThisTurn),

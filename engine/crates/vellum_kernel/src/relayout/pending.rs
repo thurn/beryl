@@ -88,6 +88,9 @@ impl<L: Layout> Relayout for Pending<L> {
             &Pending::CommandZone { chosen } => Pending::CommandZone {
                 chosen: bits(chosen),
             },
+            &Pending::Exert { attacker } => Pending::Exert {
+                attacker: slot(attacker),
+            },
             &Pending::DeclareAttackers { attacker } => Pending::DeclareAttackers {
                 attacker: attacker.map(slot),
             },

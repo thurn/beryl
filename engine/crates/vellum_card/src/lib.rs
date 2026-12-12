@@ -116,8 +116,8 @@ pub mod prelude {
         tap_and_sacrifice, unless_its_controller_pays, when_enters, when_leaves, whenever_attacks,
     };
     pub use crate::{
-        AFFINITY_FOR_ARTIFACTS, Ability, AbilityCost, AbilitySources, Added, Amount, Army,
-        Attacking, BasicLandTypes, CardDef, CastFace, CastNumber, CastTerms, CastingKind,
+        AFFINITY_FOR_ARTIFACTS, Ability, AbilityCost, AbilityIx, AbilitySources, Added, Amount,
+        Army, Attacking, BasicLandTypes, CardDef, CastFace, CastNumber, CastTerms, CastingKind,
         CastingOption, Castings, ChosenKind, Colors, ComboAnswer, ComboDef, ComboOutcome,
         ComboPick, ComboStep, CommanderKeyword, Comparison, Condition, CopyChange, CopyException,
         Cost, CostAction, CostPart, CounterKind, DeckCondition, Duration, EMBALMED, ETERNALIZED,

@@ -487,6 +487,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::split_second::SCENARIOS,
     ),
     (
+        "keywords::exert",
+        names::GLORYBRINGER,
+        keywords::exert::SCENARIOS,
+    ),
+    (
         "keywords::hideaway",
         keywords::hideaway::SHELLDOCK,
         keywords::hideaway::SCENARIOS,

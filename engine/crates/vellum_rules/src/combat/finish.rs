@@ -10,7 +10,7 @@ use crate::fixed::Full;
 use crate::layout::Layout;
 use crate::replacement::event::{self, Sink};
 use crate::state::State;
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 
 /// Finishes the attack declaration: the attackers tap, any cost to attack is paid, then attack
 /// triggers trigger.
@@ -54,10 +54,29 @@ fn tap_and_declare<L: Layout>(
 ) -> Result<(), Full> {
     let attackers = attack_cost::attacking(s);
     tap_attackers(s, t, sink, attackers)?;
+    // An optional cost paid as a creature attacks, as exert is, is chosen before the total
+    // cost to attack is determined (see CR 508.1g and see CR 508.1h). A question splits the
+    // group, and its answer goes on from `pay_then_announce`.
+    if t.can(Capability::AttackChoices) && super::attack_choices::ask(s, t) {
+        return Ok(());
+    }
     if attack_cost::possible(t) {
         return attack_cost::pay_then_announce(s, t, sink);
     }
     announce_attack(s, t, sink, attackers)
+}
+
+/// The rest of the declaration once the choices made as creatures attack are made: any cost
+/// to attack is paid, then the attack is announced.
+pub(super) fn pay_then_announce<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+) -> Result<(), Full> {
+    if attack_cost::possible(t) {
+        return attack_cost::pay_then_announce(s, t, sink);
+    }
+    announce_attack(s, t, sink, attack_cost::attacking(s))
 }
 
 /// Taps the attackers without vigilance, in battlefield order.

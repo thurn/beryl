@@ -1,0 +1,3 @@
+# Exert: a creature its controller may exert as it attacks, which then skips their next untap
+# step, with a linked "when you do" ability that deals damage to a creature.
+cards = ["Glorybringer"]

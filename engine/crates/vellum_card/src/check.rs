@@ -156,6 +156,16 @@ const fn check_abilities(face: &Face, abilities: &[Ability], has_source: bool) -
         {
             return Err(Malformed::Delayed);
         }
+        // Exert names its linked "when you do" ability by index, a reflexive one of the face.
+        if let Some(Some(linked)) = abilities[i].exert_linked()
+            && !(linked.index() < abilities.len()
+                && matches!(
+                    abilities[linked.index()].trigger(),
+                    Some(t) if t.delayed && matches!(t.event, crate::TriggerEvent::Reflexive)
+                ))
+        {
+            return Err(Malformed::Delayed);
+        }
         i += 1;
     }
     Ok(())

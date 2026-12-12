@@ -91,6 +91,7 @@ mod escape;
 mod evasion;
 mod events;
 mod every_creature_type;
+mod exert;
 mod fight;
 mod finality;
 mod flashback;

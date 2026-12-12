@@ -277,8 +277,14 @@ fn awaited(def: &'static CardDef, f: FaceIx) -> Vec<(String, Vec<Stimulus>)> {
                 | TriggerEvent::Leaves
         )
     });
-    if attacks && face.types.contains(Types::CREATURE) {
-        let combat = vec![Stimulus::PassUntil(TURN, TurnStep::EndOfCombat)];
+    // An exert ability is chosen as its creature attacks (CR 701.43d). Its runs go on to its
+    // controller's next upkeep, past the untap step an exerted creature skips.
+    let exerts = face.abilities.iter().any(Ability::is_exert);
+    if (attacks || exerts) && face.types.contains(Types::CREATURE) {
+        let mut combat = vec![Stimulus::PassUntil(TURN, TurnStep::EndOfCombat)];
+        if exerts {
+            combat.push(Stimulus::PassUntil(TURN + 2, TurnStep::Upkeep));
+        }
         out.push(("attack".to_owned(), combat));
     }
     for event in &events {

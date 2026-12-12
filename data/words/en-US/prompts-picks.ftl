@@ -443,6 +443,12 @@ prompt-madness =
     .title = Cast { $card } for its madness cost?
     .unnamed = Cast for its madness cost?
 
+# Composed: a placeholder until the exert prompt takes Arena's wording. `$card` is the
+# attacker's name.
+prompt-exert =
+    .title = Exert { $card }?
+    .unnamed = Exert this creature?
+
 # Composed: a placeholder until the command zone's interface takes Arena's Brawl wording.
 # `$card` is the commander's name.
 prompt-command-zone =

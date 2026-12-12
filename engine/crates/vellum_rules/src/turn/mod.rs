@@ -259,11 +259,15 @@ fn untap_restricted<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
 ) -> Result<(), Full> {
-    let skipped = if t.can(Capability::SkipsUntap) {
+    let mut skipped = if t.can(Capability::SkipsUntap) {
         skip_marked_untaps(s)
     } else {
         Bitboard::EMPTY
     };
+    // An exerted creature skips the untap step of the player who exerted it (see CR 701.43a).
+    if t.can(Capability::AttackChoices) {
+        skipped |= combat::attack_choices::skip_exerted_untaps(s);
+    }
     let stays_tapped = !t.rules_of(RuleKind::StaysTapped).is_empty();
     untap_all::<L, true>(s, t, sink, skipped, stays_tapped)
 }

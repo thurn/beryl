@@ -50,7 +50,7 @@ use vellum_engine::{
 
 use crate::values::{CardValues, Knowledge};
 use catalog::Catalog;
-use reads::{converge_x, miracle_castable};
+use reads::{converge_x, exert_worth, miracle_castable};
 use scores::ScoreList;
 
 pub use play::{Inline, rollout, rollout_to, soft_rollout, soft_rollout_after, soft_rollout_to};
@@ -334,6 +334,7 @@ impl RolloutPolicy {
                         life - i64::from(d.prompt.count) > 5
                     }
                     Purpose::Miracle => miracle_castable(t, obs, d),
+                    Purpose::Exert => exert_worth(t, obs, d),
                     // Fabricate's counters go on a creature with toughness 2 or more, which
                     // they make harder to kill; a smaller one makes Servos.
                     Purpose::Fabricate => d.about.sole().is_some_and(|slot| {

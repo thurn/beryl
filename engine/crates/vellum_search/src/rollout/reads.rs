@@ -42,3 +42,40 @@ fn converge_x_read<L: Layout>(
 ) -> Option<u8> {
     vellum_engine::converge_x(obs.shown(), t, d.player)
 }
+
+/// Whether to exert the attacker a [`Purpose::Exert`](vellum_engine::card::Purpose::Exert)
+/// question is about: only for its linked "when you do" ability, so with no linked ability
+/// never, and with one that targets only while a permanent the deciding player can see passes
+/// a permanent target's filter. Exerting keeps the attacker tapped through an untap step, so
+/// the default yes would exert every attack for nothing.
+#[cold]
+#[inline(never)]
+pub(super) fn exert_worth<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    d: &Decision<L>,
+) -> bool {
+    use vellum_engine::card::{ObjectAbility, TargetKind};
+    let Some(attacker) = d.about.sole() else {
+        return false;
+    };
+    let s = obs.shown();
+    let Some(Some(linked)) = s.abilities(t, attacker).find_map(|(_, a)| a.exert_linked()) else {
+        return false;
+    };
+    let Some((at, ability)) = s
+        .abilities(t, attacker)
+        .find(|&(at, _)| at == ObjectAbility::Own(linked))
+    else {
+        return false;
+    };
+    let words = obs.ability_words(attacker, at);
+    ability.targets().iter().all(|spec| {
+        !matches!(spec.kind, TargetKind::Permanent)
+            || spec.optional
+            || obs
+                .battlefield()
+                .iter()
+                .any(|&slot| obs.matches(t, &spec.filter, slot, &words))
+    })
+}

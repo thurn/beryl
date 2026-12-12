@@ -2262,6 +2262,28 @@ public final class VellumForgeHarness {
             };
         }
 
+        /**
+         * Vellum's answers to "exert" questions. Vellum asks about each attacker that can be
+         * exerted, one at a time in battlefield order. Forge asks once, with the whole list, after
+         * the attackers have tapped. The attackers that Vellum's answers exert are the ones Forge
+         * exerts. If Vellum's script has no answer left, Forge's AI decides for the whole list.
+         */
+        @Override
+        public List<Card> exertAttackers(List<Card> attackers) {
+            List<Card> exerted = new ArrayList<>();
+            for (Card attacker : attackers) {
+                JsonObject pick = run.takeFor(player, "exert");
+                if (pick == null) {
+                    run.notes.add("unscripted: exert " + attacker + " for p" + run.seat(player) + " (AI answered)");
+                    return super.exertAttackers(attackers);
+                }
+                if (pick.get("pick").getAsString().equals("Yes")) {
+                    exerted.add(attacker);
+                }
+            }
+            return exerted;
+        }
+
         @Override
         public boolean chooseBinary(SpellAbility sa, String question, BinaryChoiceType kind, Boolean defaultVal) {
             if (kind == BinaryChoiceType.HeadsOrTails) {

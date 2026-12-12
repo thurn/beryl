@@ -1,7 +1,7 @@
 //! A permanent's statuses, a bit each in one memo ([`Memo::Marks`]).
 //! Implements: none. Stores statuses for the rules to read.
 
-use super::{Full, Kinds, Layout, Memo, Queue, State};
+use super::{Full, Kinds, Layout, Memo, Queue, Seat, State};
 use crate::bitboard::Bitboard;
 
 /// Statuses of a permanent, a bit each. A status ends with its object, as every memo does
@@ -26,9 +26,34 @@ impl ObjectMarks {
     /// changes control, only in a game with [`crate::Capability::Echo`], and cleared when its
     /// controller's upkeep ends.
     pub const ECHO_DUE: ObjectMarks = ObjectMarks(1 << 3);
+    /// The creature was exerted (see CR 701.43a): it doesn't untap during the next untap step
+    /// of the player who exerted it, whose seat [`ObjectMarks::exerted_by`] keeps in the bits
+    /// above this one, and that untap step clears the mark whoever controls the creature then.
+    /// Written only in a game with [`crate::Capability::AttackChoices`].
+    pub const EXERTED: ObjectMarks = ObjectMarks(1 << 4);
+    /// The bits of [`ObjectMarks::EXERTED`]'s seat: three, for up to [`Seat::MAX`] players.
+    const EXERTER_SHIFT: u8 = 5;
+    /// [`ObjectMarks::EXERTED`] with the seat of the player who exerted the creature.
+    pub const EXERT: ObjectMarks = ObjectMarks(0b1111 << 4);
 
     /// The statuses the layers read: renowned and saddled.
     pub const LAYER_INPUTS: ObjectMarks = ObjectMarks::RENOWNED.union(ObjectMarks::SADDLED);
+
+    /// Exerted by `player` ([`ObjectMarks::EXERTED`]).
+    #[must_use]
+    pub const fn exerted_by(player: Seat) -> ObjectMarks {
+        ObjectMarks(ObjectMarks::EXERTED.0 | (player.get() << ObjectMarks::EXERTER_SHIFT))
+    }
+
+    /// The player who exerted the creature, if it is exerted ([`ObjectMarks::exerted_by`]).
+    #[must_use]
+    pub const fn exerter(self) -> Option<Seat> {
+        if self.intersects(ObjectMarks::EXERTED) {
+            Seat::try_new(self.0 >> ObjectMarks::EXERTER_SHIFT)
+        } else {
+            None
+        }
+    }
 
     /// Whether any status of `other` is here.
     #[must_use]

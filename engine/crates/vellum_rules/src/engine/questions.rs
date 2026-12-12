@@ -98,6 +98,7 @@ pub fn decision<L: Layout>(
         Pending::OrderEntered { group } => Ok(arrival_timestamps::decision(s, group)),
         Pending::ArrangePiles { group } => Ok(piles::decision(s, group)),
         Pending::CommandZone { .. } => crate::zones::command::decision(s),
+        Pending::Exert { attacker } => combat::attack_choices::decision(s, attacker),
         // The question is about the land entering, for this much life.
         Pending::EnterPayingLife { slot, life } => Ok(options(
             crate::replacement::entering_player(s, slot, None),
@@ -478,6 +479,13 @@ pub(super) fn perform_machine<L: Layout>(
             let option = d.candidates.option(c).expect("a payment");
             act(s, &mut x.events, d.player, None);
             let done = combat::attack_cost::pay(s, t, &mut x.events, remaining, option);
+            x.events.leave();
+            done
+        }
+        Pending::Exert { attacker } => {
+            let yes = d.candidates.option(c) == Some(Opt::Yes);
+            act(s, &mut x.events, d.player, None);
+            let done = combat::attack_choices::answer(s, t, &mut x.events, attacker, yes);
             x.events.leave();
             done
         }

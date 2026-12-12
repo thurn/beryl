@@ -513,6 +513,12 @@ purposes! {
     /// changed only to another legal target." No option keeps it. Where an effect changes
     /// one of several targets to a given object, the same purpose asks which one changes.
     ChangeTarget = "change-target" => Pick,
+    /// Whether to exert an attacker as it is declared ([CR 701.43d]), an optional cost to
+    /// attack: yes keeps it from untapping during its controller's next untap step and
+    /// triggers its linked "when you do" ability. The question is about the attacker.
+    ///
+    /// [CR 701.43d]: https://yawgatog.com/resources/magic-rules/#R70143d
+    Exert = "exert" => YesNo,
 }
 
 impl Purpose {

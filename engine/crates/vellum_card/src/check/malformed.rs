@@ -79,7 +79,9 @@ pub enum Malformed {
     /// carries one object. Or [`Effect::Reflexive`] of an ability that is not written with
     /// [`crate::Trigger::REFLEXIVE`], or an [`Effect::Delay`] of one that is. Or
     /// [`Effect::GrantTrigger`] of an ability whose trigger states no duration
-    /// ([`crate::Trigger::until`]), or an [`Effect::Delay`] of one that does.
+    /// ([`crate::Trigger::until`]), or an [`Effect::Delay`] of one that does. Or an exert
+    /// ability ([`crate::Ability::exert`]) linked to one not written with
+    /// [`crate::Trigger::REFLEXIVE`].
     Delayed,
     /// A batched trigger must listen for a supported zone change with a plural subject, or for
     /// counters put.
