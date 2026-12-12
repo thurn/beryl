@@ -35,19 +35,11 @@ fn spans(prompt: Option<Shown<'_>>) -> impl Iterator<Item = Span> + '_ {
         // A land the carried spell would tap is often also marked eligible, as Wasteland is for
         // its own ability. It then gets the suggested mark alone, so that the outline says
         // "this pays", as it does for a land with no other use.
-        let taps: Vec<Subject> = (shown.prompt.previews.iter())
-            .filter(|preview| Some(preview.card) == shown.carried)
-            .flat_map(|preview| preview.taps.iter())
-            .map(|&slot| Subject::Object { slot })
-            .collect();
-        let marks = mark_spans(shown.prompt).filter({
-            let taps = taps.clone();
-            move |span| {
-                !matches!(span, Span::Mark(MarkSpan { mark: Mark::Eligible, on }) if taps.contains(on))
-            }
+        let marks = mark_spans(shown.prompt).filter(move |span| {
+            !matches!(span, Span::Mark(MarkSpan { mark: Mark::Eligible, on }) if carried_taps(shown).any(|tap| tap == *on))
         });
         let arrows = target_arrows(shown);
-        let carried = taps.into_iter().map(|on| {
+        let carried = carried_taps(shown).map(|on| {
             Span::Mark(MarkSpan {
                 mark: Mark::Suggested,
                 on,
@@ -55,6 +47,14 @@ fn spans(prompt: Option<Shown<'_>>) -> impl Iterator<Item = Span> + '_ {
         });
         marks.chain(arrows).chain(carried)
     })
+}
+
+/// The permanents that paying for the card the pointer carries would tap. Allocates nothing.
+fn carried_taps<'a>(shown: Shown<'a>) -> impl Iterator<Item = Subject> + 'a {
+    (shown.prompt.previews.iter())
+        .filter(move |preview| Some(preview.card) == shown.carried)
+        .flat_map(|preview| preview.taps.iter())
+        .map(|&slot| Subject::Object { slot })
 }
 
 mod view;
