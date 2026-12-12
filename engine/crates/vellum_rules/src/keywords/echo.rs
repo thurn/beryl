@@ -85,7 +85,7 @@ pub(crate) fn entered<L: Layout>(
 /// If the permanent had no status and the memo store has no room.
 #[cold]
 #[inline(never)]
-pub(crate) fn came_under_control<L: Layout>(
+pub fn came_under_control<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     permanent: Permanent<L>,

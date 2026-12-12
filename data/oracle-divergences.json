@@ -572,5 +572,12 @@
     "scenario": "generated 10: attack on the battlefield with a lifelinker and two blockers",
     "cr": "CR 509.1a (https://yawgatog.com/resources/magic-rules/#R5091a): \"The defending player chooses which creatures they control, if any, will block. The chosen creatures must be untapped and they can't also be battles. For each of the chosen creatures, the defending player chooses one creature for it to block that's attacking that player, a planeswalker they control, or a battle they protect.\"",
     "reason": "The scenario names Wetland Sambar as the blocker, but the opponent has two and one is tapped. XMage declares the tapped one, which cannot block (CR 509.1a), so Gifted Aetherborn goes unblocked and deals 2 damage to the opponent; Vellum and Forge block with the untapped one."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Springheart Nantuko",
+    "scenario": "Springheart Nantuko stays when the enchanted creature dies",
+    "cr": "CR 702.103f (https://yawgatog.com/resources/magic-rules/#R702103f): \"If a bestowed Aura becomes unattached, it ceases to be bestowed. If a bestowed Aura is attached to an illegal object or player, it becomes unattached and ceases to be bestowed. This is an exception to rule 704.5m.\"",
+    "reason": "XMage's state-based check finds no target on a permanent cast with BestowAbility once its creature has left, so it keeps the stale attachment instead of unattaching it; CR 702.103f says the bestowed Aura becomes unattached. Forge agrees with Vellum."
   }
 ]

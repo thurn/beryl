@@ -461,6 +461,12 @@ fn place_permanent<L: Layout>(
     // may use them so, and the scripts recorded from scenarios stop where it may.
     let permanent = s.permanent_at(slot).expect("a permanent in the scenario");
     s.track(t, Tracker::EnteredThisTurn, permanent);
+    // It entered, so a permanent with echo owes its echo cost at its controller's first upkeep
+    // (CR 702.30a), as it does in the other engines' scenarios.
+    if t.can(Capability::Echo) {
+        vellum_engine::echo_came_under_control(s, t, permanent)
+            .map_err(|_| setup_failure(scenario, "the memo store is full".to_string()))?;
+    }
     // CR 306.5b: a planeswalker "enters with a number of loyalty counters on it equal
     // to its printed loyalty number."
     let printed = s.copiable(slot).turned(t, b.face).face(t).loyalty;

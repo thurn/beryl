@@ -23,6 +23,7 @@ pub use vellum_kernel::{
 // The rules' modules, among them `layout` and `profile`: the kernel's layouts and restriction
 // profiles, with the rules' stops beside the profiles. A card file with a Rust body takes the
 // rules library, `CustomBody` and `custom_body` from `vellum_rules` itself.
+pub use vellum_rules::keywords::echo::came_under_control as echo_came_under_control;
 pub use vellum_rules::replacement::entering_cost;
 pub use vellum_rules::replacement::event;
 pub use vellum_rules::{card, coverage, engine, layout, profile};

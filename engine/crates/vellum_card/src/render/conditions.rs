@@ -278,6 +278,29 @@ impl Ctx {
         }
     }
 
+    /// An instruction that says "you may pay [cost]" and is done only "if this permanent is
+    /// attached to a creature you control", as Springheart Nantuko's landfall ability says. The
+    /// condition follows the payment, and later text calls the creature "that creature".
+    pub(super) fn may_pay_if_attached(
+        &mut self,
+        filter: Filter,
+        then: &crate::Effect,
+    ) -> Option<Vec<String>> {
+        let crate::Effect::Sequence([crate::Effect::MayPay { .. }, ..]) = then else {
+            return None;
+        };
+        let noun = self.noun(filter, Kind::Permanent);
+        let attached = noun.indefinite(Kind::Permanent);
+        let head = self.noun(kind_of(filter), Kind::Permanent);
+        let head = head.singular(Kind::Permanent);
+        let saved = self.attached_said.replace(head);
+        let mut clauses = self.effect(then);
+        self.attached_said = saved;
+        let first = clauses.first_mut()?;
+        first.push_str(&format!(" if {} is attached to {attached}", self.this));
+        Some(clauses)
+    }
+
     /// "If it isn't a token", "if you lose the flip", "if you don't".
     fn negated(&mut self, condition: Condition) -> String {
         match condition {

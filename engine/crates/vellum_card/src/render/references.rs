@@ -492,6 +492,9 @@ impl Ctx {
     /// ([CR 303.4b](https://yawgatog.com/resources/magic-rules/#R3034b)): "The object or
     /// player an Aura is attached to is called enchanted."
     pub(super) fn attached_to(&self) -> String {
+        if let Some(noun) = &self.attached_said {
+            return format!("that {noun}");
+        }
         match self.attached {
             Attached::Aura { noun, .. } => format!("enchanted {noun}"),
             Attached::Equipment => "equipped creature".to_owned(),

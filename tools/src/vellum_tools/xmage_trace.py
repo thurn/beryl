@@ -385,7 +385,18 @@ def resolution_skips(
         yield f'setOptionalChoice({player(top["controller"])}, {at}, "No");'
     # XMage asks whether to pay the mana a "you may pay" offers even of a player who cannot
     # pay it (`DoIfCostPaid`), where Vellum asks nothing (CR 118.3).
-    may_pay = cards.instruction(name, "MayPay")
+    # The payment is in the object on the stack: a permanent spell with a triggered ability
+    # that offers one (Springheart Nantuko's landfall) is not asked as the spell resolves.
+    may_pay = next(
+        (
+            i
+            for a in cards.abilities(name)
+            if (a["kind"] == "Spell") == bool(top["spell"])
+            for i in cast(list[Json], a.get("instructions", []))
+            if i["kind"] == "MayPay"
+        ),
+        None,
+    )
     if (
         may_pay is not None
         and may_pay.get("player") == "You"

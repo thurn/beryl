@@ -148,6 +148,9 @@ struct Ctx {
     /// What the instruction before did to the cards it acted on, when a condition after it
     /// may say "[a card] was [done] this way" of them: "milled".
     done_this_way: Option<&'static str>,
+    /// What an earlier "if this permanent is attached to a creature you control" called the
+    /// permanent it is attached to ("creature"), so later text says "that creature".
+    attached_said: Option<String>,
     /// What "that many" says after an instruction that paid a number its player chose
     /// ([`crate::Effect::MayPayAnyCounters`]): "the amount of {E} paid this way".
     paid_this_way: Option<String>,
@@ -266,6 +269,7 @@ impl Ctx {
             carried_tokens_plural: None,
             put_from_hand: None,
             done_this_way: None,
+            attached_said: None,
             paid_this_way: None,
             exiled_this_way: None,
             other_subject: false,

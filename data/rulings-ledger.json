@@ -4725,6 +4725,23 @@
     }
   ],
   "Karakas": [],
+  "Karmic Guide": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "d8e4ad6c58aa",
+      "scenario": [
+        "Karmic Guide stays when echo is paid, and asks only once"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "b53f75677033",
+      "scenario": [
+        "Karmic Guide is sacrificed when echo is declined; the creature stays",
+        "Karmic Guide stays when echo is paid, and asks only once"
+      ]
+    }
+  ],
   "Karn Liberated": [
     {
       "published_at": "2020-08-07",
@@ -8489,6 +8506,65 @@
     }
   ],
   "Spell Snare": [],
+  "Springheart Nantuko": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "bdfe5c497a66",
+      "untestable": "Tapping a creature never taps what is attached to it in any rule the engine has, so there is no event for a scenario to observe"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "363a9f360690",
+      "scenario": [
+        "bestowed Springheart Nantuko copies the enchanted creature on landfall",
+        "Springheart Nantuko cast as a creature makes Insects"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "21a3d4d90bab",
+      "covered": "CastingOption::Bestow is a casting option, so a permanent that enters any other way is the printed face"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "4b16400eaae3",
+      "scenario": [
+        "declining the payment makes an Insect",
+        "Springheart Nantuko cast as a creature makes Insects"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "8f4b2435c6fa",
+      "scenario": [
+        "Springheart Nantuko stays when the enchanted creature dies"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "dd62467b6be1",
+      "scenario": [
+        "Springheart Nantuko whose target left resolves as a creature"
+      ]
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "298a64f35f1c",
+      "untestable": "Ordering several landfall triggers is the generic TriggerOrder decision, and no scenario here has a second permanent with a landfall ability"
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "7e5f9c02980a",
+      "covered": "Trigger::of(TriggerEvent::Enters, ..) watches only entering the battlefield, and a permanent that becomes a land does not enter"
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "13142a1c4160",
+      "scenario": [
+        "bestowed Springheart Nantuko copies the enchanted creature on landfall"
+      ]
+    }
+  ],
   "Springleaf Drum": [
     {
       "published_at": "2020-08-07",
@@ -9247,6 +9323,37 @@
         "Temur Sabertooth can return a creature with shroud as it resolves",
         "Temur Sabertooth can decline the return while resolving"
       ]
+    }
+  ],
+  "Tenacious Underdog": [
+    {
+      "published_at": "2022-04-29",
+      "hash": "be228f714e8a",
+      "covered": "Ability::BLITZ_SACRIFICE sacrifices only an object still on the battlefield; the rules test a_blitzed_creature_that_dies_early_draws_a_card in vellum_rules tests/all/blitz.rs shows it staying where it died"
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "fbddce279451",
+      "scenario": [
+        "Tenacious Underdog is cast from the graveyard for its blitz cost"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "4599b2e2207a",
+      "scenario": [
+        "blitzed Tenacious Underdog has haste, attacks and is sacrificed drawing a card"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "afa4a625f7a0",
+      "covered": "Ability::blitz and Ability::BLITZ_DRAW read Condition::Paid of the permanent itself, which a copy does not inherit"
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "33dbaf894762",
+      "covered": "Ability::blitz grants haste only; nothing in the vocabulary requires the creature to attack, so the attack is the controller's decision"
     }
   ],
   "Tendrils of Agony": [

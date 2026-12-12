@@ -203,6 +203,12 @@ impl Ctx {
             clauses[0].push_str(&color);
             return clauses;
         }
+        if otherwise.is_none()
+            && let Condition::Is(Objects::AttachedTo, filter) = condition
+            && let Some(clauses) = self.may_pay_if_attached(filter, then)
+        {
+            return clauses;
+        }
         if let Some(clauses) = self.draw_instead_if_blessed(condition, then, otherwise) {
             return clauses;
         }
@@ -436,6 +442,20 @@ impl Ctx {
         clauses
     }
 
+    /// Whether an instruction, or one it may do, creates a token: what "if you didn't create a
+    /// token this way" after it asks about.
+    fn creates_tokens(effect: &Effect) -> bool {
+        match effect {
+            Effect::CreateCopies { .. }
+            | Effect::CreateTokens { .. }
+            | Effect::CreateTappedTokens { .. }
+            | Effect::CreateAttackingTokens { .. } => true,
+            Effect::Sequence(effects) => effects.iter().any(Ctx::creates_tokens),
+            Effect::If { then, .. } => Ctx::creates_tokens(then),
+            _ => false,
+        }
+    }
+
     /// Render an instruction whose wording can depend on the preceding instruction.
     fn sequence_step(&mut self, previous: Option<&Effect>, effect: &Effect) -> Vec<String> {
         match (previous, effect) {
@@ -468,6 +488,18 @@ impl Ctx {
                     otherwise: None,
                 },
             ) if let Some(clauses) = Ctx::dealt_damage_this_way(then) => clauses,
+            (
+                Some(before),
+                Effect::If {
+                    condition: Condition::Not(Condition::Did),
+                    then,
+                    otherwise: None,
+                },
+            ) if Ctx::creates_tokens(before) => {
+                let mut clauses = self.effect(then);
+                prefix(&mut clauses, "if you didn't create a token this way, ");
+                clauses
+            }
             (
                 _,
                 Effect::If {

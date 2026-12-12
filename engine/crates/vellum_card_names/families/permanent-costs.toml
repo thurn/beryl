@@ -1,0 +1,10 @@
+# Cards whose cost or ability depends on how a permanent was cast or on what it stays attached
+# to: blitz, casting from the graveyard with a named ability, echo and bestow with a landfall copy.
+cards = [
+    "Tenacious Underdog",
+    "Karmic Guide",
+    "Springheart Nantuko",
+    "Grizzly Bears",
+    "Llanowar Elves",
+    "Lightning Bolt",
+]

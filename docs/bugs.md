@@ -3338,3 +3338,14 @@ fixed in the same session. Newest first.
   `ability_cost::reduced_mana`. Prevention: the mutation neighbour that toggles
   `AbilityCost::mana_abilities`, which the rules library's scenario "Power
   Artifact makes the enchanted artifact's mana ability cost less" kills.
+
+- **A scenario's setup never owed echo.** A scenario that began with Karmic
+  Guide on the battlefield played on without asking for its echo cost at its
+  controller's first upkeep, while XMage and Forge asked, so the generated
+  scenarios of every echo card failed in both oracles. The setup in
+  `vellum_scenario/src/setup.rs` put each permanent onto the battlefield without
+  the `ObjectMarks::ECHO_DUE` mark that entering gives it (`keywords/echo.rs`).
+  `place_permanent` now calls `echo::came_under_control` in a game with
+  `Capability::Echo`. Prevention: the generated "play a land on the battlefield"
+  scenario of Karmic Guide, which both oracles play, and the scenario "Karmic
+  Guide stays when echo is paid, and asks only once".
