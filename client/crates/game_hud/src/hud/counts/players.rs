@@ -183,6 +183,28 @@ pub fn face_centre(side: Side, profile: Profile) -> Vec2 {
     orb_point(side, profile) + Vec2::new(0.0, orb::face_offset(side) * units)
 }
 
+/// The window y at which `side`'s incoming badge ends, where `incoming_text` stands it: on the rim
+/// of the orb toward the table, moved down out of the window's unsafe band. `orb_middle` is the
+/// window y of the orb's middle, where the orb element is anchored. A life change that floats
+/// beside the orb stays under this, so that its text never overlaps the badge's.
+#[must_use]
+pub fn incoming_bottom(
+    side: Side,
+    profile: Profile,
+    (safe_top, orb_middle, line): (f32, f32, f32),
+) -> f32 {
+    let metrics = profile.data().hud.incoming;
+    let half = orb::ART[3] * profile.data().play.life.orb_scale / 2.0;
+    let rim = if side == Side::YOU {
+        metrics.top
+    } else {
+        metrics.opponent_top
+    };
+    // As `orb` computes it, relative to the orb's slot rather than to the anchored element.
+    let top = rim.max(safe_top - (orb_point(side, profile).y - half));
+    orb_middle - half + top + metrics.text * line + 2.0 * metrics.padding_y
+}
+
 fn orb_point(side: Side, profile: Profile) -> Vec2 {
     let area = (profile.player_slot(PlayerSlot::Player, side))
         .expect("validated player slot")

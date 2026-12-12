@@ -309,6 +309,24 @@ impl CountFloats {
                 .y
                 .max(align.y * change_size.y - table.life_centre(side).y + safe_top);
         }
+        // The opponent's incoming combat damage badge stands on the rim of their orb at the top of
+        // the window, moved down by the safe area, and a change floating to the side of their
+        // total, as `away_from_edge` and `beside_orb` profiles do, would overlap it. Such a change
+        // stands under the badge instead.
+        if side != Side::YOU && number.origin != NumberOrigin::Above {
+            let badge = players::incoming_bottom(
+                side,
+                table.profile(),
+                (
+                    table.camera().window.safe_area.top,
+                    table.life_centre(side).y,
+                    table.data().hud.incoming.line,
+                ),
+            );
+            total_offset.y = total_offset
+                .y
+                .max(align.y * change_size.y - table.life_centre(side).y + badge);
+        }
         layer.anchor_float(
             floats::LIFE_CHANGE[at],
             HudAnchor::Life(side).at(Vec2::ZERO, align, total_offset),
