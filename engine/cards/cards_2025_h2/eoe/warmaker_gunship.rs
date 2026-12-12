@@ -69,7 +69,10 @@ pub mod scenarios {
         // A stationed Gunship is still an artifact: the second one's enters ability counts
         // both, so its 2 damage destroys a 2/2.
         Scenario::new("A stationed Warmaker Gunship is an artifact the next one counts")
-            .permanents(P0, &[Permanent::new(GUNSHIP).counters(CounterKind::Charge, 6)])
+            .permanents(
+                P0,
+                &[Permanent::new(GUNSHIP).counters(CounterKind::Charge, 6)],
+            )
             .battlefield(P0, &[Card::Mountain, Card::Mountain, Card::Mountain])
             .hand(P0, &[GUNSHIP])
             .battlefield(P1, &[Prop::GreenCreature])

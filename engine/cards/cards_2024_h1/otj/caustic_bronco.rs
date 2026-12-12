@@ -109,24 +109,12 @@ pub mod scenarios {
             .interaction(&[Card::FireIce])
             .battlefield(P0, &[BRONCO])
             .library(P0, &[Card::FireIce, Card::Island])
-            .actions(&[
-                ATTACK[0],
-                ATTACK[1],
-                ATTACK[2],
-                Resolve,
-                ME.life(16),
-            ]),
+            .actions(&[ATTACK[0], ATTACK[1], ATTACK[2], Resolve, ME.life(16)]),
         Scenario::new("Caustic Bronco reveals a card with X and X is 0")
             .interaction(&[Card::WalkingBallista])
             .battlefield(P0, &[BRONCO])
             .library(P0, &[Card::WalkingBallista, Card::Island])
-            .actions(&[
-                ATTACK[0],
-                ATTACK[1],
-                ATTACK[2],
-                Resolve,
-                ME.life(20),
-            ]),
+            .actions(&[ATTACK[0], ATTACK[1], ATTACK[2], Resolve, ME.life(20)]),
         Scenario::new("Caustic Bronco bounced while saddled still makes opponents lose life")
             .battlefield(P0, &[BRONCO, Prop::Flier])
             .battlefield(P1, &[Card::Island, Card::Island, Card::Island])
