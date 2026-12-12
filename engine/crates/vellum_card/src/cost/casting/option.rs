@@ -521,7 +521,34 @@ impl CastingOption {
                 Some((cost, crate::FaceIx::DOWN))
             }
             CastingOption::Disguise(cost) => Some((cost, crate::FaceIx::DOWN_WARD)),
-            _ => None,
+            CastingOption::Kicker { .. }
+            | CastingOption::Offspring(_)
+            | CastingOption::Impending { .. }
+            | CastingOption::Overload { .. }
+            | CastingOption::Evoke { .. }
+            | CastingOption::Alternative { .. }
+            | CastingOption::Escape { .. }
+            | CastingOption::Mutate { .. }
+            | CastingOption::Fuse
+            | CastingOption::Prototype { .. }
+            | CastingOption::Dash(_)
+            | CastingOption::Warp(_)
+            | CastingOption::Miracle(_)
+            | CastingOption::Flashback { .. }
+            | CastingOption::Replicate(_)
+            | CastingOption::Madness(_)
+            | CastingOption::Foretell(_)
+            | CastingOption::Blitz { .. }
+            | CastingOption::Emerge { .. }
+            | CastingOption::Bestow(_)
+            | CastingOption::Disturb(_)
+            | CastingOption::Retrace
+            | CastingOption::Bargain
+            | CastingOption::Casualty(_)
+            | CastingOption::Buyback(_)
+            | CastingOption::Entwine { .. }
+            | CastingOption::Multikicker(_)
+            | CastingOption::Aftermath => None,
         }
     }
 

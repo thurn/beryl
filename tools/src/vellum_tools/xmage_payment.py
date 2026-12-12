@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from typing import cast
 
-from .card_facts import FACE_DOWN, FACE_DOWN_WARD, FREE, Cards, Json, Unsupported, made_by
+from .card_facts import (
+    FACE_DOWN,
+    FACE_DOWN_WARD,
+    FREE,
+    Cards,
+    Json,
+    Unsupported,
+    made_by,
+)
 from .mana_symbols import (
     SYMBOLS,
     has_priced_mana,

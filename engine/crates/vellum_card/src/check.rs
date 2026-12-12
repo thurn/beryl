@@ -734,10 +734,11 @@ impl Scope<'_> {
             | Condition::Monstrous(objects)
             | Condition::Paired(objects)
             | Condition::Renowned(objects) => both(self.unmoved(objects), self.objects(objects)),
-            // What a resolution moved is read where it went (CR 701.17c).
-            Condition::HasChosenName(objects) => self.objects(objects),
-            // What a resolution moved is read from its last known information (CR 608.2h).
-            Condition::WasControlledBy(objects, _) => self.objects(objects),
+            // What a resolution moved is read where it went (CR 701.17c), and its controller from
+            // its last known information (CR 608.2h).
+            Condition::HasChosenName(objects) | Condition::WasControlledBy(objects, _) => {
+                self.objects(objects)
+            }
             Condition::MeldPair(partner) => self.filter(partner),
             Condition::Not(condition) => self.condition(condition),
             Condition::All(conditions) | Condition::Any(conditions) => self.conditions(conditions),
