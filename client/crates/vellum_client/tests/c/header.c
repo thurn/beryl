@@ -50,9 +50,12 @@ static VellumKey key(uint32_t code, uint32_t phase) {
     return event;
 }
 
-/* A whole config for a phone replaying the recording verbs-zones from data_dir. */
+/* A whole config for a phone replaying the recording verbs-zones from data_dir. The config
+ * starts zeroed, so a field this function does not name (the host's commit, interface and
+ * launch times, as a host of an older minor leaves them) reads as unset rather than as whatever
+ * the stack held: a stray host_commit pointer made the app fault in strlen. */
 static VellumConfig config_for(const char *data_dir) {
-    VellumConfig config;
+    VellumConfig config = {0};
     config.size = sizeof(VellumConfig);
     config.fixture = "verbs-zones";
     config.data_dir = data_dir;
