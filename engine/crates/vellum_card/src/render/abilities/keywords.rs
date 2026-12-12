@@ -56,8 +56,7 @@ impl Ctx {
             .or_else(|| super::soulbond::soulbond_line(ability, reminder))
             .or_else(|| self.hideaway_line(ability, reminder))
             .or_else(|| self.ward(ability))
-            .or_else(|| day_night(ability, reminder))
-            .or_else(|| start_your_engines(ability, reminder))
+            .or_else(|| game_keyword(ability, reminder))
         {
             return Some(line);
         }
@@ -359,6 +358,12 @@ fn rebound(reminder: bool) -> String {
     } else {
         "Rebound".to_owned()
     }
+}
+
+/// A keyword that gives the game or a player a state of its own: daybound and nightbound (day
+/// and night), and start your engines! (a player's speed).
+fn game_keyword(ability: &Ability, reminder: bool) -> Option<String> {
+    day_night(ability, reminder).or_else(|| start_your_engines(ability, reminder))
 }
 
 /// Daybound's or nightbound's whole ability (CR 702.145b, CR 702.145e), with Oracle's

@@ -25,6 +25,7 @@ fixed in the same session. Newest first.
   `random_pick_replay::a_paused_resolution_replays_its_random_pick_in_every_determinization`.
   More generally, a run of a paused body must take every random outcome from its
   record, never from the state's streams.
+
 - **A foretold spell was offered with no legal target.** In a four-seat
   Commander game a search's rollout aborted at an empty Target question:
   priority had offered a foretold Kaya's Onslaught whose only creature had
@@ -40,6 +41,7 @@ fixed in the same session. Newest first.
   Onslaught's card file. The colors had two readers, one for hexproof and one
   for protection, and only one knew about the face being cast. Both now read the
   same preview.
+
 - **A spell copied with new targets lost the choices made as it was cast.** A
   copy of a spell that its copier may give new targets (Twincast's "You may
   choose new targets for the copy") did not keep how many times the original was
@@ -52,9 +54,11 @@ fixed in the same session. Newest first.
   opponent a gift was promised to. Prevention:
   `gift::a_copy_of_a_promised_spell_gives_the_gift_again`, which copies with new
   targets.
-- **Ward could counter the wrong ability on a tall stack.** In the `Large`
-  state representation the stack has no fixed size. When a ward trigger named
-  an activated or triggered ability at place 64 or higher on the stack,
+
+- **Ward could counter the wrong ability on a tall stack.** In the `Large` state
+  representation the stack has no fixed size. When a ward trigger named an
+  activated or triggered ability at place 64 or higher on the stack,
+
 - **Ward could counter the wrong ability on a tall stack.** In the `Large` state
   representation the stack has no fixed size. When a ward trigger named an
   activated or triggered ability at place 64 or higher on the stack,
