@@ -279,16 +279,7 @@ impl Ctx {
                 ]
             }
             Effect::Manifest(crate::Manifest { player, cards, way }) => {
-                let verb = way.verb();
-                let verbs = (
-                    verb,
-                    if verb == "cloak" {
-                        "cloaks"
-                    } else {
-                        "manifests"
-                    },
-                );
-                vec![self.clause(player, verbs, |c| c.objects(cards))]
+                vec![self.clause(player, way.verbs(), |c| c.objects(cards))]
             }
             Effect::Amass {
                 player,

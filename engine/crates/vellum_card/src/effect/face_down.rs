@@ -38,11 +38,12 @@ impl FaceDownWay {
         }
     }
 
-    /// The verb, as rules text says it: "manifest" or "cloak".
-    pub const fn verb(self) -> &'static str {
+    /// The verb as rules text says it, and its third-person form: ("manifest", "manifests")
+    /// or ("cloak", "cloaks").
+    pub const fn verbs(self) -> (&'static str, &'static str) {
         match self {
-            FaceDownWay::Manifest => "manifest",
-            FaceDownWay::Cloak => "cloak",
+            FaceDownWay::Manifest => ("manifest", "manifests"),
+            FaceDownWay::Cloak => ("cloak", "cloaks"),
         }
     }
 }
