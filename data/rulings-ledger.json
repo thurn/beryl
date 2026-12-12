@@ -5377,6 +5377,58 @@
       ]
     }
   ],
+  "Lizard Blades": [
+    {
+      "published_at": "2022-02-18",
+      "hash": "ac7f11736e5d",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"A tapped Lion Sash reconfigures and stays tapped\" plays it on Lion Sash."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "158c49a53bcf",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"Brass Squire attaches Lion Sash to a creature\" plays it on Lion Sash."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "649e3f198c99",
+      "untestable": "Needs March of the Machines, which is not implemented. The vellum_rules test becoming_a_creature_after_it_attached_unattaches_it_but_before_does_not shows it with effects started directly."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "c19c62583738",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"Leonin Scimitar falls off Lion Sash as it reconfigures\" plays it on Lion Sash."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "2d791105e315",
+      "untestable": "Needs a card that removes the abilities of a noncreature artifact without making it a creature, which no implemented card does. The vellum_rules test losing_its_abilities_while_attached_keeps_it_a_noncreature shows it with an effect started directly."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "8ac2205d0254",
+      "untestable": "It matters only to cards that count equip abilities, such as Fighter Class, and the scenarios cannot play one with a reconfigure Equipment yet."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "a76c21790710",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"Lion Sash cannot reconfigure onto itself\" plays it on Lion Sash."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "5b50724192ea",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"Rabbit Battery gives haste to a creature that just entered\" plays it on Lion Sash."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "35506c5dfc50",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"Lion Sash grows, reconfigures onto a creature that attacks, and unattaches\" plays it on Lion Sash."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "3c3f04653ea0",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"Lion Sash is untapped after its creature attacks and it unattaches\" plays it on Lion Sash."
+    }
+  ],
   "Loot, the Pathfinder": [
     {
       "published_at": "2025-02-07",
@@ -6516,6 +6568,48 @@
       "scenario": [
         "Nethergoyf escapes with four card types in the graveyard"
       ]
+    }
+  ],
+  "Nettlecyst": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "e4733e5abe09",
+      "scenario": [
+        "Nettlecyst's Germ survives as a 1/1"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "00e33763618a",
+      "scenario": [
+        "Nettlecyst counts an artifact enchantment once"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "aa0294afd8a8",
+      "scenario": [
+        "Nettlecyst under Doubling Season attaches to one of two Germs"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "55dc97b3cc7f",
+      "scenario": [
+        "Nettlecyst equips another creature and its Germ dies"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "4421f6b6f397",
+      "scenario": [
+        "Nettlecyst stays when its Germ is destroyed"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "f44718c19064",
+      "untestable": "The Germ's name is rules wording only; no game state or action shows whether a token is called Germ or Phyrexian Germ."
     }
   ],
   "Noble Hierarch": [
@@ -7688,6 +7782,60 @@
       "scenario": [
         "Quirion Ranger returns Dryad Arbor before untapping a creature"
       ]
+    }
+  ],
+  "Rabbit Battery": [
+    {
+      "published_at": "2022-02-18",
+      "hash": "ac7f11736e5d",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"A tapped Lion Sash reconfigures and stays tapped\" plays it on Lion Sash."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "649e3f198c99",
+      "untestable": "Needs March of the Machines, which is not implemented. The vellum_rules test becoming_a_creature_after_it_attached_unattaches_it_but_before_does_not shows it with effects started directly."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "3c3f04653ea0",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"Lion Sash is untapped after its creature attacks and it unattaches\" plays it on Lion Sash."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "2d791105e315",
+      "untestable": "Needs a card that removes the abilities of a noncreature artifact without making it a creature, which no implemented card does. The vellum_rules test losing_its_abilities_while_attached_keeps_it_a_noncreature shows it with an effect started directly."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "5b50724192ea",
+      "scenario": [
+        "Rabbit Battery gives haste to a creature that just entered"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "35506c5dfc50",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"Lion Sash grows, reconfigures onto a creature that attacks, and unattaches\" plays it on Lion Sash."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "a76c21790710",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"Lion Sash cannot reconfigure onto itself\" plays it on Lion Sash."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "8ac2205d0254",
+      "untestable": "It matters only to cards that count equip abilities, such as Fighter Class, and the scenarios cannot play one with a reconfigure Equipment yet."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "c19c62583738",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"Leonin Scimitar falls off Lion Sash as it reconfigures\" plays it on Lion Sash."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "158c49a53bcf",
+      "untestable": "Reconfigure's rules are one implementation shared by every reconfigure Equipment, and the scenario \"Brass Squire attaches Lion Sash to a creature\" plays it on Lion Sash."
     }
   ],
   "Ragavan, Nimble Pilferer": [
@@ -10477,6 +10625,30 @@
       "scenario": [
         "Volcanic Island pays for blue and red spells"
       ]
+    }
+  ],
+  "Warrior's Sword": [
+    {
+      "published_at": "2025-06-06",
+      "hash": "61c6621b02db",
+      "scenario": [
+        "Warrior's Sword arrives with a Hero Warrior it is attached to"
+      ]
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "424ae87af7ed",
+      "untestable": "The Equipment staying behind is the general rule for Equipment whose creature dies; \"Nettlecyst stays when its Germ is destroyed\" shows it for the same attach-to-new-token ability."
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "aedf1bfa5a9e",
+      "untestable": "\"Nettlecyst under Doubling Season attaches to one of two Germs\" shows it for the same attach-to-new-token ability, and the Hero token is created by the same code."
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "1a6b89115d52",
+      "untestable": "\"Batterskull equips another creature\" shows paying an equip cost to move an Equipment off its token; the Sword's equip is the same ability."
     }
   ],
   "Wasteland": [],

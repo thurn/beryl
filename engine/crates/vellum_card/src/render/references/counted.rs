@@ -11,7 +11,7 @@ impl Ctx {
         match objects {
             Objects::All { zone, filter } => {
                 let kind = Kind::of_zone(zone);
-                self.noun(filter, kind).singular(kind)
+                self.noun(filter, kind).singular_counted(kind)
             }
             Objects::InZoneOf {
                 zone,

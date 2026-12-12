@@ -894,6 +894,12 @@
     "gap": "XMage asks the Equipment's controller which of the two Germs to attach to, where Vellum attaches to the lowest slot, and the exporter has no answer to that question."
   },
   {
+    "oracle": "xmage",
+    "card": "Nettlecyst",
+    "scenario": "Nettlecyst under Doubling Season attaches to one of two Germs",
+    "gap": "XMage asks the Equipment's controller which of the two Germs to attach to, where Vellum attaches to the lowest slot, and the exporter has no answer to that question."
+  },
+  {
     "oracle": "forge",
     "card": "Nethergoyf",
     "scenario": "Nethergoyf escapes with four card types in the graveyard",

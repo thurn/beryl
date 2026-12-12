@@ -737,6 +737,12 @@ impl Noun {
         self.phrase(kind, false)
     }
 
+    /// One of them, with its kinds joined by "and/or", as a count says them: "artifact and/or
+    /// enchantment you control" in "for each artifact and/or enchantment you control".
+    pub(super) fn singular_counted(&self, kind: Kind) -> String {
+        self.phrase_joined(kind, false, "and/or")
+    }
+
     /// Several of them: "creatures you control".
     pub(super) fn plural(&self, kind: Kind) -> String {
         self.phrase(kind, true)
