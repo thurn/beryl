@@ -8,8 +8,12 @@
 //! kept listing (with the directory of each such file, where a new check would appear). A
 //! family one of whose checks is named after a file the change edits stays in scope too. A
 //! `jsonl` family with no kept listing for the tree's inputs cannot be judged, since its checks
-//! may print inputs of their own, and stays in scope to be listed; a family whose checks carry digests has a kept listing only when it
-//! declares `digest_inputs`. A family in the always set is treated the same way: it blocks
+//! may print inputs of their own, and stays in scope to be listed, unless it declares every
+//! input its checks may print (`check_inputs`): it is then judged by those and its declared
+//! inputs. A family whose checks carry digests has a kept listing only when it declares
+//! `digest_inputs`. Without `check_inputs`, a landing that touches none of a family's inputs
+//! still lists it whenever no machine has yet kept a listing of the tip it is based on, which
+//! for a family whose listing plays every check's subject costs as much as running them all. A family in the always set is treated the same way: it blocks
 //! every landing its inputs touch, so it too is left out when the change touches none of them.
 //!
 //! A recent product catch does not bring its family into scope. The gate runs one check of such
@@ -146,6 +150,13 @@ impl Checks {
                 // checks read repository-wide files its inputs do not name.
                 None if family.adapter == Adapter::Nextest || (express_only && !family.always) => {
                     let patterns = self.declared_patterns(ctx, tree, name, family);
+                    inputs::touches(&patterns, &tree.graph, &index).unwrap_or(true)
+                }
+                // A family that declares every input its checks may print is judged by those
+                // and its declared inputs, as if its listing were kept.
+                None if !family.check_inputs.is_empty() => {
+                    let mut patterns = self.declared_patterns(ctx, tree, name, family);
+                    patterns.extend(family.check_inputs.iter().cloned().map(InputPattern::from));
                     inputs::touches(&patterns, &tree.graph, &index).unwrap_or(true)
                 }
                 None => true,

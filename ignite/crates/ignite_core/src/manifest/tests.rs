@@ -608,3 +608,32 @@ fn a_family_tying_ordinary_inputs_to_one_system_fails_the_lint() {
         assert!(lines.is_empty(), "{text}\n{lines:?}");
     }
 }
+
+#[test]
+fn check_inputs_name_paths_of_a_jsonl_family() {
+    let load = |text: &str| Manifest::from_files(&files(&[("checks/test.toml", text)]));
+    let with = |inputs: &str| {
+        SHOTS.replace(
+            "platforms = [\"macos\"]",
+            &format!("platforms = [\"macos\"]\ncheck_inputs = {inputs}"),
+        )
+    };
+    let manifest = load(&with("[\"ui/fixtures.json\"]")).unwrap();
+    assert_eq!(
+        manifest.families["shots"].family.check_inputs,
+        ["ui/fixtures.json"]
+    );
+    assert_eq!(
+        load(&with("[\"crate:game_cli\"]")).unwrap_err().key,
+        "family.shots.check_inputs"
+    );
+    let nextest = RUST.replacen(
+        "needs = [\"rust-tests\"]\n",
+        "needs = [\"rust-tests\"]\ncheck_inputs = [\"data/faults.json\"]\n",
+        1,
+    );
+    assert_eq!(
+        load(&nextest).unwrap_err().key,
+        "family.rust.check_inputs"
+    );
+}

@@ -90,6 +90,21 @@ digest_inputs = [
 inputs = [
   "tools/src/vellum_tools/ignite/script.py",
 ]
+# Every input a check prints of its own: a fixture check's definitions, card files and the two
+# data files `engine-bins` does not read (`fixture_checks` in the adapter). Moment checks print
+# none. Declared, they let a landing whose tree has no kept listing judge the family without
+# listing it, which plays every moment from both seats (about 2.6 trillion instructions on a Mac,
+# 200 to 300 CPU-seconds). Before, a landing that edited nothing the family reads listed it
+# whenever no machine had kept a listing of the tip it was based on: in the 24 hours to 9:13 PM
+# Pacific on 2026-12-09, 55 of the family's 119 gate runs (2.8 of 6.1 core-hours) were such
+# landings. On 2026-12-11 (UTC), 101 tickets ran the family in 183 gate runs that listed it,
+# while only about 78 of that day's 224 landings on staging edited a file it reads.
+check_inputs = [
+  "data/client/fixtures.json",
+  "engine/cards",
+  "data/table-commands.json",
+  "docs/sample-decks",
+]
 
 # Launch the native desktop executable headlessly and wait for its start screen.
 # The new family name gives it its own result history.

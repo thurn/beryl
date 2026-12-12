@@ -526,6 +526,7 @@ impl Checks {
                     continue;
                 };
                 self.note_listed(name, &listed);
+                refuse_undeclared_inputs(&mut listed, family);
                 if family.machine_relative {
                     for check in &mut listed {
                         if let Some(digest) = check.digest.as_deref().filter(|d| !d.is_empty()) {
@@ -663,6 +664,30 @@ impl Checks {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .contains(name)
+    }
+}
+
+/// Refuses each check that prints an input of its own that the family's `check_inputs` does not
+/// name, when it names any. A gate without a kept listing judges such a family by those inputs
+/// alone, so a check reading another file could be left out of a change to it.
+fn refuse_undeclared_inputs(listed: &mut [Listed], family: &Family) {
+    if family.check_inputs.is_empty() {
+        return;
+    }
+    for check in listed.iter_mut().filter(|c| c.refused.is_none()) {
+        let undeclared: Vec<&str> = check
+            .inputs
+            .iter()
+            .filter(|input| !family.check_inputs.contains(input))
+            .map(String::as_str)
+            .collect();
+        if !undeclared.is_empty() {
+            check.refused = Some(format!(
+                "{} prints inputs its family's check_inputs does not name: {}",
+                check.check,
+                undeclared.join(", ")
+            ));
+        }
     }
 }
 

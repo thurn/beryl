@@ -2180,5 +2180,10 @@
     "label": "After a failed check, the `rerun` hint of `ignite test` is a plain `ignite test <check>` and every failure names its saved output file. Before, every failure suggested `ignite test --rerun`, which bypasses the result cache, and no failure line said where the whole output was. In the week to Dec 12, agents on the fleet machines ran the same names again about 380 times with nothing edited between, a median of 4 seconds after the earlier run ended. About 120 of those runs used `--rerun` or `--json` after a failed or cache-answered run, at 3.2 core-hours of the CPU joined to a tool call. Scaled up for the record-commands that could not be joined to a tool call (about half of them), the expected saving is about 6 core-hours a week, and about 0.2 of the 5.98 `ignite test` commands per landing.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "A `jsonl` check family can declare `check_inputs`, every input its checks print of their own, and the `script` family does. A landing gate or `ignite check` whose tree has no kept listing of the family then judges it by those and its declared inputs, instead of listing it to find out. Before, a landing that edited nothing the family reads still listed it whenever no machine had kept a listing of the tip it was based on, and that listing plays every card moment from both seats (about 2.6 trillion instructions, 200 to 300 CPU-seconds). In the 24 hours to 9:13 PM Pacific on Dec 9, 55 of the family's 119 gate runs were such landings. On Dec 11 the family listed in about 263 gate and check runs. If the same share of them edited nothing it reads, the expected saving is about 115 listings a day, or about 55 core-hours a week.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

@@ -4,6 +4,7 @@
 mod after_master;
 mod any_of;
 mod budget;
+mod check_inputs;
 mod cloud_cores;
 mod cloud_room;
 mod compile;

@@ -237,6 +237,16 @@ pub struct Family {
     /// `digest_changes_run_in_gate` reads only the path patterns.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub digest_inputs: Vec<InputPattern>,
+    /// Every input a check of this `jsonl` family may print of its own, each exactly as its
+    /// list line writes it. A gate whose tree has no kept listing of the family then judges it
+    /// by these and its declared inputs, as it judges a family with a kept listing by what its
+    /// checks printed, instead of listing it to find out. A listed check that prints an input
+    /// not named here is refused, so the declaration cannot fall behind the `list` command.
+    /// A gate that judges the family this way does not keep it in scope for a check named
+    /// after a file the change edits, so a family whose checks are named after files leaves
+    /// this empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub check_inputs: Vec<String>,
     /// A check whose own inputs (the `inputs` of its list line) the change adds, edits or
     /// deletes runs in the landing gate, whatever its record and the budget. Its record was
     /// earned on other inputs: a random scenario lists the card files it draws, and one that
@@ -747,6 +757,18 @@ fn check_family(family: &Family) -> Result<(), (String, String)> {
             "digest_inputs",
             "crate-closure belongs in the family's inputs",
         );
+    }
+    if !family.check_inputs.is_empty() {
+        if family.adapter != Adapter::Jsonl {
+            return fail("check_inputs", "requires adapter = \"jsonl\"");
+        }
+        let not_paths = family
+            .check_inputs
+            .iter()
+            .any(|text| !matches!(InputPattern::from(text.clone()), InputPattern::Path(_)));
+        if not_paths {
+            return fail("check_inputs", "names paths, not crates");
+        }
     }
     if family.digest_changes_run_in_gate {
         if family.adapter != Adapter::Jsonl {
