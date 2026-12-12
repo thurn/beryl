@@ -744,12 +744,21 @@ impl<L: Layout> Copiable<L> {
     /// [CR 110.5]: https://yawgatog.com/resources/magic-rules/#R1105
     #[inline]
     pub fn record(self, t: &GameTable) -> (L::Card, FaceIx) {
-        if self.face == FaceIx::DOWN_WARD {
-            (t.face_down_ward::<L>(), FaceIx::FRONT)
-        } else if self.face.is_face_down() {
-            (t.face_down_copy::<L>(), FaceIx::FRONT)
+        if self.face.is_face_down() {
+            (Self::face_down_record(t, self.face), FaceIx::FRONT)
         } else {
             (self.card, self.face)
+        }
+    }
+
+    /// The card a face-down permanent's record names, out of line: most games have none.
+    #[cold]
+    #[inline(never)]
+    fn face_down_record(t: &GameTable, face: FaceIx) -> L::Card {
+        if face == FaceIx::DOWN_WARD {
+            t.face_down_ward::<L>()
+        } else {
+            t.face_down_copy::<L>()
         }
     }
 
