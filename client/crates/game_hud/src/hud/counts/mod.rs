@@ -545,23 +545,7 @@ impl CountFloats {
                     ..FloatLook::default()
                 },
             );
-            // A pool that wraps onto several lines is centred on its anchor beside the orb, so on
-            // a phone the opponent's pool can reach above the top of the window's safe area, into
-            // the status bar or the camera cutout. The float moves down until its top is inside.
-            let pool_align = table.pool_align();
-            let pool_top = table.layout().regions[side].anchor.pool;
-            let pool_top = table.camera().window.size.screen(pool_top).y;
-            let pool_height = layer
-                .float_size(floats::POOL[at])
-                .map_or(0.0, |size| size.y);
-            let pool_down = (table.camera().window.safe_area.top
-                - (pool_top - pool_align.y * pool_height))
-                .max(0.0);
-            layer.anchor_float(
-                floats::POOL[at],
-                HudAnchor::Pool(side).at(Vec2::ZERO, pool_align, Vec2::new(0.0, pool_down)),
-                FloatLook::default(),
-            );
+            place_pool(layer, table, side);
             counters::write(
                 layer,
                 side,
@@ -679,6 +663,28 @@ fn life_key(life: i64) -> u64 {
 }
 
 /// The key a pool is prepared under: its counts and wrapping width.
+/// Anchors `side`'s mana pool beside their orb, moved down to stay inside the safe area. A pool that wraps onto
+/// several lines is centred on its anchor beside the orb, so on a phone the opponent's pool can
+/// reach above the top of the window's safe area, into the status bar or the camera cutout.
+fn place_pool(layer: &mut Layer, table: &Table, side: Side) {
+    let align = table.pool_align();
+    let anchor = table
+        .camera()
+        .window
+        .size
+        .screen(table.layout().regions[side].anchor.pool);
+    let height = layer
+        .float_size(floats::POOL[index(side)])
+        .map_or(0.0, |size| size.y);
+    let down = table.camera().window.safe_area.top - (anchor.y - align.y * height);
+    let offset = Vec2::new(0.0, down.max(0.0));
+    layer.anchor_float(
+        floats::POOL[index(side)],
+        HudAnchor::Pool(side).at(Vec2::ZERO, align, offset),
+        FloatLook::default(),
+    );
+}
+
 fn pool_key(pool: ManaPool, max_width: u32) -> u64 {
     let mut hasher = DefaultHasher::new();
     [
