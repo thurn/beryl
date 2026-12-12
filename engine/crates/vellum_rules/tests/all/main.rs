@@ -59,6 +59,7 @@ mod counter_protection;
 mod counter_removed;
 mod counter_replacements;
 mod counters_put;
+mod craft;
 mod crimes;
 mod damage_counters;
 mod damage_to_player;
