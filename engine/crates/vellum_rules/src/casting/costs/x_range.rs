@@ -43,6 +43,7 @@ pub(in crate::casting) fn x_range_start(face: &Face, costs: Castings, free: bool
                 | CastingOption::Disturb(_)
                 | CastingOption::Retrace
                 | CastingOption::Bargain
+                | CastingOption::Gift
                 | CastingOption::Casualty(_)
                 | CastingOption::Buyback(_)
                 | CastingOption::Entwine { .. }

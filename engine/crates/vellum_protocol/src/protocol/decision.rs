@@ -44,6 +44,7 @@ pub enum CastingName {
     Entwine,
     Multikicker,
     Aftermath,
+    Gift,
 }
 
 impl From<CastingOption> for CastingName {
@@ -78,6 +79,7 @@ impl From<CastingOption> for CastingName {
             CastingOption::Entwine { .. } => CastingName::Entwine,
             CastingOption::Multikicker(_) => CastingName::Multikicker,
             CastingOption::Aftermath => CastingName::Aftermath,
+            CastingOption::Gift => CastingName::Gift,
         }
     }
 }

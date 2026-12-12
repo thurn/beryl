@@ -61,6 +61,7 @@ pub fn instead_of_drawing(ability: &Ability) -> Result<Instead, Unreplaced> {
         | Players::Enchanted
         | Players::ThatPlayer
         | Players::DefendingPlayer
+        | Players::GiftRecipient
         | Players::SubgameNonwinners
         | Players::EachOther(_) => Err(Unreplaced::Players),
     }

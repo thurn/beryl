@@ -2,7 +2,7 @@
 //! spent on it.
 //! Implements: none. Stores facts about a spell for its effect to read as it resolves.
 
-use vellum_card::{ManaColor, ModePicks};
+use vellum_card::{ManaColor, ModePicks, Seat};
 
 use super::{Kinds, Layout, Memo, State, Zone};
 use crate::fixed::Full;
@@ -51,6 +51,20 @@ impl<L: Layout> State<L> {
         self.memos
             .find(Kinds::X, slot, kicked)
             .unwrap_or(L::Count::ZERO)
+    }
+
+    /// The opponent promised the gift of the spell in `slot`, or of the spell that became the
+    /// permanent in `slot` ([`Memo::GiftTo`]; see CR 702.174a). None where no gift was
+    /// promised, as for a permanent put onto the battlefield without being cast.
+    pub fn gift_to(&self, slot: L::Slot) -> Option<Seat> {
+        let gift = |memo| {
+            if let Memo::GiftTo(player) = memo {
+                Some(player)
+            } else {
+                None
+            }
+        };
+        self.memos.find(Kinds::CONTROLLED_BY, slot, gift)
     }
 
     /// The colors of mana spent to cast the spell in `slot` ([`Memo::ColorsSpent`]), a bit per

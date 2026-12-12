@@ -340,6 +340,17 @@ impl<L: Layout> Policy<'_, L> {
                     evoked = true;
                     -30
                 }
+                // Gift gives an opponent something (CR 702.174d-i), so it is promised only for
+                // what the promise unlocks: an ability that has an effect only if the gift was
+                // promised and that would find a target among the permanents in sight, as
+                // Scrapshooter's "destroy target artifact or enchantment an opponent controls".
+                CastingOption::Gift => {
+                    if self.gift_unlocks(f) {
+                        5
+                    } else {
+                        -10
+                    }
+                }
                 // What it costs besides mana, as Force of Will's card from hand and life.
                 CastingOption::Alternative {
                     condition,
@@ -385,6 +396,20 @@ impl<L: Layout> Policy<'_, L> {
             }
             None => self.enters_worth(f, info, v, self.rules.waste && evoked),
         }
+    }
+
+    /// Whether `f` has an ability other than the gift itself that works only if its gift was
+    /// promised and whose first target would hit something worth hitting.
+    fn gift_unlocks(&self, f: &Face) -> bool {
+        f.abilities.iter().any(|a| {
+            a.gift().is_none()
+                && a.condition().is_some_and(|c| {
+                    *c == vellum_engine::card::Condition::Paid(
+                        vellum_engine::card::CastingKind::Gift,
+                    )
+                })
+                && a.targets().first().is_some_and(|spec| self.sweep(spec) > 0)
+        })
     }
 
     /// `v` for a permanent spell, or 0 for a noncreature one whose targeted enters trigger

@@ -408,6 +408,7 @@ impl Policy<'_> {
                 | CastingOption::Disturb(_)
                 | CastingOption::Retrace
                 | CastingOption::Bargain
+                | CastingOption::Gift
                 | CastingOption::Casualty(_)
                 | CastingOption::Buyback(_)
                 | CastingOption::Entwine { .. }

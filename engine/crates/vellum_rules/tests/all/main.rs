@@ -98,6 +98,7 @@ mod floating_triggers;
 mod free_play;
 mod from_among;
 mod game;
+mod gift;
 mod granted_upkeep;
 mod grants;
 mod graveyard_abilities;

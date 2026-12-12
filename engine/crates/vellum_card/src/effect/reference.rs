@@ -259,6 +259,15 @@ pub enum Players {
     /// attack records that player as it triggers. Annihilator's
     /// ([`crate::Ability::annihilator`]), and Ulamog's Crusher's and Artisan of Kozilek's with it.
     DefendingPlayer,
+    /// "They", "the chosen player" in a gift's effect ([CR 702.174d]): "“Gift a Food” means
+    /// the effect is “The chosen player creates a Food token.”" The opponent chosen as the
+    /// gift was promised, which the spell, and the permanent it becomes, remembers. Of a source
+    /// whose gift was not promised, such as a permanent put onto the battlefield without
+    /// being cast, nobody. Scrapshooter's "they draw a card" and Octomancer's "they create an
+    /// 8/8 blue Octopus creature token".
+    ///
+    /// [CR 702.174d]: https://yawgatog.com/resources/magic-rules/#R702174d
+    GiftRecipient,
 }
 
 /// What damage is dealt to
@@ -351,7 +360,8 @@ impl Players {
             Players::Target(_)
             | Players::ThatPlayer
             | Players::SubgameNonwinners
-            | Players::DefendingPlayer => true,
+            | Players::DefendingPlayer
+            | Players::GiftRecipient => true,
             Players::ControllerOf(objects) | Players::OwnerOf(objects) => {
                 objects.needs_a_resolution()
             }
@@ -373,7 +383,8 @@ impl Players {
             | Players::ThatPlayer
             | Players::SubgameNonwinners
             | Players::Enchanted
-            | Players::DefendingPlayer => false,
+            | Players::DefendingPlayer
+            | Players::GiftRecipient => false,
         }
     }
 }

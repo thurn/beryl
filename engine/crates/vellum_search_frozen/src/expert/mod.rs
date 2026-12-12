@@ -1351,6 +1351,7 @@ impl Expert<'_> {
                 CastingOption::Replicate(_)
                 | CastingOption::Retrace
                 | CastingOption::Bargain
+                | CastingOption::Gift
                 | CastingOption::Casualty(_)
                 | CastingOption::Aftermath => {}
                 // An alternative cost, instead of the mana cost.

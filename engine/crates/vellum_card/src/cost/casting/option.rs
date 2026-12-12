@@ -204,6 +204,16 @@ pub enum CastingOption {
     /// spell was cast from a graveyard, exile it instead of putting it anywhere else any time it
     /// would leave the stack.'"
     Aftermath,
+    /// Gift ([CR 702.174a]): "The first ability is always 'As an additional cost to cast this
+    /// spell, you may choose an opponent.'" It costs no mana and nothing else: choosing to pay
+    /// it is the promise ([CR 702.174k]): "If a spell's controller declares the intention to
+    /// pay a spell's gift cost, that spell's gift was promised." The face lists the second
+    /// ability too, [`Ability::gift_enters`] on a permanent or [`Ability::gift_spell`] on an
+    /// instant or sorcery, whose effect is the gift.
+    ///
+    /// [CR 702.174a]: https://yawgatog.com/resources/magic-rules/#R702174a
+    /// [CR 702.174k]: https://yawgatog.com/resources/magic-rules/#R702174k
+    Gift,
 }
 
 /// The part of a granted escape cost that is not mana ([`CastingOption::Escape`]): "exile
@@ -293,6 +303,7 @@ pub enum OptionKind {
     Entwine,
     Multikicker,
     Aftermath,
+    Gift,
 }
 
 /// When the ability a paid option supplies ([`CastingOption::trigger`]) triggers.
@@ -365,6 +376,7 @@ impl CastingOption {
             | CastingOption::Disturb(_)
             | CastingOption::Retrace
             | CastingOption::Bargain
+            | CastingOption::Gift
             | CastingOption::Buyback(_)
             | CastingOption::Entwine { .. }
             | CastingOption::Multikicker(_)
@@ -419,6 +431,7 @@ impl CastingOption {
             | CastingOption::Disturb(_)
             | CastingOption::Retrace
             | CastingOption::Bargain
+            | CastingOption::Gift
             | CastingOption::Casualty(_)
             | CastingOption::Buyback(_)
             | CastingOption::Entwine { .. }
@@ -456,6 +469,7 @@ impl CastingOption {
             CastingOption::Blitz { .. } => CastingKind::Blitz,
             CastingOption::Foretell(_) => CastingKind::Foretell,
             CastingOption::Bargain => CastingKind::Bargain,
+            CastingOption::Gift => CastingKind::Gift,
             CastingOption::Morph(_)
             | CastingOption::Fuse
             | CastingOption::Prototype { .. }
@@ -499,6 +513,7 @@ impl CastingOption {
             CastingOption::Disturb(_) => OptionKind::Disturb,
             CastingOption::Retrace => OptionKind::Retrace,
             CastingOption::Bargain => OptionKind::Bargain,
+            CastingOption::Gift => OptionKind::Gift,
             CastingOption::Casualty(_) => OptionKind::Casualty,
             CastingOption::Buyback(_) => OptionKind::Buyback,
             CastingOption::Entwine { .. } => OptionKind::Entwine,
@@ -579,6 +594,7 @@ impl CastingOption {
             | CastingOption::Prototype { .. }
             | CastingOption::Retrace
             | CastingOption::Bargain
+            | CastingOption::Gift
             | CastingOption::Casualty(_)
             | CastingOption::Aftermath => ManaCost::NONE,
         }
@@ -618,6 +634,7 @@ impl CastingOption {
             | CastingOption::Disturb(_)
             | CastingOption::Buyback(_)
             | CastingOption::Multikicker(_)
+            | CastingOption::Gift
             | CastingOption::Aftermath => &[],
         }
     }

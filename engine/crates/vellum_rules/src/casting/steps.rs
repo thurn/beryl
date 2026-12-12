@@ -520,6 +520,7 @@ pub(super) fn finish<L: Layout>(
         }
         event::settle(s, t, sink, cast)?;
         if t.can(Capability::CastResolutionTriggers) {
+            super::gift::promise(s, t)?;
             super::option_triggers::trigger_on_cast(s, t)?;
         }
     } else if crate::game::special::is_special_action(s, t, entry) {

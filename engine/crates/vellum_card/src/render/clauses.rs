@@ -38,6 +38,12 @@ impl Ctx {
         } else {
             format!(" {rest}")
         };
+        // "They" of a gift (see CR 702.174d) takes the plural verb: "they draw a card".
+        let third = if player == Players::GiftRecipient {
+            base
+        } else {
+            third
+        };
         match (subject, may) {
             (Some(_), false) if continued => format!("{third}{rest}"),
             (None, false) if self.state_you => format!("you {base}{rest}"),
@@ -97,6 +103,7 @@ impl Ctx {
             | Players::OwnerOf(_)
             | Players::Enchanted
             | Players::DefendingPlayer
+            | Players::GiftRecipient
             | Players::ThatPlayer
             | Players::SubgameNonwinners
             | Players::EachOther(_)) => self.player(other),
@@ -513,7 +520,8 @@ impl Ctx {
     /// otherwise.
     pub(super) fn verb<'a>(&self, base: &'a str, third: &'a str) -> &'a str {
         match self.subject {
-            Some(Players::You) | None => base,
+            // "They" of a gift (see CR 702.174d) takes the plural verb: "they draw a card".
+            Some(Players::You | Players::GiftRecipient) | None => base,
             Some(_) => third,
         }
     }

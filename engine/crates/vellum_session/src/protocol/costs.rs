@@ -87,6 +87,7 @@ pub(super) fn casting_options(options: impl Iterator<Item = CastingOption>) -> O
                 | CastingOption::Disturb(_)
                 | CastingOption::Retrace
                 | CastingOption::Bargain
+                | CastingOption::Gift
                 | CastingOption::Casualty(_)
                 | CastingOption::Entwine { .. }
                 | CastingOption::Multikicker(_)

@@ -5,7 +5,8 @@
 use crate::{Token, TokenBack};
 use vellum_card::definition::Shape;
 use vellum_card::effect::build::{
-    add_counters, create_tokens, draw, gain_life, lose_life, scry, sequence, this, those, you,
+    add_counters, create_tapped_tokens, create_tokens, draw, gain_life, lose_life, scry, sequence,
+    this, those, you,
 };
 use vellum_card::phrases::whenever_attacks;
 use vellum_card::{
@@ -409,3 +410,58 @@ pub static YOUNG_HERO_ROLE: CardDef = Token::YoungHero
         .only_if(&TOUGHNESS_AT_MOST_3)
         .effect(&add_counters(this(), CounterKind::PlusOne, 1))])
     .card();
+
+// Token printings as made by: Into the Flood Maw
+
+/// The Fish token's name: its subtype plus the word "Token"
+/// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)).
+pub const FISH_TOKEN: &str = "Fish Token";
+
+/// The 1/1 blue Fish creature token "Gift a tapped Fish" gives (see CR 702.174f).
+pub static FISH: CardDef = Token::FishToken.card();
+
+// Token printings as made by: Octomancer
+
+/// The Octopus token's name: its subtype plus the word "Token"
+/// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)).
+pub const OCTOPUS_TOKEN: &str = "Octopus Token";
+
+/// The 8/8 blue Octopus creature token "Gift an Octopus" gives (see CR 702.174i).
+pub static OCTOPUS: CardDef = Token::OctopusToken.card();
+
+/// "Gift a card" ([CR 702.174e]): "the effect is “The chosen player draws a card.”" The
+/// effect of [`Ability::gift_enters`] or [`Effect::gift_promised`], as Scrapshooter's and
+/// Wear Down's.
+///
+/// [CR 702.174e]: https://yawgatog.com/resources/magic-rules/#R702174e
+pub static GIFT_A_CARD: Effect = draw(Players::GiftRecipient, 1);
+
+/// "Gift a Food" ([CR 702.174d]): "the effect is “The chosen player creates a Food token.”"
+/// Crumb and Get It's and Valley Rally's.
+///
+/// [CR 702.174d]: https://yawgatog.com/resources/magic-rules/#R702174d
+pub static GIFT_A_FOOD: Effect = create_tokens(Players::GiftRecipient, &FOOD, 1);
+
+/// "Gift a tapped Fish" ([CR 702.174f]): "the effect is “The chosen player creates a tapped
+/// 1/1 blue Fish creature token.”" Into the Flood Maw's and Starforged Sword's.
+///
+/// [CR 702.174f]: https://yawgatog.com/resources/magic-rules/#R702174f
+pub static GIFT_A_TAPPED_FISH: Effect = create_tapped_tokens(Players::GiftRecipient, &FISH, 1);
+
+/// "Gift an extra turn" ([CR 702.174g]): "the effect is “The chosen player takes an extra turn
+/// after this one.”" Perch Protection's.
+///
+/// [CR 702.174g]: https://yawgatog.com/resources/magic-rules/#R702174g
+pub static GIFT_AN_EXTRA_TURN: Effect = Effect::ExtraTurn(Players::GiftRecipient, None);
+
+/// "Gift a Treasure" ([CR 702.174h]): "the effect is “The chosen player creates a Treasure
+/// token.”" Blooming Blast's and Bilbo's Gambit's.
+///
+/// [CR 702.174h]: https://yawgatog.com/resources/magic-rules/#R702174h
+pub static GIFT_A_TREASURE: Effect = create_tokens(Players::GiftRecipient, &TREASURE, 1);
+
+/// "Gift an Octopus" ([CR 702.174i]): "the effect is “The chosen player creates an 8/8 blue
+/// Octopus creature token.”" Octomancer's.
+///
+/// [CR 702.174i]: https://yawgatog.com/resources/magic-rules/#R702174i
+pub static GIFT_AN_OCTOPUS: Effect = create_tokens(Players::GiftRecipient, &OCTOPUS, 1);

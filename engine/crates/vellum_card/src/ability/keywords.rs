@@ -52,6 +52,7 @@ use crate::phrases::creature_you_control;
 mod counters;
 mod encore;
 mod entry;
+mod gift;
 pub(crate) use counters::{
     CounterKeyword, FADING_UPKEEP, VANISHING_SACRIFICE, VANISHING_UPKEEP, counter_keyword,
 };

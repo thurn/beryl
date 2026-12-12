@@ -530,6 +530,9 @@ fn casting_capabilities(face: &Face) -> Capabilities {
                 CastingOption::Madness(_)
                 | CastingOption::Blitz { .. }
                 | CastingOption::Casualty(_) => Capability::CastResolutionTriggers.bit(),
+                // The opponent promised a gift is remembered as the spell becomes cast, and by
+                // the permanent it becomes.
+                CastingOption::Gift => Capability::CastResolutionTriggers.bit(),
                 // Buyback reads, as the spell resolves, whether its cost was paid.
                 CastingOption::Buyback(_) => Capability::RemembersCast.bit(),
                 // A bestowed Aura becomes unattached and stops being bestowed (see CR 702.103f).

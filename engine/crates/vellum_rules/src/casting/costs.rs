@@ -223,6 +223,7 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
                 | CastingOption::Alternative { .. }
                 | CastingOption::Mutate { .. }
                 | CastingOption::Bargain
+                | CastingOption::Gift
                 | CastingOption::Casualty(_)
                 | CastingOption::Entwine { .. }
                 | CastingOption::Buyback(_)

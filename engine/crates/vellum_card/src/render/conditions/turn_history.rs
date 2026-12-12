@@ -27,7 +27,8 @@ impl Ctx {
             | Players::SubgameNonwinners
             | Players::EachOther(_)
             | Players::Enchanted
-            | Players::DefendingPlayer) => {
+            | Players::DefendingPlayer
+            | Players::GiftRecipient) => {
                 (self.player(other), if positive { "has" } else { "hasn't" })
             }
         };
@@ -69,7 +70,8 @@ impl Ctx {
             | Players::SubgameNonwinners
             | Players::EachOther(_)
             | Players::Enchanted
-            | Players::DefendingPlayer) => {
+            | Players::DefendingPlayer
+            | Players::GiftRecipient) => {
                 (self.player(other), if positive { "was" } else { "wasn't" })
             }
         };

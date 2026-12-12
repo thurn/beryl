@@ -24,7 +24,8 @@ pub(super) fn players(player: Players) -> Neighbours<Players> {
         | Players::ThatPlayer
         | Players::EachOther(_)
         | Players::Enchanted
-        | Players::DefendingPlayer => Vec::new(),
+        | Players::DefendingPlayer
+        | Players::GiftRecipient => Vec::new(),
     }
 }
 

@@ -258,7 +258,8 @@ pub const fn cant_gain_life(players: Players, duration: Duration) -> Effect {
         | Players::SubgameNonwinners
         | Players::EachOther(_)
         | Players::Enchanted
-        | Players::DefendingPlayer => {
+        | Players::DefendingPlayer
+        | Players::GiftRecipient => {
             panic!("cant_gain_life has no rule change for these players")
         }
     };
