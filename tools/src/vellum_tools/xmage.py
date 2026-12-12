@@ -134,6 +134,7 @@ class Exporter:
         self.may_choose: str | None = None
         # A scry in progress: who scries, the cards for the bottom, and those ordered on top.
         self.scry: tuple[str, list[str], list[str]] | None = None
+        self.devour: tuple[str, list[str]] | None = None
         self.surveil: xmage_answer.Surveil | None = None
         # A `Cards.takes` card cast but not yet resolved by its picks, and the cards chosen for the
         # hand by the one resolving.
@@ -248,7 +249,7 @@ class Exporter:
                 self.emit(f"setFlipCoinResult({self.player(flip['player'])}, {won});")
             self.reach(p.turn, p.step)
             if action["action"] != "Answer":
-                self.end_scry()
+                xmage_answer.end_scry(self)
             p.check_simultaneous_emblem_triggers()
             self.act(action, p)
             if action.get("kind") in ("Mode", "Target") and i + 1 < len(trace):
@@ -259,7 +260,7 @@ class Exporter:
         self.queue_modes()
         if self.mana_distribution:
             raise Unsupported("a partial choice of mana colors")
-        self.end_scry()
+        xmage_answer.end_scry(self)
         if self.surveil is not None:
             raise Unsupported("an unfinished surveil choice")
         if self.take_pending is not None:
@@ -366,18 +367,6 @@ class Exporter:
             step = STEPS[cast(str, answer["step"])]
             card = java_string(cast(str, pick["card"]))
             self.emit(f"setOptionalChoice({who}, {turn}, PhaseStep.{step}, {card});")
-
-    def end_scry(self) -> None:
-        """Ends a scry. XMage asks the order of two or more cards left on top bottom up, first
-        the one Vellum puts in place unasked, so the scenario cannot name that answer.
-        """
-        if self.scry is not None and self.scry[2]:
-            raise Unsupported("ordering a scry's cards on top")
-        # Vellum ends a scry unasked once every card is picked for the bottom, so no Done answer
-        # follows to queue XMage's one pick of the bottom cards.
-        if self.scry is not None and self.scry[1]:
-            xmage_answer.queue_scry_bottom(self)
-        self.scry = None
 
     def arrange(self) -> None:
         for name in self.names:

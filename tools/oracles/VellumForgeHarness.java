@@ -220,7 +220,7 @@ public final class VellumForgeHarness {
         // that no handler took, so the scenario fails instead of Forge's AI answering it.
         private static final Set<String> UNASKED_PURPOSES = Set.of(
                 "attack", "block", "replace", "look", "unless-pays", "may-pay", "color", "choose", "trigger-order",
-                "arrange", "may", "fight", "sacrifice", "surveil", "retarget", "change-target", "target", "scry", "fateseal",
+                "arrange", "may", "may-search", "fight", "sacrifice", "surveil", "retarget", "change-target", "target", "scry", "fateseal",
                 "search", "miracle", "pile-order", "explore", "resolving-mana-color", "combat-damage");
 
         // A scenario that has not finished after this many steps of Forge's game loop is stuck.

@@ -326,6 +326,13 @@
       "Sharktocrab: whenever one or more +1/+1 counters are put on ~ , tap target creature an opponent controls . [-that creature-] {+it+} doesn't untap during its controller's next untap step ."
     ]
   },
+  "Sidisi, Undead Vizier": {
+    "reason": "wording",
+    "note": "Oracle says \"put it into your hand\"; the renderer says \"put that card into your hand\" for a search that does not reveal the card. Both name the card the search found.",
+    "diff": [
+      "Sidisi, Undead Vizier: when ~ exploits a creature , you may search your library for a card , put [-it-] {+that card+} into your hand , then shuffle ."
+    ]
+  },
   "Skyknight Squire": {
     "reason": "wording",
     "note": "Oracle says \"as long as this creature has three or more +1/+1 counters on it\"; the renderer says \"as long as there are three or more +1/+1 counters on ~\". Both count the counters on the Squire itself, and the same clause gives it flying and the Knight type.",

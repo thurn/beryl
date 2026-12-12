@@ -6306,6 +6306,34 @@
       ]
     }
   ],
+  "Mycoloth": [
+    {
+      "published_at": "2008-10-01",
+      "hash": "ad2ccb813792",
+      "untestable": "No implemented effect puts two creatures with devour onto the battlefield at the same time."
+    },
+    {
+      "published_at": "2008-10-01",
+      "hash": "fa2a68fa9148",
+      "scenario": [
+        "Mycoloth devouring two creatures makes a Saproling for each counter"
+      ]
+    },
+    {
+      "published_at": "2008-10-01",
+      "hash": "2e66d94d3a16",
+      "scenario": [
+        "Mycoloth devouring two creatures makes a Saproling for each counter"
+      ]
+    },
+    {
+      "published_at": "2008-10-01",
+      "hash": "2c2d9de4121d",
+      "scenario": [
+        "Mycoloth devouring nothing makes no Saprolings"
+      ]
+    }
+  ],
   "Myr Retriever": [
     {
       "published_at": "2020-08-07",
@@ -8191,6 +8219,44 @@
       "hash": "504c92762059",
       "scenario": [
         "Sidisi creates one Zombie for three creatures milled together"
+      ]
+    }
+  ],
+  "Sidisi, Undead Vizier": [
+    {
+      "published_at": "2015-02-25",
+      "hash": "39002b1daba4",
+      "scenario": [
+        "Sidisi exploiting itself still tutors a card to hand"
+      ]
+    },
+    {
+      "published_at": "2015-02-25",
+      "hash": "d4d68afb7c5f",
+      "scenario": [
+        "Sidisi exploiting another creature tutors a card to hand",
+        "Sidisi declining to exploit searches for nothing"
+      ]
+    },
+    {
+      "published_at": "2015-02-25",
+      "hash": "3a83ada8b80c",
+      "scenario": [
+        "Sidisi exploiting another creature tutors a card to hand"
+      ]
+    },
+    {
+      "published_at": "2015-02-25",
+      "hash": "607717f7d413",
+      "scenario": [
+        "Sidisi bounced in response to exploit does not tutor"
+      ]
+    },
+    {
+      "published_at": "2015-02-25",
+      "hash": "e938c216adb1",
+      "scenario": [
+        "Sidisi exploiting another creature tutors a card to hand"
       ]
     }
   ],

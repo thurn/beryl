@@ -17,6 +17,7 @@ from vellum_tools import (
     oracle_pack,
     oracle_runner,
     xmage,
+    xmage_answer,
     card_facts,
     xmage_export,
     xmage_java,
@@ -1001,7 +1002,7 @@ def scry_answers(*picks: card_facts.Json) -> list[str]:
             {"action": "Answer", "player": 0, "kind": "ChooseUpTo", "pick": pick},
             position,
         )
-    writer.end_scry()
+    xmage_answer.end_scry(writer)
     return export.body
 
 

@@ -640,6 +640,16 @@ impl Ctx {
                 format!("{adjectives}{subtypes} tokens"),
             )
         };
+        // Mycoloth's "create a 1/1 green Saproling creature token for each +1/+1 counter on this
+        // creature".
+        if let Amount::Counters(objects, kind) = count {
+            return format!(
+                "{} for each {} counter on {}",
+                super::words::with_article(&one),
+                kind.name(),
+                self.objects(objects)
+            );
+        }
         self.count_of(count, &one, &many)
     }
 }

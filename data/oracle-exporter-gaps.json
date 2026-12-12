@@ -1384,5 +1384,11 @@
     "card": "Power Artifact",
     "scenario": "Power Artifact makes the enchanted artifact's mana ability cost less",
     "gap": "The Forge harness pays a priced mana ability that the payment activates through CostPayment of the ability's printed cost, without Forge's cost adjustments, so it asks {2} for Celestial Prism where Power Artifact makes it {1}, and finds only the one Island Vellum tapped for it."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sidisi, Undead Vizier",
+    "scenario": "Sidisi bounced in response to exploit does not tutor",
+    "gap": "After a response resolves while the exploit ability is on the stack, XMage fails the test with \"Player PlayerA must have 0 actions but found 1\". Vellum and Forge agree that Sidisi does not search."
   }
 ]
