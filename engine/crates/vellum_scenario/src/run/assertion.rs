@@ -323,11 +323,20 @@ impl<L: Layout> Runner<L> {
         Ok((n.to_string(), count.to_string()))
     }
 
+    #[allow(clippy::too_many_lines)] // One arm per assertion, each a line or few.
     pub(super) fn check(&mut self, position: &Step<L>, assertion: Assertion) -> Result<(), String> {
         let s = &self.s;
         let (actual, expected) = match assertion {
             Assertion::Life { player, life } => shown(&s.player(player).life(), &life),
             Assertion::Speed { player, speed } => shown(&s.speed(player), &speed),
+            Assertion::RingLevel { player, level } => shown(&s.ring_level(&self.t, player), &level),
+            Assertion::RingBearer { player, card } => (
+                format!(
+                    "{:?}",
+                    s.ring_bearer(player).map(|slot| s.name(&self.t, slot))
+                ),
+                format!("{card:?}"),
+            ),
             Assertion::DayNight { time } => (
                 format!("{:?}", s.day_night()),
                 format!("{:?}", crate::setup::day_night(time)),

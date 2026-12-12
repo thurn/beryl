@@ -402,6 +402,13 @@ pub(super) fn fires<L: Layout>(
             };
             whose(player).then(|| info(None, player, L::Count::ZERO))
         }
+        // The player the Ring tempted.
+        MatchedEvent::RingTempted { player } => {
+            let ClassifiedTrigger::RingTempted = classified else {
+                return Ok(None);
+            };
+            whose(player).then(|| info(None, player, L::Count::ZERO))
+        }
         // A spell cast, or a copy of one put on the stack (see CR 707.10), which its
         // controller copied.
         MatchedEvent::Copied {

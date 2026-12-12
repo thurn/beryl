@@ -586,6 +586,7 @@ impl ChosenKind {
             | Purpose::Target
             | Purpose::Retarget
             | Purpose::ChangeTarget
+            | Purpose::RingBearer
             | Purpose::Choose
             | Purpose::EnterAsCopy
             | Purpose::Discard

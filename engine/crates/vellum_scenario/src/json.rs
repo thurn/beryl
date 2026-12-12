@@ -11,11 +11,16 @@ use crate::{Position, trace};
 use serde::{Serialize, Serializer};
 use vellum_card::PlayerDesignation;
 use vellum_engine::card::{
-    Castings, Colors, FaceIx, Keywords, ManaColor, ObjectAbility, Purpose, Subtype, Subtypes, Types,
+    Castings, Colors, FaceIx, Keywords, ManaColor, ObjectAbility, Subtype, Subtypes, Types,
 };
 use vellum_engine::state::CounterKind;
 use vellum_engine::{CardTable, DecisionKind, Seat, TurnStep, Zone};
 use vellum_scenario_facts as facts;
+mod fields;
+pub(crate) use fields::{
+    ability_ix, castings, face_ix, optional_purpose, optional_seat, optional_variant, purpose,
+    seat, variant,
+};
 use vellum_scenario_types::{
     Action, Assertion, Counters, Ending, GameFormat, Permanent, PermanentState, Pick, PlayerSetup,
     Scenario, Setup, SharedSetup, SnapshotRef,
@@ -225,6 +230,10 @@ struct PlayerSetupDef {
         serialize_with = "commander_damage"
     )]
     commander_damage: [u8; Seat::MAX],
+    #[serde(skip_serializing_if = "is_zero")]
+    ring_level: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ring_bearer: Option<&'static str>,
 }
 
 #[allow(clippy::struct_excessive_bools)] // the mirror of a type with as many
@@ -430,6 +439,16 @@ fn keyword_names<S: Serializer>(keywords: &Keywords, s: S) -> Result<S::Ok, S::E
 #[derive(Serialize)]
 #[serde(remote = "Assertion", tag = "assert")]
 enum AssertionDef {
+    RingLevel {
+        #[serde(serialize_with = "seat")]
+        player: Seat,
+        level: u8,
+    },
+    RingBearer {
+        #[serde(serialize_with = "seat")]
+        player: Seat,
+        card: Option<&'static str>,
+    },
     /// `day`, `night` or `neither`.
     DayNight {
         #[serde(serialize_with = "time_of_day")]
@@ -633,62 +652,6 @@ enum EndingDef {
     Draw,
 }
 
-/// Serializes an engine enum as its variant name, so the scenario types track the engine's
-/// without mirroring them.
-pub(crate) fn variant<T: std::fmt::Debug, S: Serializer>(
-    value: &T,
-    s: S,
-) -> Result<S::Ok, S::Error> {
-    s.collect_str(&format_args!("{value:?}"))
-}
-
-/// An ability of a permanent, as `{"Own": i}`, `{"Granted": k}` or, of a card under a merged
-/// permanent, `{"Merged": [place, i]}`.
-#[allow(clippy::trivially_copy_pass_by_ref)] // the signature `serialize_with` calls
-pub(crate) fn ability_ix<S: Serializer>(ability: &ObjectAbility, s: S) -> Result<S::Ok, S::Error> {
-    match *ability {
-        ObjectAbility::Own(i) => s.serialize_newtype_variant("ObjectAbility", 0, "Own", &i.get()),
-        ObjectAbility::Granted(k) => s.serialize_newtype_variant("ObjectAbility", 1, "Granted", &k),
-        ObjectAbility::Merged(place, i) => {
-            s.serialize_newtype_variant("ObjectAbility", 2, "Merged", &[place, i.get()])
-        }
-        ObjectAbility::Lent(row, k) => {
-            s.serialize_newtype_variant("ObjectAbility", 3, "Lent", &[row, k])
-        }
-    }
-}
-
-/// A face, as its index among the card's faces.
-#[allow(clippy::trivially_copy_pass_by_ref)] // the signature `serialize_with` calls
-pub(crate) fn face_ix<S: Serializer>(face: &FaceIx, s: S) -> Result<S::Ok, S::Error> {
-    s.serialize_u8(face.get())
-}
-
-/// Casting options, as a bitmask over the face's list.
-#[allow(clippy::trivially_copy_pass_by_ref)] // the signature `serialize_with` calls
-pub(crate) fn castings<S: Serializer>(costs: &Castings, s: S) -> Result<S::Ok, S::Error> {
-    s.serialize_u8(costs.bits())
-}
-
-/// A player, as their seat number.
-#[allow(clippy::trivially_copy_pass_by_ref)] // the signature `serialize_with` calls
-pub(crate) fn seat<S: Serializer>(player: &Seat, s: S) -> Result<S::Ok, S::Error> {
-    s.serialize_u8(player.get())
-}
-
-#[allow(clippy::ref_option, clippy::trivially_copy_pass_by_ref)] // as `serialize_with` calls
-pub(crate) fn optional_seat<S: Serializer>(player: &Option<Seat>, s: S) -> Result<S::Ok, S::Error> {
-    match player {
-        Some(p) => s.serialize_some(&p.get()),
-        None => s.serialize_none(),
-    }
-}
-
-#[allow(clippy::trivially_copy_pass_by_ref)] // the signature `serialize_with` calls
-pub(crate) fn purpose<S: Serializer>(purpose: &Purpose, s: S) -> Result<S::Ok, S::Error> {
-    s.serialize_str(purpose.name())
-}
-
 /// A pick as the scenario vocabulary writes it, or null.
 #[allow(clippy::ref_option)] // the signature `serialize_with` calls
 pub(crate) fn optional_pick<S: Serializer>(pick: &Option<Pick>, s: S) -> Result<S::Ok, S::Error> {
@@ -696,28 +659,6 @@ pub(crate) fn optional_pick<S: Serializer>(pick: &Option<Pick>, s: S) -> Result<
     struct Written(#[serde(with = "PickDef")] Pick);
     match *pick {
         Some(pick) => s.serialize_some(&Written(pick)),
-        None => s.serialize_none(),
-    }
-}
-
-#[allow(clippy::ref_option, clippy::trivially_copy_pass_by_ref)] // as `serialize_with` calls
-pub(crate) fn optional_purpose<S: Serializer>(
-    purpose: &Option<Purpose>,
-    s: S,
-) -> Result<S::Ok, S::Error> {
-    match purpose {
-        Some(p) => s.serialize_some(p.name()),
-        None => s.serialize_none(),
-    }
-}
-
-#[allow(clippy::ref_option)] // the signature `serialize_with` calls
-pub(crate) fn optional_variant<T: std::fmt::Debug, S: Serializer>(
-    value: &Option<T>,
-    s: S,
-) -> Result<S::Ok, S::Error> {
-    match value {
-        Some(v) => s.serialize_some(&format!("{v:?}")),
         None => s.serialize_none(),
     }
 }

@@ -215,6 +215,13 @@ pub enum Condition {
     ///
     /// [CR 702.95d]: https://yawgatog.com/resources/magic-rules/#R70295d
     Paired(Objects),
+    /// "If the Ring has tempted you [N] or more times this game" (see CR 701.54c): each of the
+    /// players has The Ring emblem at level `at_least` or higher. The emblem stops at level
+    /// four, and no printed card counts past four. Frodo, Sauron's Bane and Bilbo's Ring.
+    RingTempted {
+        players: Players,
+        at_least: u8,
+    },
 }
 
 impl Condition {
@@ -238,6 +245,7 @@ impl Condition {
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
+            | Condition::RingTempted { players, .. }
             | Condition::CompletedDungeon(players)
             | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)
@@ -291,6 +299,7 @@ impl Condition {
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
+            | Condition::RingTempted { players, .. }
             | Condition::CompletedDungeon(players)
             | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)
@@ -356,6 +365,7 @@ impl Condition {
                 | Condition::TurnOf(_)
                 | Condition::StartingPlayer(_)
                 | Condition::Holds(..)
+                | Condition::RingTempted { .. }
                 | Condition::CompletedDungeon(_)
                 | Condition::CompletedDungeonNamed(..)
                 | Condition::AttackedThisTurn(_)

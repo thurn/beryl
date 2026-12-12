@@ -228,6 +228,7 @@ pub(in crate::derive) fn printed(
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Renowned
+        | Filter::RingBearer(_)
         | Filter::Commander => false,
         Filter::Token => permanent.token,
         Filter::Named(name) => face.name == name,

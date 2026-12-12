@@ -92,8 +92,9 @@ fn before_state_actions<L: Layout>(
     }
     // An effect "until you lose control of the spell or the permanent it becomes" (see
     // CR 702.62a) ends here, before any player gets priority, once the object's controller has
-    // changed. The layers read again without it.
-    if t.can(Capability::EndsOnLostControl) && s.end_lost_control() {
+    // changed, and so does a Ring-bearer's designation (see CR 701.54a). The layers read again
+    // without them.
+    if t.can(Capability::EndsOnLostControl) && (s.end_lost_control() | s.end_lost_ring_bearers()) {
         layers::refresh(s, t, sink)?;
     }
     // See CR 702.95e: a pair broken since the last check ends, so it does not form again.

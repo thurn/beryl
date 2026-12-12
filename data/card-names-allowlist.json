@@ -1,7 +1,7 @@
 {
   "names": {
     "engine/crates/vellum_card/src/counter.rs": 1,
-    "engine/crates/vellum_card/src/designations.rs": 1,
+    "engine/crates/vellum_card/src/designations.rs": 2,
     "engine/crates/vellum_card/src/render/effects.rs": 1,
     "engine/crates/vellum_card/src/walk/ability.rs": 1,
     "engine/crates/vellum_kernel/src/table/dungeons.rs": 1,

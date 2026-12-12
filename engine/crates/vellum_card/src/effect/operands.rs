@@ -186,6 +186,7 @@ impl Effect {
             | Effect::TakeDesignation { player, .. }
             | Effect::VentureIntoUndercity { player }
             | Effect::Venture { player }
+            | Effect::RingTempts(player)
             | Effect::LoseGame(player)
             | Effect::ControlPlayer(player)
             | Effect::ExtraTurn(player, _) => Operands::of_players(player),

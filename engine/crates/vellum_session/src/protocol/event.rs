@@ -536,6 +536,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         | Event::Blocked { .. }
         | Event::Cycled { .. }
         | Event::Crime { .. }
+        | Event::RingTempted { .. }
         | Event::SpellCopied { .. }
         | Event::Transformed { .. } => {
             unreachable!("only trigger matching reads this event")

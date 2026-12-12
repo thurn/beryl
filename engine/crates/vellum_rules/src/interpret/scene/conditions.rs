@@ -116,6 +116,10 @@ impl<L: Layout> Scene<'_, L> {
             Condition::Holds(players, designation) => {
                 crate::game::designations::hold(self.s, self.players(players), designation)
             }
+            // See CR 701.54c: the Ring emblem's level counts the temptations up to four.
+            Condition::RingTempted { players, at_least } => {
+                self.every(players, |s, p| s.ring_level(self.t, p) >= at_least)
+            }
             // See CR 309.7: whether each of the players has completed a dungeon.
             Condition::CompletedDungeon(players) => {
                 crate::game::dungeon::completed(self.s, self.players(players))

@@ -220,6 +220,13 @@ pub enum Modification {
     ///
     /// [CR 702.81a]: https://yawgatog.com/resources/magic-rules/#R70281a
     GrantRetrace,
+    /// Layer 4: "is [supertypes] in addition to its other types", as In Bolas's Clutches's
+    /// "It's legendary." and the Ring's "Your Ring-bearer is legendary" say ([CR 613.1d]):
+    /// "Layer 4: Type-changing effects are applied. These include effects that change an
+    /// object's card type, subtype, and/or supertype."
+    ///
+    /// [CR 613.1d]: https://yawgatog.com/resources/magic-rules/#R6131d
+    AddSupertypes(crate::Supertypes),
 }
 
 /// Which abilities a lending effect ([`Modification::Lend`]) gives to the affected permanents
@@ -270,6 +277,7 @@ impl Modification {
             Modification::AddKeywords(keywords) => Some(keywords.landwalk()),
             Modification::Control
             | Modification::AddTypes(_)
+            | Modification::AddSupertypes(_)
             | Modification::RemoveTypes(_)
             | Modification::SetTypes(_)
             | Modification::Grant(_)
@@ -302,6 +310,7 @@ impl Modification {
             }
             Modification::Control
             | Modification::AddTypes(_)
+            | Modification::AddSupertypes(_)
             | Modification::RemoveTypes(_)
             | Modification::SetTypes(_)
             | Modification::AddSubtypeWord(_)
@@ -334,6 +343,7 @@ impl Modification {
             | Modification::ModifyPtBy(power, toughness) => Some((power, Some(toughness))),
             Modification::Control
             | Modification::AddTypes(_)
+            | Modification::AddSupertypes(_)
             | Modification::RemoveTypes(_)
             | Modification::SetTypes(_)
             | Modification::AddSubtypeWord(_)

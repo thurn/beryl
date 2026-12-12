@@ -162,6 +162,12 @@ pub struct PlayerSetup {
     /// The combat damage this player has been dealt by each seat's commander before the
     /// scenario begins (CR 903.10a), indexed by the commander's owner's seat.
     pub commander_damage: [u8; Seat::MAX],
+    /// How many times the Ring has tempted this player before the scenario begins, 0 to 4: the
+    /// level of their emblem named The Ring (CR 701.54c).
+    pub ring_level: u8,
+    /// The permanent of theirs that is their Ring-bearer as the scenario begins (CR 701.54a),
+    /// by card name.
+    pub ring_bearer: Option<&'static str>,
 }
 
 impl PlayerSetup {
@@ -233,6 +239,16 @@ pub enum Assertion {
     Life {
         player: Seat,
         life: i16,
+    },
+    /// How many times the Ring has tempted this player, up to four (CR 701.54c).
+    RingLevel {
+        player: Seat,
+        level: u8,
+    },
+    /// The card name of this player's Ring-bearer, or none (CR 701.54e).
+    RingBearer {
+        player: Seat,
+        card: Option<&'static str>,
     },
     /// Whether it is day or night, or neither.
     DayNight {
@@ -450,6 +466,8 @@ impl PlayerSetup {
         command: &[],
         commander_casts: 0,
         commander_damage: [0; Seat::MAX],
+        ring_level: 0,
+        ring_bearer: None,
     };
 }
 
@@ -729,6 +747,23 @@ impl Scenario {
     #[must_use]
     pub const fn companion(mut self, player: Seat, card: &'static str) -> Scenario {
         self.setup.players[self.seat(player)].companion = Some(card);
+        self
+    }
+
+    /// The Ring has tempted `player` `level` times, up to four, before the scenario begins:
+    /// they have the emblem named The Ring of that level (CR 701.54c). The game must have a
+    /// card that makes the Ring tempt.
+    #[must_use]
+    pub const fn ring_level(mut self, player: Seat, level: u8) -> Scenario {
+        self.setup.players[self.seat(player)].ring_level = level;
+        self
+    }
+
+    /// `player`'s permanent named `card` is their Ring-bearer as the scenario begins
+    /// (CR 701.54a). They must have a Ring emblem ([`Scenario::ring_level`]).
+    #[must_use]
+    pub const fn ring_bearer(mut self, player: Seat, card: &'static str) -> Scenario {
+        self.setup.players[self.seat(player)].ring_bearer = Some(card);
         self
     }
 

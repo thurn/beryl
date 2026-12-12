@@ -299,7 +299,9 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         // Cast only, or cast or copied.
         | Event::CastsOrCopies
         // A spell that targets what is an opponent's, or any spell.
-        | Event::CommitsCrime => Event::Casts,
+        | Event::CommitsCrime
+        // The Ring tempting the player, or any spell they cast.
+        | Event::RingTempts => Event::Casts,
         Event::Casts if matches!(trigger.subject, Subject::This) => Event::BecomesTarget,
         Event::Casts => Event::Discards,
         // One trigger for the batch, or one for each creature of it; any damage to a player,

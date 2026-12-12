@@ -578,6 +578,7 @@ fn governed(what: Governed) -> Neighbours<Governed> {
         what @ (G::MustBlock(_)
         | G::MustBeBlocked(_)
         | G::BeBlocked(_)
+        | G::NotBlockedByGreaterPower(_)
         | G::BlockedByAtLeast { .. }
         | G::BlocksOnly { .. }
         | G::MustAttack(_)
@@ -596,6 +597,8 @@ fn combat_neighbours(what: Governed) -> Neighbours<Governed> {
         G::MustBlock(o) => vec![("must be blocked".to_owned(), G::MustBeBlocked(o))],
         G::MustBeBlocked(o) => vec![("must block".to_owned(), G::MustBlock(o))],
         // Unblockable, or only harder to block.
+        // Evasive only against greater power, or against every creature.
+        G::NotBlockedByGreaterPower(o) => vec![("can't be blocked".to_owned(), G::BeBlocked(o))],
         G::BeBlocked(o) => vec![(
             "blocked by at least two".to_owned(),
             G::BlockedByAtLeast {

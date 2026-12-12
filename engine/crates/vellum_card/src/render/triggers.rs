@@ -224,6 +224,7 @@ impl Ctx {
                 self.cast_trigger_text(trigger, &verb, None)
             }
             TriggerEvent::CommitsCrime => format!("whenever {} a crime", player_verb("commit")),
+            TriggerEvent::RingTempts => format!("whenever the Ring tempts {who}"),
             TriggerEvent::Discards => {
                 let card = match trigger.subject {
                     Subject::Another(filter) => {
@@ -421,6 +422,7 @@ impl Ctx {
             | TriggerEvent::LastCounterRemoved(_)
             | TriggerEvent::State(_)
             | TriggerEvent::CommitsCrime
+            | TriggerEvent::RingTempts
             // "Whenever one or more counters are put on this creature, tap it."
             | TriggerEvent::CountersPut(_)
             // "Whenever a creature deals damage to you, destroy it": the source.
@@ -550,6 +552,7 @@ impl Ctx {
             | TriggerEvent::CastsFrom(_)
             | TriggerEvent::CastsOrCopies
             | TriggerEvent::CommitsCrime
+            | TriggerEvent::RingTempts
             | TriggerEvent::Discards
             | TriggerEvent::Draws(_)
             | TriggerEvent::ClassLevel(_)

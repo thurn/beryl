@@ -36,6 +36,7 @@ pub(crate) mod play;
 mod policy;
 mod proliferate;
 mod reads;
+mod ring;
 mod scores;
 mod targets;
 
@@ -358,6 +359,9 @@ impl RolloutPolicy {
             // A card leaving the player's own hand (a mulligan's, a discard's) is the one least
             // worth holding; anything else is taken by its value, as the legend to keep. Two
             // costs are paid with the least: a crew's creatures, an exile cost's cards.
+            DecisionKind::ChooseObject if d.prompt.purpose == Purpose::RingBearer => {
+                p.ring_bearer(d, pick)
+            }
             DecisionKind::ChooseObject if let Some(catalog) = Catalog::of(&p, d) => {
                 pick.choose_fixed(d, |c| catalog.score(c))
             }

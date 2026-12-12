@@ -342,6 +342,7 @@ fn arrange<L: Layout>(
         }
         order_library_from(&mut s, t, Seat::P0, shared_setup.library);
     }
+    ring(&mut s, t, scenario, setup)?;
     if setup.day_night != vellum_card::TimeOfDay::Neither {
         if !t.can(vellum_engine::table::Capability::DayNight) {
             return Err(setup_failure(
@@ -558,4 +559,58 @@ pub(crate) const fn time_of_day(day_night: vellum_engine::DayNight) -> vellum_ca
         vellum_engine::DayNight::Day => vellum_card::TimeOfDay::Day,
         vellum_engine::DayNight::Night => vellum_card::TimeOfDay::Night,
     }
+}
+
+/// Gives each player the Ring's emblem of their setup's level and makes their setup's
+/// Ring-bearer theirs (CR 701.54): a permanent they own, which a setup puts under its owner's
+/// control. Every Ring-bearer is found before any emblem is given,
+/// since giving one leaves the layer results to recompute.
+fn ring<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    scenario: &Scenario,
+    setup: &vellum_scenario_types::Setup,
+) -> Result<(), Failure> {
+    let mut found = Vec::new();
+    for player in s.seated().in_seat_order() {
+        let ours = &setup.players[player.index()];
+        let emblem = match ours.ring_level {
+            0 => None,
+            level => match t.ring_level::<L::Card>(level.min(4)) {
+                Some((card, _)) => Some(card),
+                None => {
+                    return Err(setup_failure(
+                        scenario,
+                        "a Ring level in a game with no card that makes the Ring tempt".to_owned(),
+                    ));
+                }
+            },
+        };
+        let bearer = match ours.ring_bearer {
+            None => None,
+            Some(name) => {
+                let bearer = (s.battlefield().iter().copied()).find(|&slot| {
+                    s.object(slot).owner() == Some(player) && matches_name(s, t, slot, name)
+                });
+                let Some(bearer) = bearer else {
+                    return Err(setup_failure(
+                        scenario,
+                        format!("no Ring-bearer {name} of theirs"),
+                    ));
+                };
+                Some(bearer)
+            }
+        };
+        found.push((player, emblem, bearer));
+    }
+    let full = |_| setup_failure(scenario, "no room for the Ring".to_owned());
+    for (player, emblem, bearer) in found {
+        if let Some(card) = emblem {
+            s.add_emblem(player, card).map_err(full)?;
+        }
+        if let Some(bearer) = bearer {
+            s.set_ring_bearer(player, bearer).map_err(full)?;
+        }
+    }
+    Ok(())
 }

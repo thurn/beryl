@@ -39,7 +39,9 @@ impl Filter {
             | Filter::Renowned
             | Filter::Unpaired
             | Filter::InZone(_) => {}
-            Filter::Whose(players) | Filter::Owned(players) => players.walk(visit),
+            Filter::Whose(players) | Filter::Owned(players) | Filter::RingBearer(players) => {
+                players.walk(visit);
+            }
             Filter::ManaValueIs(amount)
             | Filter::ManaValueAtMostOf(amount)
             | Filter::ManaValueGreaterThan(amount) => amount.walk(visit),
@@ -185,6 +187,7 @@ impl Condition {
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
+            | Condition::RingTempted { players, .. }
             | Condition::CompletedDungeon(players)
             | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)

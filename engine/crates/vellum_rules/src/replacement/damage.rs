@@ -622,6 +622,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::TakeDesignation { .. }
         | Effect::VentureIntoUndercity { .. }
         | Effect::Venture { .. }
+        | Effect::RingTempts(_)
         | Effect::LoseGame(_)
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }

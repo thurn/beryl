@@ -258,6 +258,7 @@ impl<L: Layout> SoFar<'_, '_, L> {
             | Filter::PowerLessThanThis
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::RingBearer(_)
             | Filter::ManaValueIs(_)
             | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)

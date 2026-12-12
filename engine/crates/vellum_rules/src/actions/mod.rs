@@ -44,6 +44,7 @@ pub mod mill;
 pub mod monstrosity;
 pub mod regenerate;
 pub mod reveal;
+pub mod ring;
 pub mod sacrifice;
 pub mod scry;
 pub mod search;

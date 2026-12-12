@@ -381,6 +381,7 @@ impl Scope<'_> {
                 }
                 modification @ (Modification::Control
                 | Modification::AddTypes(_)
+                | Modification::AddSupertypes(_)
                 | Modification::RemoveTypes(_)
                 | Modification::SetTypes(_)
                 | Modification::AddSubtypeWord(_)
@@ -671,6 +672,7 @@ impl Scope<'_> {
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
+            | Condition::RingTempted { players, .. }
             | Condition::CompletedDungeon(players)
             | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)
@@ -771,6 +773,7 @@ impl Scope<'_> {
             | Filter::PowerLessThanThis
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::RingBearer(_)
             | Filter::InZone(_) => Ok(()),
         }
     }

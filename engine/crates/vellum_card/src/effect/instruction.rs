@@ -769,9 +769,8 @@ pub enum Effect {
     /// "[First] fights [second]": each creature deals damage equal to its power to the other
     /// ([`super::build::fight`]), as Prey Upon, Kraul Harpooner and Primal Might say.
     Fight(Objects, Objects),
-    /// "[Player] creates [count] tapped [token] tokens" ([`super::build::create_tapped_tokens`]).
-    /// The tokens enter tapped, so they never became tapped (see CR 603.2e). Baloth Prime's
-    /// tapped 4/4 Beast and Magda, the Hoardmaster's tapped Treasure.
+    /// "[Player] creates [count] tapped [token] tokens", which never became tapped (see
+    /// CR 603.2e): Baloth Prime's 4/4 Beast and Magda, the Hoardmaster's Treasure.
     CreateTappedTokens {
         player: Players,
         token: &'static CardDef,
@@ -783,9 +782,8 @@ pub enum Effect {
     ///
     /// [CR 701.46a]: https://yawgatog.com/resources/magic-rules/#R70146a
     Adapt(u8),
-    /// "Unattach [objects]": each object that is attached to something becomes attached to
-    /// nothing and stays on the battlefield (see CR 701.3d), as Lion Sash's reconfigure and
-    /// Leech Gauntlet say.
+    /// "Unattach [objects]": each attached object becomes attached to nothing and stays on the
+    /// battlefield (see CR 701.3d), as Lion Sash's reconfigure and Leech Gauntlet say.
     Unattach(Objects),
     /// "It becomes night", "it becomes day" (see CR 732.2): the game gets that designation.
     /// The Celestus and Brimstone Vandal.
@@ -793,4 +791,7 @@ pub enum Effect {
     /// "[Player's] speed increases by [n]" or, with a negative `by`, "reduce [player's] speed
     /// by [n]" (see CR 702.179): the inherent ability of speed and Spikeshell Harrier.
     ChangeSpeed { player: Players, by: i8 },
+    /// "The Ring tempts [players]" (see CR 701.54a): each levels up The Ring emblem and chooses
+    /// a Ring-bearer. Enraged Huorn, Call of the Ring, Dúnedain Rangers and Sméagol.
+    RingTempts(Players),
 }

@@ -94,6 +94,7 @@ fn matches_spell<L: Layout>(
         | Filter::PowerLessThanThis
         | Filter::Renowned
         | Filter::Unpaired
+        | Filter::RingBearer(_)
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

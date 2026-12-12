@@ -722,6 +722,7 @@ fn discards_of<L: Layout>(
         | Effect::TakeDesignation { .. }
         | Effect::VentureIntoUndercity { .. }
         | Effect::Venture { .. }
+        | Effect::RingTempts(_)
         | Effect::LoseGame(_)
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }

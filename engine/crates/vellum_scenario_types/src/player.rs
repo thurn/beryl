@@ -289,6 +289,22 @@ impl Player {
         })
     }
 
+    /// The Ring has tempted them `level` times, up to four (CR 701.54c).
+    pub const fn ring_level(self, level: u8) -> Action {
+        Action::assert(Assertion::RingLevel {
+            player: self.0,
+            level,
+        })
+    }
+
+    /// Their Ring-bearer is their permanent named `card`, or with `None` they have none.
+    pub const fn ring_bearer(self, card: Option<&'static str>) -> Action {
+        Action::assert(Assertion::RingBearer {
+            player: self.0,
+            card,
+        })
+    }
+
     /// Their life total is `life`.
     /// This player's speed is `speed`, 0 for none (CR 702.179).
     pub const fn speed(self, speed: u8) -> Action {

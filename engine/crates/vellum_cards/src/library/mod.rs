@@ -401,6 +401,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         names::TEFERI_HERO_OF_DOMINARIA,
         emblems::SCENARIOS,
     ),
+    ("emblems", names::ENRAGED_HUORN, emblems::RING_TEMPTS_TWICE),
     ("library", names::OUST, library::SECOND_FROM_TOP),
     (
         "library",

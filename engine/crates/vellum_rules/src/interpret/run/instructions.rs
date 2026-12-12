@@ -439,6 +439,7 @@ impl<L: Layout> Run<'_, '_, L> {
                 player,
                 designation,
             } => designations::instruction(self, player, designation)?,
+            Effect::RingTempts(players) => crate::actions::ring::instruction(self, players)?,
             Effect::Venture { player } => {
                 crate::game::dungeon::venture_instruction(self, player, None)?
             }

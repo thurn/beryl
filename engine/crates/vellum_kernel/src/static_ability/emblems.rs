@@ -14,7 +14,7 @@ use super::Unapplied;
 /// (`vellum_rules`' `layers`), with what they affect found by their filter, "you" read as
 /// the emblem's holder. An emblem has no timestamp, so within a layer its effect applies
 /// before every permanent's. That is right for a change that adds to power and toughness
-/// or adds a keyword or protection, which is what every static ability of an emblem
+/// or adds a keyword, protection or supertype, which is what every static ability of an emblem
 /// printed so far does: a change that sets a value would come out differently in another
 /// order, and is refused until a card needs one.
 ///
@@ -60,6 +60,7 @@ pub(crate) fn check_emblem(emblem: &CardDef) -> Result<(), Unapplied> {
                 Modification::ModifyPt(..)
                     | Modification::AddKeywords(_)
                     | Modification::AddProtection(_)
+                    | Modification::AddSupertypes(_)
             )
         }) {
             return Err(Unapplied::EmblemModification);
@@ -72,8 +73,19 @@ pub(crate) fn check_emblem(emblem: &CardDef) -> Result<(), Unapplied> {
         .filter(|ability| ability.kind() == AbilityKind::Static)
         .filter_map(vellum_card::Ability::rule)
     {
-        if !crate::rule_changes::RuleKind::of(rule)
-            .is_ok_and(crate::rule_changes::RuleKind::of_players)
+        // A rule for players, or one about the creatures a filter accepts that the combat
+        // declarations read from the emblems (the Ring's "Your Ring-bearer ... can't be blocked
+        // by creatures with greater power").
+        let about_creatures = matches!(
+            rule.what,
+            vellum_card::Governed::NotBlockedByGreaterPower(Objects::All {
+                zone: Zone::Battlefield,
+                ..
+            })
+        );
+        if !about_creatures
+            && !crate::rule_changes::RuleKind::of(rule)
+                .is_ok_and(crate::rule_changes::RuleKind::of_players)
         {
             return Err(Unapplied::EmblemAbility);
         }

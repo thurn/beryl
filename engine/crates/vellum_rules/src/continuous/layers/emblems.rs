@@ -45,6 +45,7 @@ pub(super) fn list<L: Layout>(
                 let Some(spec) = ability.layer() else {
                     continue;
                 };
+                crate::coverage::hit(ability);
                 let &[modification] = spec.modifications else {
                     unreachable!("the card table refuses an emblem's effect in several parts");
                 };
@@ -129,6 +130,11 @@ pub(super) fn player_rules<L: Layout>(
                     continue;
                 };
                 crate::coverage::hit(ability);
+                // A rule about creatures, which the combat declarations read from the emblem,
+                // is no rule for players.
+                if rule.what.about().is_some() {
+                    continue;
+                }
                 for player in s.players().in_seat_order() {
                     if filter::is_for(&rule.players, player, holder) {
                         rules[player.index()] = rules[player.index()].with(id);

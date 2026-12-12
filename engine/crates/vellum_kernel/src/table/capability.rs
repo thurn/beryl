@@ -468,7 +468,9 @@ pub enum Capability {
     /// An effect lasts until its controller loses control of the spell or the permanent it
     /// becomes, as suspend's haste does (`vellum_card`'s `Duration::WhileControlled`), so the
     /// state-based checks end such an effect once its object's controller changes
-    /// ([`crate::State::end_lost_control`]).
+    /// ([`crate::State::end_lost_control`]). A card that makes the Ring tempt a player sets it
+    /// too, for a Ring-bearer stops being one in the same way
+    /// ([`crate::State::end_lost_ring_bearers`]).
     EndsOnLostControl,
     /// A face has soulbond, so creatures can be paired, and the state-based checks end a pair
     /// that is broken ([`crate::State::end_broken_pairs`]).

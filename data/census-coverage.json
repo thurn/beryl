@@ -25,6 +25,7 @@
   "effect:Regenerate": "Effect::Regenerate",
   "effect:RemoveCounter": "Effect::RemoveCounters",
   "effect:RestartGame": "Effect::RestartGame",
+  "effect:RingTemptsYou": "Effect::RingTempts",
   "effect:Sacrifice": "Effect::Sacrifice",
   "effect:Scry": "Effect::Scry",
   "effect:Subgame": "Effect::Subgame",

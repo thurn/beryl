@@ -64,6 +64,11 @@ prompt-target =
 prompt-retarget =
     .title = Choose a target.
 
+# Arena: vh8OpGnYC1U 35:12.0 ("Choose a creature to be your Ring-bearer.", asked as the Ring
+# tempts a player who controls one creature too).
+prompt-ring-bearer =
+    .title = Choose a creature to be your Ring-bearer.
+
 # Arena: gIhJjyoJ0_M 25:26.5 ("Choose One", over "Choose options."); iRr-GeSF0lI 1:04:35.5
 # ("Choose 3"). The line under a chooser that takes several is composed from the repeated
 # chooser's "You may choose the same option more than once, N options remaining".

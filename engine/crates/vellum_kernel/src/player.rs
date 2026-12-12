@@ -16,6 +16,7 @@ use crate::object::ObjectRef;
 use crate::relayout::number;
 use crate::state::State;
 use crate::static_ability::Inputs;
+use crate::table::GameTable;
 
 /// Where a player is in the London mulligan (see CR 103.5).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -445,5 +446,31 @@ impl<L: Layout> State<L> {
         self.player_mut(player).emblems.push(card)?;
         self.flags.derived_dirty = true;
         Ok(())
+    }
+
+    /// Replaces a player's emblem `from` with `to` in its place among their emblems, so the
+    /// order of their emblems' triggers and their hash stay as they were: the Ring's emblem
+    /// gaining its next ability as the Ring tempts them again (see CR 701.54c). The layer
+    /// results are marked stale, as [`State::add_emblem`] marks them.
+    ///
+    /// # Panics
+    ///
+    /// If the player has no emblem `from`.
+    #[cold]
+    #[inline(never)]
+    pub fn replace_emblem(&mut self, player: Seat, from: L::Card, to: L::Card) {
+        let emblems = self.player_mut(player).emblems.as_mut_slice();
+        let at = emblems.iter().position(|&card| card == from);
+        emblems[at.expect("the emblem being replaced")] = to;
+        self.flags.derived_dirty = true;
+    }
+
+    /// How many times the Ring has tempted `player`, up to four: the level of their Ring
+    /// emblem (see CR 701.54c), or 0 if the Ring never tempted them.
+    #[inline]
+    pub fn ring_level(&self, t: &GameTable, player: Seat) -> u8 {
+        (self.player(player).emblems.as_slice().iter())
+            .find_map(|&card| t.ring_level_of(card))
+            .unwrap_or(0)
     }
 }

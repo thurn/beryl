@@ -291,6 +291,7 @@ fn reads_its_maker(filter: Filter) -> bool {
         | Filter::PowerLessThanThis
         | Filter::Renowned
         | Filter::Unpaired
+        | Filter::RingBearer(_)
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

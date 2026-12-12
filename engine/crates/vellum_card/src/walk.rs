@@ -129,7 +129,8 @@ impl CardDef {
     /// Calls `visit` with every token and emblem the effect data of the card's faces
     /// creates ([`Effect::CreateTokens`], [`Effect::CreateTappedTokens`],
     /// [`Effect::CreateAttackingTokens`],
-    /// [`Effect::Amass`], [`Effect::GetEmblem`], and the token of an [`Effect::Keyword`], such
+    /// [`Effect::Amass`], [`Effect::GetEmblem`], the Ring's emblems of an [`Effect::RingTempts`]
+    /// ([`crate::designations::RING_LEVELS`]), and the token of an [`Effect::Keyword`], such
     /// as fabricate's Servo): what the card must list among what it creates ([`CardDef::tokens`])
     /// for a game to have them.
     pub fn creates(&self, visit: &mut dyn FnMut(&'static CardDef)) {
@@ -153,6 +154,11 @@ impl CardDef {
                 effect.any(&|instruction| {
                     if let Effect::GetEmblem { emblem: made, .. } = *instruction {
                         (visit.borrow_mut())(made);
+                    } else if let Effect::RingTempts(_) = *instruction {
+                        // The Ring's emblem, at each level it can reach (see CR 701.54c).
+                        for made in &crate::designations::RING_LEVELS {
+                            (visit.borrow_mut())(made);
+                        }
                     } else if !emblems_only
                         && let Effect::CreateTokens { token: made, .. }
                         | Effect::CreateTappedTokens { token: made, .. }

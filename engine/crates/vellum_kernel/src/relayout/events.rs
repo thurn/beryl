@@ -306,6 +306,7 @@ impl<L: Layout> Relayout for Event<L> {
                 x: number(x),
             },
             &Event::Crime { player } => Event::Crime { player },
+            &Event::RingTempted { player } => Event::RingTempted { player },
             &Event::SpellCopied { copy, controller } => Event::SpellCopied {
                 copy: copy.relayout(),
                 controller,

@@ -454,6 +454,9 @@ pub enum TriggerEvent {
     /// the face that has the ability up, or it transforms to that face (see CR 701.27).
     /// Brutal Cathar's, Tovolar's Huntmaster's and Hound Tamer's.
     EntersOrTransformsInto,
+    /// "Whenever the Ring tempts [whose]" (see CR 701.54a), with no creature to choose too (see
+    /// CR 701.54d). The player is the one tempted. Sméagol, Helpful Guide's.
+    RingTempts,
 }
 
 impl Trigger {

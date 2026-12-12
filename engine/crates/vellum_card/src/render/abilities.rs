@@ -350,6 +350,9 @@ impl Ctx {
                 format!("{is} {} in addition to its other types", a_types(set))
             }
             Modification::RemoveTypes(set) => format!("{is}n't {}", a_types(set)),
+            Modification::AddSupertypes(set) => {
+                format!("{is} {}", super::words::supertypes(set).join(" "))
+            }
             Modification::SetTypes(set) => {
                 format!("{is} {} and loses all other card types", a_types(set))
             }

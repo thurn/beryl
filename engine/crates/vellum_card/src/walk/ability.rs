@@ -287,6 +287,7 @@ impl crate::RuleChange {
             | Governed::MustBlock(objects)
             | Governed::MustBeBlocked(objects)
             | Governed::BeBlocked(objects)
+            | Governed::NotBlockedByGreaterPower(objects)
             | Governed::BlockedByAtLeast {
                 attackers: objects, ..
             }

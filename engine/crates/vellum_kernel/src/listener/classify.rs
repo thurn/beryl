@@ -143,6 +143,8 @@ pub enum ClassifiedTrigger {
     CastOrCopy,
     /// A player gains life ([`TriggerEvent::GainsLife`]).
     LifeGained,
+    /// The Ring tempts a player ([`TriggerEvent::RingTempts`]).
+    RingTempted,
     /// A player loses life ([`TriggerEvent::LosesLife`]).
     LifeLost,
     /// Counters of a kind, or any with `None`, are put on a permanent
@@ -215,6 +217,7 @@ impl ClassifiedTrigger {
             TriggerEvent::BecomesUntapped => Self::Untapped,
             TriggerEvent::Sacrifices => Self::Sacrificed,
             TriggerEvent::CommitsCrime => Self::Crime,
+            TriggerEvent::RingTempts => Self::RingTempted,
             TriggerEvent::CastsOrCopies => Self::CastOrCopy,
             TriggerEvent::GainsLife => Self::LifeGained,
             TriggerEvent::LosesLife => Self::LifeLost,
@@ -257,6 +260,7 @@ impl ClassifiedTrigger {
             Self::Tapped => EventKind::Tapped,
             Self::Untapped => EventKind::Untapped,
             Self::Crime => EventKind::Crime,
+            Self::RingTempted => EventKind::RingTempted,
             Self::CastOrCopy => EventKind::SpellCopied,
             Self::LifeGained => EventKind::LifeGained,
             Self::LifeLost => EventKind::LifeLost,

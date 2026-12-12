@@ -300,6 +300,7 @@ public final class VellumForgeHarness {
                 setup.parse(List.of(scenario.get("state").getAsString().split("\n")));
                 setup.apply(game);
                 applyCommanderSetup();
+                applyRingSetup();
                 if (scenario.has("day_night")) {
                     // Forge keeps day and night as a Boolean that is true at night.
                     game.setDayTime(scenario.get("day_night").getAsString().equals("night"));
@@ -379,6 +380,34 @@ public final class VellumForgeHarness {
                 JsonArray dealt = entry.getAsJsonArray();
                 game.getRegisteredPlayers().get(dealt.get(0).getAsInt())
                         .addCommanderDamage(commanderOf(dealt.get(1).getAsInt()), dealt.get(2).getAsInt());
+            }
+        }
+
+        /**
+         * Gives each seat the Ring's abilities up to its level, the count of temptations Forge
+         * keeps, and its Ring-bearer, a permanent of theirs found by name.
+         */
+        private void applyRingSetup() {
+            if (!scenario.has("ring")) {
+                return;
+            }
+            JsonArray seats = scenario.getAsJsonArray("ring");
+            for (int seat = 0; seat < seats.size(); seat++) {
+                JsonObject ring = seats.get(seat).getAsJsonObject();
+                Player p = game.getRegisteredPlayers().get(seat);
+                int level = ring.get("level").getAsInt();
+                for (int l = 1; l <= level; l++) {
+                    p.setRingLevel(l);
+                }
+                p.setNumRingTemptedYou(level);
+                if (ring.has("bearer") && !ring.get("bearer").isJsonNull()) {
+                    String name = ring.get("bearer").getAsString();
+                    Card bearer = p.getCardsIn(ZoneType.Battlefield).stream()
+                            .filter(c -> c.getName().equals(name))
+                            .findFirst()
+                            .orElseThrow(() -> new StepFailed("p" + p + " has no " + name + " to bear the Ring"));
+                    p.setRingBearer(bearer);
+                }
             }
         }
 
@@ -1695,6 +1724,15 @@ public final class VellumForgeHarness {
                     case "Speed" -> {
                         expected = a.get("speed").getAsInt();
                         actual = player(a).getSpeed();
+                    }
+                    case "RingLevel" -> {
+                        expected = a.get("level").getAsInt();
+                        actual = Math.min(4, player(a).getNumRingTemptedYou());
+                    }
+                    case "RingBearer" -> {
+                        expected = a.get("card").isJsonNull() ? "none" : a.get("card").getAsString();
+                        Card bearer = player(a).getRingBearer();
+                        actual = bearer == null || !bearer.isInPlay() ? "none" : bearer.getName();
                     }
                     case "DayNight" -> {
                         expected = a.get("time").getAsString();

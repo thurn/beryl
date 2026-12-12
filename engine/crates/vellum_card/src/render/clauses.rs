@@ -707,6 +707,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::TakeDesignation { player, .. }
         | Effect::VentureIntoUndercity { player }
         | Effect::Venture { player }
+        | Effect::RingTempts(player)
         | Effect::LoseGame(player)
         | Effect::ExtraTurn(player, _) => Some(player),
         Effect::MarkAbilityUsed

@@ -85,6 +85,8 @@ enum Recipe {
     BoltSource,
     /// The player casts Lightning Bolt at the other player twice in a turn: two crimes.
     Crimes(Seat),
+    /// The player casts Enraged Huorn, whose entering makes the Ring tempt them.
+    RingTempts(Seat),
     /// The player casts Lightning Bolt and copies it with Fork.
     CopySpell(Seat),
     CreateTokens(Seat),
@@ -272,6 +274,7 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
             recipes
         }
         TriggerEvent::CommitsCrime => on(event, Recipe::Crimes),
+        TriggerEvent::RingTempts => on(event, Recipe::RingTempts),
         TriggerEvent::Discards => on(event, |player| Recipe::Discard(player, filter)),
         TriggerEvent::PutIntoGraveyard { from } => graveyard(event, from, filter),
         // A draw outside the draw step reaches the second card of a turn, and an `n`th card

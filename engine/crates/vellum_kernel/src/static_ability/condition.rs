@@ -53,6 +53,7 @@ pub fn watched(condition: &Condition) -> bool {
         | Condition::StartingPlayer(_)
         | Condition::TurnOf(_)
         | Condition::Holds(..)
+        | Condition::RingTempted { .. }
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)
@@ -98,6 +99,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
         | Condition::StartingPlayer(_)
         | Condition::TurnOf(_)
         | Condition::Holds(..)
+        | Condition::RingTempted { .. }
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)
@@ -143,6 +145,7 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
         | Condition::StartingPlayer(_)
         | Condition::TurnOf(_)
         | Condition::Holds(..)
+        | Condition::RingTempted { .. }
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)
@@ -258,6 +261,7 @@ pub(crate) fn supported(condition: &Condition) -> bool {
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
         | Condition::Holds(..)
+        | Condition::RingTempted { .. }
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)
@@ -326,6 +330,7 @@ pub fn reads_results(condition: &Condition) -> bool {
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
         | Condition::Holds(..)
+        | Condition::RingTempted { .. }
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)
@@ -580,6 +585,7 @@ pub fn holds<L: Layout>(
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
         | Condition::Holds(..)
+        | Condition::RingTempted { .. }
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)

@@ -80,6 +80,7 @@ fn typecycling_type(filter: Filter, words: &Words) -> String {
         | Filter::PowerLessThanThis
         | Filter::Renowned
         | Filter::Unpaired
+        | Filter::RingBearer(_)
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

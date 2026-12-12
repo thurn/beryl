@@ -60,6 +60,12 @@ pub const fn venture(player: Players) -> Effect {
     Effect::Venture { player }
 }
 
+/// [`Effect::RingTempts`]: "the Ring tempts [players]". A card that says it lists the Ring's
+/// emblems among what it creates ([`crate::designations::RING_LEVELS`]).
+pub const fn ring_tempts(players: Players) -> Effect {
+    Effect::RingTempts(players)
+}
+
 /// [`Effect::VentureIntoUndercity`]: "[player] ventures into Undercity".
 pub const fn venture_into_undercity(player: Players) -> Effect {
     Effect::VentureIntoUndercity { player }

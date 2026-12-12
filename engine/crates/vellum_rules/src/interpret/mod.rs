@@ -618,6 +618,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         | Condition::TurnOf(_)
         | Condition::StartingPlayer(_)
         | Condition::Holds(..)
+        | Condition::RingTempted { .. }
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)

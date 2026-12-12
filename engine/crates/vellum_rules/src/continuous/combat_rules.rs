@@ -17,7 +17,7 @@ use crate::filter::Evaluate;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::state::{RuleKind, Rules, State};
+use crate::state::{RuleId, RuleKind, Rules, State};
 use crate::table::{Capability, GameTable};
 
 /// The combat requirements and restrictions in force about the creature in `slot`
@@ -297,4 +297,60 @@ fn add_checked(a: ManaCost, b: ManaCost) -> Result<ManaCost, Full> {
         sum.hybrid = sum.hybrid.with_count(pair, total);
     }
     Ok(sum)
+}
+
+/// Whether a rule says `attacker` can't be blocked by creatures with greater power and
+/// `blocker` has greater power ([`vellum_card::Governed::NotBlockedByGreaterPower`]), a
+/// restriction on the declaration of blockers (see [CR 509.1b]): "The defending player checks
+/// each creature they control to see whether it's affected by any restrictions". Power is
+/// compared as blockers are declared. The rule is the attacker's own, or a static ability of
+/// a permanent or of an emblem says it of the creatures its filter accepts, read for that
+/// permanent's controller or the emblem's holder, as the Ring's "Your Ring-bearer ... can't be
+/// blocked by creatures with greater power." is (see CR 114.4). One test while no card of the
+/// game says it.
+///
+/// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
+pub(crate) fn greater_power_cant_block<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    attacker: L::Slot,
+    blocker: L::Slot,
+) -> bool {
+    let of_kind = t.rules_of(RuleKind::NotBlockedByGreaterPower);
+    !of_kind.is_empty()
+        && s.power(t, blocker) > s.power(t, attacker)
+        && (!combat_rules_on(s, t, attacker).common(of_kind).is_empty()
+            || said_of_creatures(s, t, attacker, of_kind))
+}
+
+/// [`greater_power_cant_block`] of a rule a permanent or an emblem makes about the creatures a
+/// filter accepts.
+fn said_of_creatures<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    attacker: L::Slot,
+    of_kind: Rules,
+) -> bool {
+    let accepts = |id: RuleId, you: Seat, words: &vellum_card::Words| {
+        matches!(t.rule(id).what, Governed::NotBlockedByGreaterPower(vellum_card::Objects::All { filter, .. })
+            if filter.matches(s, t, attacker, you, words))
+    };
+    let lost = s.any_abilities_lost();
+    let by_permanent = s.permanents_with_derived().any(|(maker, d)| {
+        object_rules(s, t, maker).common(of_kind).iter().any(|id| {
+            (!lost || maker_of(s, t, maker, id).is_some())
+                && own_condition_holds(s, t, maker, id)
+                && accepts(id, d.controller, &s.words_of(maker))
+        })
+    });
+    by_permanent
+        || s.players().in_seat_order().any(|holder| {
+            s.player(holder).emblems().iter().any(|&card| {
+                let rules = crate::definition::Definition::<L>::of_card(card).rules(t);
+                rules
+                    .common(of_kind)
+                    .iter()
+                    .any(|id| accepts(id, holder, &vellum_card::Words::NONE))
+            })
+        })
 }

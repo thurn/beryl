@@ -108,6 +108,7 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
         // A static "you control" reads its own permanent's controller ([`settle`]).
         LayerChange::Control(_) => return Characteristics::CONTROLLER,
         LayerChange::AddTypes(_)
+        | LayerChange::AddSupertypes(_)
         | LayerChange::RemoveTypes(_)
         | LayerChange::SetTypes(_)
         | LayerChange::AddSubtype(_)

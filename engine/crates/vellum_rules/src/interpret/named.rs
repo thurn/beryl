@@ -165,6 +165,7 @@ impl<L: Layout> Scene<'_, L> {
             | Filter::PowerLessThanThis
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::RingBearer(_)
             | Filter::ManaValueIs(_)
             | Filter::ManaValueGreaterThan(_)
             | Filter::InZone(_)

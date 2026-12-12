@@ -40,6 +40,7 @@ impl Effect {
             // Which room to move into, where the room the marker is on leads to two.
             | Effect::VentureIntoUndercity { .. }
             | Effect::Venture { .. }
+            | Effect::RingTempts(_)
             // The two words are chosen as it resolves.
             | Effect::ChangeText { .. }
             | Effect::PutBack { .. }
@@ -330,6 +331,7 @@ impl Effect {
             | Effect::TakeDesignation { .. }
             | Effect::VentureIntoUndercity { .. }
             | Effect::Venture { .. }
+            | Effect::RingTempts(_)
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::RestartGame { .. }

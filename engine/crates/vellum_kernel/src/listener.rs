@@ -140,11 +140,12 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         // The permanent tapped or untapped, or counters are put on, any player's.
         | ClassifiedTrigger::Tapped
         | ClassifiedTrigger::Untapped
+        // Each blocking pair is an event of its own, so a filter may say which attacker.
+        | ClassifiedTrigger::Blocked(_)
         | ClassifiedTrigger::CountersPut(_) => (About::Either, false),
         ClassifiedTrigger::Dies | ClassifiedTrigger::Leaves => (About::Either, trigger.batched),
         ClassifiedTrigger::Attack(AttackTrigger::Attacks)
         | ClassifiedTrigger::Block
-        | ClassifiedTrigger::Blocked(_)
         | ClassifiedTrigger::CountersRemoved(_)
         | ClassifiedTrigger::Damage(DamageTrigger::DealsDamage)
         | ClassifiedTrigger::ClassLevel(_)
@@ -177,7 +178,9 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         | ClassifiedTrigger::LifeGained
         | ClassifiedTrigger::LifeLost
         // The criminal.
-        | ClassifiedTrigger::Crime => (About::Nothing, true),
+        | ClassifiedTrigger::Crime
+        // The player the Ring tempted.
+        | ClassifiedTrigger::RingTempted => (About::Nothing, true),
         ClassifiedTrigger::State(_) => (About::Nothing, false),
         // The permanent dealt damage, any player's; the player dealt damage; the source that
         // dealt damage to the player.
@@ -205,6 +208,13 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
             Subject::A(_) | Subject::Another(_) | Subject::AttackingYouOrYourPlaneswalkers,
         ) if trigger.delayed && kind == EventKind::Attack => Ok(()),
         (About::Filtered, Subject::This) if cast_on_the_stack => Ok(()),
+        // "Whenever your Ring-bearer attacks": a filter that accepts one creature at most of
+        // each player's, so one declaration of attackers triggers it once at most.
+        (About::This, Subject::A(filter))
+            if kind == EventKind::Attack && filter.at_most_one_each() =>
+        {
+            Ok(())
+        }
         (About::This | About::Either, Subject::AttachedTo)
             if !matches!(
                 kind,

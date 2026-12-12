@@ -43,6 +43,17 @@ pub(super) fn crimes(def: &'static CardDef, place: Place, player: Seat) -> Openi
     out
 }
 
+/// `player` casts Enraged Huorn, whose ability makes the Ring tempt them as it enters.
+pub(super) fn ring_tempts(def: &'static CardDef, place: Place, player: Seat) -> Opening {
+    let mut out = Opening::new(def, place, "the Ring tempts a player");
+    out.own_turn(player);
+    for _ in 0..5 {
+        out.permanent(player, names::FOREST);
+    }
+    out.cast(def, player, names::ENRAGED_HUORN);
+    out
+}
+
 /// `player` casts Lightning Bolt at the other player and copies it with Fork: a spell cast,
 /// then a spell cast and a copy put on the stack.
 pub(super) fn copy_spell(def: &'static CardDef, place: Place, player: Seat) -> Opening {

@@ -92,6 +92,28 @@ pub(super) fn snapshot_from<L: Layout>(
 }
 
 impl<L: Layout> Runner<L> {
+    /// The Ring's level and Ring-bearer of `player`, in a game with a card that makes the Ring
+    /// tempt (CR 701.54).
+    fn ring(&self, player: Seat) -> Vec<Assertion> {
+        if self.t.ring_level::<L::Card>(1).is_none() {
+            return Vec::new();
+        }
+        let s = &self.s;
+        let bearer = s
+            .ring_bearer(player)
+            .map(|slot| s.definition(slot).name(&self.t));
+        vec![
+            Assertion::RingLevel {
+                player,
+                level: s.ring_level(&self.t, player),
+            },
+            Assertion::RingBearer {
+                player,
+                card: bearer,
+            },
+        ]
+    }
+
     /// Facts about the final public position, while there is an open decision. The oracle
     /// exporters compare these at the positions their harnesses can reach. The snapshot
     /// leaves out the identity of cards drawn in secret and which mana sources paid: it counts
@@ -205,9 +227,11 @@ impl<L: Layout> Runner<L> {
         Ok(out)
     }
 
-    /// `player`'s speed and city's blessing, in a game with a card that can give them.
+    /// `player`'s speed, city's blessing, Ring level and Ring-bearer, in a game with a card that
+    /// can give them.
     fn marks(&self, player: Seat) -> impl Iterator<Item = Assertion> {
-        self.speed(player).into_iter().chain(self.blessing(player))
+        let marks = self.speed(player).into_iter().chain(self.blessing(player));
+        marks.chain(self.ring(player))
     }
 
     fn speed(&self, player: Seat) -> Option<Assertion> {

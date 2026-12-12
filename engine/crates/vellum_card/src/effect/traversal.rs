@@ -161,6 +161,7 @@ impl Effect {
             | Effect::TakeDesignation { .. }
             | Effect::VentureIntoUndercity { .. }
             | Effect::Venture { .. }
+            | Effect::RingTempts(_)
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::RestartGame { .. }
@@ -329,6 +330,7 @@ impl Effect {
             | Effect::TakeDesignation { .. }
             | Effect::VentureIntoUndercity { .. }
             | Effect::Venture { .. }
+            | Effect::RingTempts(_)
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::RestartGame { .. }
@@ -588,6 +590,7 @@ impl Effect {
             | Effect::TakeDesignation { .. }
             | Effect::VentureIntoUndercity { .. }
             | Effect::Venture { .. }
+            | Effect::RingTempts(_)
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::RestartGame { .. }

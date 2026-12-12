@@ -3098,6 +3098,47 @@
       "covered": "CastingOption::Evoke"
     }
   ],
+  "Enraged Huorn": [
+    {
+      "published_at": "2023-06-16",
+      "hash": "cc0fe07a7b55",
+      "covered": "Effect::RingTempts"
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "1b3b7b5e1011",
+      "covered": "Effect::RingTempts"
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "647a810a9733",
+      "untestable": "Enraged Huorn's ability has no target, so it always resolves and the Ring always tempts."
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "0a689b2a1c34",
+      "scenario": [
+        "Enraged Huorn's temptation gives the Ring and makes it the Ring-bearer"
+      ]
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "9ee0dc8066a2",
+      "covered": "Effect::RingTempts"
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "7c71249348f8",
+      "untestable": "Enraged Huorn has no ability that triggers on choosing a Ring-bearer, and no card in its game does."
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "84fcee8ad277",
+      "scenario": [
+        "A second temptation makes the Ring-bearer loot as it attacks"
+      ]
+    }
+  ],
   "Entomb": [],
   "Erayo, Soratami Ascendant // Erayo's Essence": [
     {

@@ -202,9 +202,33 @@ pub enum Filter {
     /// Is a creature paired with no other by soulbond (see CR 702.95d), as soulbond's "another
     /// unpaired creature you control" says. A card in any other zone is never paired.
     Unpaired,
+    /// Is the Ring-bearer of one of these players ([CR 701.54e]): "...“is your Ring-bearer”
+    /// means “is on the battlefield under your control and has the Ring-bearer designation.”"
+    /// The designation is the player's own, so a Ring-bearer another player took control of
+    /// passes for nobody. The Ring's emblem and Frodo Baggins's "As long as Frodo Baggins is
+    /// your Ring-bearer" ask it.
+    ///
+    /// [CR 701.54e]: https://yawgatog.com/resources/magic-rules/#R70154e
+    RingBearer(&'static Players),
 }
 
 impl Filter {
+    /// Whether this accepts at most one permanent of each player's: their Ring-bearer
+    /// (CR 701.54e says each player has one at most), or a filter made with one. A trigger on
+    /// such a creature attacking triggers at most once for a declaration of attackers.
+    pub const fn at_most_one_each(&self) -> bool {
+        if let Filter::All(filters) = self {
+            let mut i = 0;
+            while i < filters.len() {
+                if filters[i].at_most_one_each() {
+                    return true;
+                }
+                i += 1;
+            }
+        }
+        matches!(self, Filter::RingBearer(_))
+    }
+
     /// Whether this compares with the power of the object it is printed on
     /// ([`Filter::ManaValueAtMostPower`]), itself or through a filter it is made of.
     pub const fn reads_source_power(&self) -> bool {
@@ -253,6 +277,7 @@ impl Filter {
             | Filter::Keywords(_)
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::RingBearer(_)
             | Filter::InZone(_) => false,
         }
     }
@@ -307,6 +332,7 @@ impl Filter {
             | Filter::Keywords(_)
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::RingBearer(_)
             | Filter::InZone(_) => false,
         }
     }
@@ -369,6 +395,7 @@ impl Filter {
             | Filter::PowerLessThanThis
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::RingBearer(_)
             | Filter::InZone(_) => None,
         }
     }
@@ -413,6 +440,7 @@ impl Filter {
             | Filter::PowerLessThanThis
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::RingBearer(_)
             | Filter::InZone(_) => None,
         }
     }
@@ -465,6 +493,7 @@ impl Filter {
             | Filter::PowerLessThanThis
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::RingBearer(_)
             | Filter::InZone(_) => false,
         }
     }
@@ -520,7 +549,9 @@ impl Filter {
             Filter::ManaValueIs(amount) | Filter::ManaValueAtMostOf(amount) => {
                 amount.needs_a_resolution()
             }
-            Filter::Whose(players) | Filter::Owned(players) => players.needs_a_resolution(),
+            Filter::Whose(players) | Filter::Owned(players) | Filter::RingBearer(players) => {
+                players.needs_a_resolution()
+            }
             Filter::Not(filter) => filter.needs_a_resolution(),
             Filter::All(filters) | Filter::AnyOf(filters) => {
                 let mut i = 0;

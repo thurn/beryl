@@ -268,6 +268,7 @@ impl Ctx {
                 Modification::AddEveryCreatureType if !all_types => all_types = true,
                 Modification::Control
                 | Modification::AddTypes(_)
+                | Modification::AddSupertypes(_)
                 | Modification::RemoveTypes(_)
                 | Modification::SetTypes(_)
                 | Modification::AddSubtypeWord(_)
@@ -329,6 +330,7 @@ impl Ctx {
                 Modification::SetBasePt(power, toughness) => base = Some((*power, *toughness)),
                 Modification::Control
                 | Modification::AddTypes(_)
+                | Modification::AddSupertypes(_)
                 | Modification::RemoveTypes(_)
                 | Modification::SetTypes(_)
                 | Modification::AddSubtypeWord(_)
@@ -400,6 +402,11 @@ impl Ctx {
                 return Said::Clause(format!("switch {} power and toughness", possessive(who)));
             }
             Modification::AddTypes(set) => add_card_types(set, plural),
+            // "It's legendary", as In Bolas's Clutches says.
+            Modification::AddSupertypes(set) => {
+                let set = super::words::supertypes(set).join(" ");
+                format!("{} {set}", verb("is", "are"))
+            }
             Modification::RemoveTypes(set) => {
                 format!("{} {}", verb("stops being", "stop being"), a_types(set))
             }

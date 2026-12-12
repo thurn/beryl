@@ -113,6 +113,7 @@ impl Scope<'_> {
                 }
                 Modification::Control
                 | Modification::AddTypes(_)
+                | Modification::AddSupertypes(_)
                 | Modification::RemoveTypes(_)
                 | Modification::SetTypes(_)
                 | Modification::AddSubtypeWord(_)
@@ -162,6 +163,7 @@ impl Scope<'_> {
             },
             Modification::Control
             | Modification::AddTypes(_)
+            | Modification::AddSupertypes(_)
             | Modification::RemoveTypes(_)
             | Modification::SetTypes(_)
             | Modification::AddSubtypeWord(_)

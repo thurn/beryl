@@ -110,6 +110,9 @@ pub enum LayerChange<L: Layout = Small> {
     /// Layer 6: "has retrace", of a card in a graveyard ([`Modification::GrantRetrace`]). It
     /// changes nothing of a permanent, as [`LayerChange::GrantEscape`] doesn't.
     GrantRetrace,
+    /// Layer 4: "is [supertypes] in addition to its other types"
+    /// ([`Modification::AddSupertypes`]).
+    AddSupertypes(vellum_card::Supertypes),
 }
 
 impl<L: Layout> LayerChange<L> {
@@ -133,6 +136,7 @@ impl<L: Layout> LayerChange<L> {
         Ok(Some(match modification {
             Modification::Control => LayerChange::Control(you),
             Modification::AddTypes(types) => LayerChange::AddTypes(types),
+            Modification::AddSupertypes(set) => LayerChange::AddSupertypes(set),
             Modification::RemoveTypes(types) => LayerChange::RemoveTypes(types),
             Modification::SetTypes(types) => LayerChange::SetTypes(types),
             Modification::AddSubtypeWord(word) => LayerChange::AddSubtype(word.read(words)),
@@ -193,6 +197,7 @@ impl<L: Layout> LayerChange<L> {
         match self {
             LayerChange::Control(_) => Layer::Control,
             LayerChange::AddTypes(_)
+            | LayerChange::AddSupertypes(_)
             | LayerChange::RemoveTypes(_)
             | LayerChange::SetTypes(_)
             | LayerChange::AddSubtype(_)
@@ -230,6 +235,7 @@ impl<L: Layout> LayerChange<L> {
             }
             LayerChange::Control(_)
             | LayerChange::AddTypes(_)
+            | LayerChange::AddSupertypes(_)
             | LayerChange::RemoveTypes(_)
             | LayerChange::SetTypes(_)
             | LayerChange::AddSubtype(_)
@@ -256,6 +262,7 @@ impl<L: Layout> LayerChange<L> {
         match self {
             LayerChange::Control(p) => LayerChange::Control(p),
             LayerChange::AddTypes(t) => LayerChange::AddTypes(t),
+            LayerChange::AddSupertypes(set) => LayerChange::AddSupertypes(set),
             LayerChange::RemoveTypes(t) => LayerChange::RemoveTypes(t),
             LayerChange::SetTypes(t) => LayerChange::SetTypes(t),
             LayerChange::AddSubtype(s) => LayerChange::AddSubtype(s),
@@ -358,6 +365,7 @@ impl<L: Layout> LayerChange<L> {
             LayerChange::AddTypes(_) | LayerChange::RemoveTypes(_) | LayerChange::SetTypes(_) => {
                 Characteristics::TYPES.union(Characteristics::SUBTYPES)
             }
+            LayerChange::AddSupertypes(_) => Characteristics::SUPERTYPES,
             // A land that becomes a basic land type gains its mana ability (see CR 305.6).
             LayerChange::AddSubtype(_) => {
                 Characteristics::SUBTYPES.union(Characteristics::ADDS_ABILITIES)
@@ -398,6 +406,7 @@ pub fn read_layer(modification: Modification) -> Layer {
         Modification::ModifyPtBy(..) => Layer::PtModifying,
         Modification::Control
         | Modification::AddTypes(_)
+        | Modification::AddSupertypes(_)
         | Modification::RemoveTypes(_)
         | Modification::SetTypes(_)
         | Modification::AddSubtypeWord(_)

@@ -718,6 +718,7 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             out
         }
         Recipe::Crimes(player) => super::spells::crimes(def, place, player),
+        Recipe::RingTempts(player) => super::spells::ring_tempts(def, place, player),
         Recipe::CopySpell(player) => super::spells::copy_spell(def, place, player),
         Recipe::Mutate => {
             let mut out = new("mutate a creature");

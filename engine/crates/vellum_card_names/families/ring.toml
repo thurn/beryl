@@ -1,0 +1,5 @@
+# The Ring tempts you: a card whose entering makes the Ring tempt its controller, which gives
+# them the emblem named The Ring, levels it up and makes a creature their Ring-bearer.
+cards = [
+    "Enraged Huorn",
+]

@@ -217,8 +217,10 @@ pub enum Memo<L: Layout = Small> {
     /// object in its slot now, both are creatures and one player controls both
     /// ([`State::paired_with`]). Written by soulbond as it resolves ([`State::pair`]).
     PairedWith(Link<L>),
-    /// This creature is this player's Ring-bearer while that player controls it. No rule
-    /// writes it yet.
+    /// This creature is this player's Ring-bearer while that player controls it
+    /// ([`State::set_ring_bearer`]). Being a Ring-bearer is no copiable value (see
+    /// CR 701.54b), and the state-based checks end it once another player controls the
+    /// creature ([`State::end_lost_ring_bearers`]).
     RingBearer(Seat),
     /// This battle's protector. No rule writes it yet.
     Protector(Seat),

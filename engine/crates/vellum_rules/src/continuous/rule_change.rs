@@ -170,6 +170,7 @@ fn spells_of(rule: &RuleChange) -> Filter {
         | Governed::MustBlock(_)
         | Governed::MustBeBlocked(_)
         | Governed::BeBlocked(_)
+        | Governed::NotBlockedByGreaterPower(_)
         | Governed::MustAttack(_)
         | Governed::AttacksPlayerIfAble(_)
         | Governed::Goaded
@@ -220,6 +221,7 @@ pub(crate) fn accepts(filter: Filter, face: &Face, x: u64) -> bool {
         | Filter::PowerLessThanThis
         | Filter::Renowned
         | Filter::Unpaired
+        | Filter::RingBearer(_)
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

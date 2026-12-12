@@ -33,6 +33,7 @@ mod listeners;
 mod lists;
 mod mana_abilities;
 mod names;
+mod ring;
 mod rules;
 
 pub use crate::payable::{ANY_COLOR, is_instant_mana, is_outlet_mana, outlet_part};

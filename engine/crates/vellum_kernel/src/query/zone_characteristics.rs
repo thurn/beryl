@@ -407,6 +407,7 @@ fn apply(t: &GameTable, so_far: &mut SoFar, change: LayerChange) {
         // see CR 613.1d: "Layer 4: Type-changing effects are applied. These include effects that
         // change an object's card type, subtype, and/or supertype."
         LayerChange::AddTypes(types) => so_far.types = so_far.types.union(types),
+        LayerChange::AddSupertypes(set) => so_far.supertypes = so_far.supertypes.union(set),
         // see CR 205.1a: "If an object's card type is removed, the subtypes correlated with that
         // card type will remain if they are also the subtypes of a card type the object
         // currently has; otherwise, they are also removed".

@@ -308,6 +308,8 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
+        // A Ring-bearer's memo is a layer input, and its controller is layer 2's.
+        | Filter::RingBearer(_)
         | Filter::InZone(_) => true,
         // The layers have no resolution X input and do not watch changes to combat roles or
         // attack history. Reading power in earlier layers requires dependency ordering because

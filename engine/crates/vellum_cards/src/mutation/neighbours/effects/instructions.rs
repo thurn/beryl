@@ -715,6 +715,11 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         Effect::Venture { player } | Effect::VentureIntoUndercity { player } => {
             turn::venture(player, *effect, &mut add);
         }
+        Effect::RingTempts(player) => {
+            for (name, player) in players(player) {
+                add(Kind::EffectPlayers, name, Effect::RingTempts(player));
+            }
+        }
         Effect::ControlPlayer(player) => {
             for (name, player) in players(player) {
                 add(Kind::EffectPlayers, name, Effect::ControlPlayer(player));

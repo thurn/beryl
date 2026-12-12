@@ -6,11 +6,13 @@
 
 use crate::definition::Shape;
 use crate::effect::build::{
-    become_monarch, creature, draw, take_initiative, venture_into_undercity, you,
+    become_monarch, carried_object, creature, delay_with, discard, draw, lose_life, permanents,
+    sacrifice, sequence, take_initiative, venture_into_undercity, you,
 };
 use crate::{
-    Ability, Amount, CardDef, CombatDamageRecipient, Comparison, Condition, Effect, Face, Objects,
-    PlayerDesignation, Players, Subject, Trigger, TriggerEvent, TurnStep, card_with_shape,
+    Ability, Amount, CardDef, CombatDamageRecipient, Comparison, Condition, Effect, Face, Filter,
+    Governed, LayerSpec, Modification, Objects, PlayerDesignation, Players, RuleChange, Subject,
+    Supertypes, Trigger, TriggerEvent, TurnStep, Types, When, card, card_with_shape,
 };
 
 /// The monarch's two abilities
@@ -98,3 +100,83 @@ pub static SPEED: CardDef = card_with_shape(
             })]),
     ],
 );
+/// The emblem's name (see CR 701.54c).
+const RING_NAME: &str = "The Ring";
+
+/// "Your Ring-bearer": the creature its holder chose as the Ring last tempted them (see
+/// CR 701.54e).
+const RING_BEARER: Filter = Filter::RingBearer(&Players::You);
+
+/// "Your Ring-bearer is legendary".
+const LEGENDARY: Ability = Ability::static_ability(&LayerSpec {
+    affected: permanents(RING_BEARER),
+    condition: None,
+    modifications: &[Modification::AddSupertypes(Supertypes::LEGENDARY)],
+});
+
+/// "... and can't be blocked by creatures with greater power."
+const EVASIVE: Ability = Ability::rule_change(&RuleChange {
+    players: Players::You,
+    what: Governed::NotBlockedByGreaterPower(permanents(RING_BEARER)),
+    when: When::AsUsual,
+});
+
+/// "Whenever your Ring-bearer attacks, draw a card, then discard a card."
+const LOOTS: Ability =
+    Ability::triggered(&Trigger::of(TriggerEvent::Attacks, Subject::A(RING_BEARER)))
+        .effect(&sequence(&[draw(you(), 1), discard(you(), 1)]));
+
+/// "Whenever your Ring-bearer becomes blocked by a creature, that creature's controller
+/// sacrifices it at end of combat." Its delayed ability is [`SACRIFICES`], the fifth of the
+/// emblem's abilities.
+const BLOCKED: Ability = Ability::triggered(&Trigger::of(
+    TriggerEvent::BecomesBlocked {
+        by: Some(&Filter::Types(Types::CREATURE)),
+    },
+    Subject::A(RING_BEARER),
+))
+.effect(&delay_with(4, Objects::TriggeredOn));
+
+/// [`BLOCKED`]'s delayed ability: "... sacrifices it at end of combat."
+const SACRIFICES: Ability =
+    Ability::triggered(&Trigger::step(TurnStep::EndOfCombat, Players::EachPlayer).next())
+        .effect(&sacrifice(carried_object()));
+
+/// "Whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life."
+const DRAINS: Ability = Ability::triggered(&Trigger::of(
+    TriggerEvent::DealsCombatDamageToPlayer(CombatDamageRecipient::Player),
+    Subject::A(RING_BEARER),
+))
+.effect(&lose_life(Players::EachOpponent, 3));
+
+/// The emblem named The Ring, one definition for each number of times the Ring has tempted
+/// its holder, up to four ([CR 701.54c]): "As long as the Ring has tempted that player two or
+/// more times, it has “Whenever your Ring-bearer attacks, draw a card, then discard a card.”"
+/// and so on for three and four times. Level `n` (at index `n - 1`) has the first `n` of
+/// its abilities, so a player's emblem says how often the Ring has tempted them. A card
+/// that makes the Ring tempt lists all four among what it creates ([`RING_LEVELS`]).
+///
+/// [CR 701.54c]: https://yawgatog.com/resources/magic-rules/#R70154c
+pub static THE_RING: [CardDef; 4] = [
+    card(
+        RING_NAME,
+        &[Face::EMPTY.abilities(RING_ABILITIES.split_at(2).0)],
+    ),
+    card(
+        RING_NAME,
+        &[Face::EMPTY.abilities(RING_ABILITIES.split_at(3).0)],
+    ),
+    card(
+        RING_NAME,
+        &[Face::EMPTY.abilities(RING_ABILITIES.split_at(5).0)],
+    ),
+    card(RING_NAME, &[Face::EMPTY.abilities(&RING_ABILITIES)]),
+];
+
+/// Every ability the Ring's emblem can have, in the order it gains them. Each level's
+/// definition has the first of them, so every level shares one copy of each ability.
+static RING_ABILITIES: [Ability; 6] = [LEGENDARY, EVASIVE, LOOTS, BLOCKED, SACRIFICES, DRAINS];
+
+/// The four definitions of [`THE_RING`], for [`CardDef::creating`] on a card that makes the
+/// Ring tempt a player: "When this creature enters, the Ring tempts you."
+pub static RING_LEVELS: [&CardDef; 4] = [&THE_RING[0], &THE_RING[1], &THE_RING[2], &THE_RING[3]];

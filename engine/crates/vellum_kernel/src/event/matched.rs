@@ -173,6 +173,10 @@ pub enum MatchedEvent<L: Layout> {
     Crime {
         player: Seat,
     },
+    /// The Ring tempted `player` ([`Event::RingTempted`]).
+    RingTempted {
+        player: Seat,
+    },
     /// `spell`, which `controller` controls, was cast (`cast`, from
     /// [`Event::as_cast_or_copy`]) or is a copy of a spell put on the stack
     /// ([`Event::SpellCopied`]), for a trigger on either ("whenever you cast or copy").
@@ -217,6 +221,7 @@ impl<L: Layout> MatchedEvent<L> {
             Self::CountersPut { .. } => EventKind::CountersPut,
             Self::Cycled { .. } => EventKind::Cycled,
             Self::Crime { .. } => EventKind::Crime,
+            Self::RingTempted { .. } => EventKind::RingTempted,
             Self::Copied { .. } => EventKind::SpellCopied,
         }
     }
@@ -351,6 +356,7 @@ impl<L: Layout> Event<L> {
             },
             &Event::Cycled { player, card, x } => MatchedEvent::Cycled { player, card, x },
             &Event::Crime { player } => MatchedEvent::Crime { player },
+            &Event::RingTempted { player } => MatchedEvent::RingTempted { player },
             &Event::SpellCopied { copy, controller } => MatchedEvent::Copied {
                 spell: copy,
                 controller,
@@ -458,6 +464,7 @@ impl<L: Layout> Event<L> {
             | Event::Blocked { .. }
             | Event::Cycled { .. }
             | Event::Crime { .. }
+            | Event::RingTempted { .. }
             | Event::SpellCopied { .. } => return None,
         })
     }

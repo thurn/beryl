@@ -41,6 +41,7 @@ fn requires_basic(filter: Filter) -> bool {
         | Filter::PowerLessThanThis
         | Filter::Renowned
         | Filter::Unpaired
+        | Filter::RingBearer(_)
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
@@ -203,6 +204,7 @@ impl Effect {
             | Effect::TakeDesignation { .. }
             | Effect::VentureIntoUndercity { .. }
             | Effect::Venture { .. }
+            | Effect::RingTempts(_)
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::ExtraTurn(..)

@@ -84,6 +84,7 @@ impl<L: Layout> State<L> {
                     }
                     Modification::Control
                     | Modification::AddTypes(_)
+                    | Modification::AddSupertypes(_)
                     | Modification::RemoveTypes(_)
                     | Modification::SetTypes(_)
                     | Modification::AddSubtypeWord(_)
@@ -350,6 +351,7 @@ fn depends_on_you(filter: Filter) -> bool {
         | Filter::PowerLessThanThis
         | Filter::Renowned
         | Filter::Unpaired
+        | Filter::RingBearer(_)
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

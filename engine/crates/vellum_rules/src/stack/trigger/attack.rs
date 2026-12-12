@@ -31,10 +31,21 @@ pub(super) fn attack_trigger<L: Layout>(
     let whose = |player: Seat| is_for(&trigger.whose, player, you);
     Ok(match kind {
         AttackTrigger::Attacks => {
-            let host = if matches!(trigger.subject, Subject::AttachedTo) {
-                subject.attached_host()
-            } else {
-                subject.source
+            let host = match trigger.subject {
+                Subject::AttachedTo => subject.attached_host(),
+                // A filter that accepts one creature at most of each player's, as "your
+                // Ring-bearer" does (the card table accepts no other).
+                Subject::A(_) => {
+                    let words = words();
+                    attackers
+                        .filter(|slot| subject.matches(s.object_ref(slot), || words))
+                        .sole()
+                }
+                Subject::This
+                | Subject::Another(_)
+                | Subject::AttackingYouOrYourPlaneswalkers
+                | Subject::Carried(_)
+                | Subject::ThisOr(_) => subject.source,
             };
             // The player the creature attacks, or the controller of the planeswalker it attacks,
             // is recorded now for `vellum_card::Players::DefendingPlayer`: see CR 508.5, by which

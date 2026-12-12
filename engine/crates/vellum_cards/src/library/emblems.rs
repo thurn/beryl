@@ -3,6 +3,7 @@
 use vellum_engine::state::CounterKind;
 use vellum_engine::{DecisionKind, TurnStep, Zone};
 use vellum_scenario::{Action, Assertion, P0, P1, Permanent, Scenario};
+use vellum_scenario_types::{ME, Resolve};
 
 use crate::{names, props};
 
@@ -51,5 +52,55 @@ pub const SCENARIOS: &[Scenario] =
                     card: Some(props::ARTIFACT.card),
                     count: 1,
                 }),
+            ]),
+    ];
+
+const HUORN: &str = names::ENRAGED_HUORN;
+const WURM: &str = names::CRAW_WURM;
+
+/// The Ring tempts a player each time Enraged Huorn enters (CR 701.54a), and its emblem gains
+/// its next ability each time (CR 701.54c): two temptations make the Ring-bearer, chosen both
+/// times, loot as it attacks.
+pub const RING_TEMPTS_TWICE: &[Scenario] =
+    &[
+        Scenario::new("The Ring tempts twice, and the Ring-bearer loots as it attacks")
+            .battlefield(
+                P0,
+                &[
+                    WURM,
+                    names::FOREST,
+                    names::FOREST,
+                    names::FOREST,
+                    names::FOREST,
+                    names::FOREST,
+                    names::FOREST,
+                    names::FOREST,
+                    names::FOREST,
+                    names::FOREST,
+                    names::FOREST,
+                ],
+            )
+            .hand(P0, &[HUORN, HUORN])
+            .library(P0, &[names::ISLAND, names::ISLAND])
+            .actions(&[
+                ME.casts(HUORN),
+                Resolve,
+                Resolve,
+                Action::choose(P0, DecisionKind::ChooseObject, WURM),
+                ME.ring_level(1),
+                ME.casts(HUORN),
+                Resolve,
+                Resolve,
+                Action::choose(P0, DecisionKind::ChooseObject, WURM),
+                ME.ring_level(2),
+                ME.ring_bearer(Some(WURM)),
+                Action::AdvanceTo {
+                    turn: 1,
+                    step: TurnStep::BeginningOfCombat,
+                },
+                Action::pass(P0),
+                ME.attacks_with(WURM),
+                Resolve,
+                ME.has(Zone::Graveyard, names::ISLAND, 1),
             ]),
     ];

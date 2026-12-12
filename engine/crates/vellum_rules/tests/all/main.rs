@@ -170,6 +170,7 @@ mod retarget;
 mod retrace;
 mod reveal_until;
 mod revolt;
+mod ring;
 mod rules;
 mod sacrifice_costs;
 mod sacrifice_mana;

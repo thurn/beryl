@@ -181,6 +181,7 @@ impl Effect {
             | Effect::UntapUpTo { .. }
             | Effect::VentureIntoUndercity { .. }
             | Effect::Venture { .. }
+            | Effect::RingTempts(_)
             | Effect::WinGame(_)
             | Effect::Wish { .. } => false,
         }

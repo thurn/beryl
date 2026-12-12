@@ -56,6 +56,7 @@ pub(super) fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &MatchedEvent
         | MatchedEvent::CountersPut { .. }
         | MatchedEvent::Cycled { .. }
         | MatchedEvent::Crime { .. }
+        | MatchedEvent::RingTempted { .. }
         | MatchedEvent::Copied { .. } => 1,
     }
 }
@@ -154,6 +155,7 @@ pub(super) fn batch<L: Layout>(
         | MatchedEvent::CountersPut { .. }
         | MatchedEvent::Cycled { .. }
         | MatchedEvent::Crime { .. }
+        | MatchedEvent::RingTempted { .. }
         | MatchedEvent::Copied { .. } => ms.saturating_mul(base),
     };
     L::Batch::of(total, ms > 1)

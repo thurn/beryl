@@ -724,6 +724,9 @@ def export(
             scenario["players"] = len(cast(list[JsonObject], setup["players"]))
             if (commander := commander_setup(setup)) is not None:
                 scenario["commander"] = commander
+            if (ring := ring_setup(setup)) is not None:
+                # GameState has no line for the Ring: the harness sets it after loading.
+                scenario["ring"] = ring
             if "final" in entry:
                 # The final state Vellum reached, which the harness compares field by field.
                 scenario["final"] = entry["final"]
@@ -749,3 +752,14 @@ def export(
                 {"card": entry["card"], "name": entry["name"], "reason": str(e)}
             )
     return exported, skipped
+
+
+def ring_setup(setup: JsonObject) -> list[JsonObject] | None:
+    """Each seat's Ring level and Ring-bearer's name, or None when no player has the Ring."""
+    players = cast(list[JsonObject], setup["players"])
+    if not any(p.get("ring_level") or p.get("ring_bearer") for p in players):
+        return None
+    return [
+        {"level": p.get("ring_level", 0), "bearer": p.get("ring_bearer")}
+        for p in players
+    ]

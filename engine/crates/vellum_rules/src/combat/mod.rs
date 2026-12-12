@@ -430,22 +430,29 @@ pub fn can_block<L: Layout>(
         && (!t.can(Capability::Shadow)
             || evasion.contains(Keywords::SHADOW) == has(s, blocker, Keywords::SHADOW))
         && !protection::protected(s, t, attacker, blocker)
-        && !(t.can(Capability::CombatRequirements) && unblockable(s, t, attacker))
+        && !(t.can(Capability::CombatRequirements) && unblockable(s, t, attacker, blocker))
 }
 
 /// Whether a rule says the attacker can't be blocked ([`vellum_card::Governed::BeBlocked`]),
-/// a restriction on the declaration of blockers (see [CR 509.1b]): "The defending player
-/// checks each creature they control to see whether it's affected by any restrictions".
+/// or not by `blocker` for its greater power, a restriction on the declaration of blockers
+/// (see [CR 509.1b]): "The defending player checks each creature they control to see whether
+/// it's affected by any restrictions".
 ///
 /// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
 #[cold]
 #[inline(never)]
-fn unblockable<L: Layout>(s: &State<L>, t: &GameTable, attacker: L::Slot) -> bool {
+fn unblockable<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    attacker: L::Slot,
+    blocker: L::Slot,
+) -> bool {
     let kind = t.rules_of(crate::state::RuleKind::BeBlocked);
-    !kind.is_empty()
+    (!kind.is_empty()
         && !crate::continuous::combat_rules::combat_rules_on(s, t, attacker)
             .common(kind)
-            .is_empty()
+            .is_empty())
+        || crate::continuous::combat_rules::greater_power_cant_block(s, t, attacker, blocker)
 }
 
 /// Untapped creatures of the defending player `player` that can still be assigned a block.

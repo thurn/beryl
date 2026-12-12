@@ -436,6 +436,16 @@ pub enum Event<L: Layout = Small> {
     Transformed {
         object: ObjectRef<L>,
     },
+    /// The Ring tempted `player` (see [CR 701.54a]): "Each time the Ring tempts you, choose a
+    /// creature you control." Raised once they chose their Ring-bearer, or would have with no
+    /// creature to choose (see CR 701.54d). Only trigger matching reads it: the rules raise it
+    /// only in a game whose cards listen to it (`EventKind::RingTempted`). Appended after the
+    /// others, so that adding it renumbered none of them in a hash.
+    ///
+    /// [CR 701.54a]: https://yawgatog.com/resources/magic-rules/#R70154a
+    RingTempted {
+        player: Seat,
+    },
 }
 
 impl Copy for Event<Small> {}

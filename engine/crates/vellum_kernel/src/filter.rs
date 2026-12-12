@@ -190,7 +190,8 @@ impl Evaluate for Filter {
             | Filter::AnyOf(_)
             | Filter::PowerLessThanThis
             | Filter::Unpaired
-            | Filter::Renowned => combined(self, s, t, slot, you, words, x),
+            | Filter::Renowned
+            | Filter::RingBearer(_) => combined(self, s, t, slot, you, words, x),
         }
     }
 }
@@ -243,6 +244,14 @@ fn combined<L: Layout>(
         // See CR 702.95e: a creature that is no longer paired is unpaired, and a card off the
         // battlefield is never paired.
         Filter::Unpaired => s.paired_with(slot).is_none(),
+        // See CR 701.54e: "is on the battlefield under your control and has the Ring-bearer
+        // designation." The designation is a player's, so only its own player's control counts.
+        Filter::RingBearer(players) => {
+            s.object(slot).zone == vellum_card::Zone::Battlefield && {
+                let controller = s.controller(slot);
+                is_for(players, controller, you) && s.ring_bearer(controller) == Some(slot)
+            }
+        }
         Filter::Any
         | Filter::Types(_)
         | Filter::Supertypes(_)
@@ -327,6 +336,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::PowerLessThanThis
         | Filter::Renowned
         | Filter::Unpaired
+        | Filter::RingBearer(_)
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
@@ -476,6 +486,7 @@ fn matches_printed(
         | Filter::ManaValueGreaterThan(_)
         | Filter::Renowned
         | Filter::Unpaired
+        | Filter::RingBearer(_)
         | Filter::InZone(_) => false,
     }
 }
@@ -591,6 +602,7 @@ fn direct_mana_value_is(filter: &Filter) -> usize {
         | Filter::PowerLessThanThis
         | Filter::Renowned
         | Filter::Unpaired
+        | Filter::RingBearer(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::InZone(_) => 0,

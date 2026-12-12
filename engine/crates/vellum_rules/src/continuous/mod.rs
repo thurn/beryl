@@ -213,6 +213,7 @@ pub(crate) fn instruction<L: Layout>(
             }
             // The card table refuses an effect that sets a power alone to an amount.
             modification @ (Modification::AddTypes(_)
+            | Modification::AddSupertypes(_)
             | Modification::RemoveTypes(_)
             | Modification::SetTypes(_)
             | Modification::AddSubtypeWord(_)

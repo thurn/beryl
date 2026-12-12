@@ -45,6 +45,12 @@ pub(super) fn passes<L: Layout>(
         Filter::ManaCostIs(costs) => filter::mana_cost_is(s, t, s.battlefield()[i], costs),
         // The layers apply to permanents, which are on the battlefield.
         Filter::InZone(zone) => zone == Zone::Battlefield,
+        // The designation is the memo's player's while they control it (see CR 701.54e),
+        // the controller layer 2 settled.
+        Filter::RingBearer(players) => {
+            filter::is_for(players, d.controller, by.you)
+                && s.ring_bearer_memo(s.battlefield()[i]) == Some(d.controller)
+        }
         Filter::Not(filter) => !passes(s, t, *filter, i, by),
         Filter::All(filters) => filters.iter().all(|&filter| passes(s, t, filter, i, by)),
         Filter::AnyOf(filters) => filters.iter().any(|&filter| passes(s, t, filter, i, by)),
@@ -127,7 +133,7 @@ pub(crate) fn filter_reads(filter: Filter) -> Characteristics {
         Filter::Supertypes(_) => Characteristics::SUPERTYPES,
         Filter::SubtypeWord(_) => Characteristics::SUBTYPES,
         Filter::ColorWords(_) | Filter::Colorless | Filter::Colored => Characteristics::COLORS,
-        Filter::Whose(_) => Characteristics::CONTROLLER,
+        Filter::Whose(_) | Filter::RingBearer(_) => Characteristics::CONTROLLER,
         // The card table refuses it in a layer effect ([`passes`]), but these filters would read power or toughness.
         Filter::PowerAtMost(_) | Filter::PowerAtLeast(_) | Filter::ToughnessAtMost(_) => {
             Characteristics::PT

@@ -140,9 +140,8 @@ impl<L: Layout> Itself<L> {
     }
 }
 
-/// Whether a target spec can choose `player`: a spec for "target player" or "target opponent"
-/// asks its filter, and one for "any target" may choose every player, since its filter is
-/// for the permanents.
+/// Whether a target spec can choose `player`: "target player" and "target opponent" ask the
+/// filter, and "any target" may choose every player, since its filter is for permanents.
 pub(crate) fn player_matches(spec: &TargetSpec, player: Seat, you: Seat) -> bool {
     match spec.kind {
         TargetKind::Player => match spec.filter {
@@ -175,6 +174,7 @@ pub(crate) fn player_matches(spec: &TargetSpec, player: Seat, you: Seat) -> bool
             | Filter::PowerLessThanThis
             | Filter::Renowned
             | Filter::Unpaired
+            | Filter::RingBearer(_)
             | Filter::ManaValueIs(_)
             | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)

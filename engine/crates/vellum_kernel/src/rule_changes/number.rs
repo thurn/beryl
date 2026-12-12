@@ -95,10 +95,20 @@ fn number_for(
             Err(Unchecked::Rule)
         }
         // A static ability's combat rule is found on the creature with it or the one it is
-        // attached to, never on a creature another object names.
+        // attached to, never on a creature another object names. "Can't be blocked by
+        // creatures with greater power" may be said of the creatures a filter accepts too:
+        // the declaration of blockers reads the permanents and emblems that say it (the rules'
+        // `greater_power_cant_block`).
         (true, false)
             if kind.started_on_a_permanent()
-                && !matches!(rule.what.about(), Some(Objects::This | Objects::AttachedTo)) =>
+                && !matches!(rule.what.about(), Some(Objects::This | Objects::AttachedTo))
+                && !matches!(
+                    rule.what,
+                    Governed::NotBlockedByGreaterPower(Objects::All {
+                        zone: vellum_card::Zone::Battlefield,
+                        ..
+                    })
+                ) =>
         {
             Err(Unchecked::Rule)
         }
