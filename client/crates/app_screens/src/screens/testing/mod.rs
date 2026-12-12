@@ -91,6 +91,7 @@ pub enum Request {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Inputs {
+    pub from_tools: bool,
     pub window: Window,
     /// Turns the screen's messages into text.
     pub words: Words,

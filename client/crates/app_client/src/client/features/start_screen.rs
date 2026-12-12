@@ -21,6 +21,14 @@ impl Client {
 }
 
 impl Features {
+    /// Gallery and Testing can also open outside the start menu. Only a
+    /// visit from its directory should offer a way back to that page.
+    pub(in crate::client) fn opened_from_tools(&self) -> bool {
+        self.menu
+            .as_ref()
+            .is_some_and(|menu| menu.page == start::menu::Page::DeveloperTools)
+    }
+
     /// The start screen's new-game form as the player has set it.
     pub fn start_form(&self) -> start::Form {
         self.state_of::<StartScreen>().form()
@@ -42,8 +50,13 @@ impl Mounted for StartScreen {
         let (has_recordings, entries) = inputs.start?;
         let in_progress = start::in_progress(inputs.view);
         let page = features.menu.as_ref().map(|menu| menu.page);
+        let build = start::menu::Build {
+            version: features.update_notice.version,
+            commit: features.settings_state().short_commit(),
+        };
         Some(features.slot::<Self>().view(start::Inputs {
             page,
+            build,
             tooltip: inputs.hud.data.flat.tooltip,
             window: inputs.window,
             column: inputs.profile.screen_column(),

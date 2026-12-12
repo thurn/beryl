@@ -4,6 +4,14 @@
 use game_manual::screens::table_entries::EntryMode;
 use vellum_messages::Msg;
 
+/// Details supplied by the running host. An unpackaged build may provide
+/// just a commit, and a story need not specify either value.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Build {
+    pub version: Option<u64>,
+    pub commit: Option<&'static str>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
     Home,

@@ -57,7 +57,7 @@ pub struct UpdateNotice {
     /// The release number the app has just switched to, until its message has had its time.
     updated: Option<u64>,
     /// The release number of the version that is running, when the host knows it.
-    version: Option<u64>,
+    pub(super) version: Option<u64>,
     /// Client clock (ns) when "Updated to" first showed.
     updated_since: Option<u64>,
     /// Client clock (ns) when the spinner started to turn.
@@ -86,14 +86,16 @@ impl Client {
     pub(super) fn set_updated(&mut self, serial: u64) {
         let notice = &mut self.features.update_notice;
         notice.updated = Some(serial);
-        notice.version = Some(serial);
         notice.updated_since = None;
-        self.wake = Wake::Now;
+        self.set_version(serial);
     }
 
     /// The version that is running has the release number `serial`.
     pub(super) fn set_version(&mut self, serial: u64) {
         self.features.update_notice.version = Some(serial);
+        if self.menu_page() == Some(app_screens::screens::start::menu::Page::About) {
+            self.show_screen();
+        }
         self.wake = Wake::Now;
     }
 
@@ -103,7 +105,7 @@ impl Client {
     pub(super) fn place_update_notice(&mut self, now: u64) {
         let on_screen = matches!(self.features.screen, Screen::Start | Screen::Lobby)
             && self.features.sheet.is_none();
-        let compact = self.compact();
+        let show_version = !self.compact() && self.menu_page().is_none();
         let notice = &mut self.features.update_notice;
         let updated = notice.updated.and_then(|serial| {
             let since = *notice.updated_since.get_or_insert(now);
@@ -113,7 +115,7 @@ impl Client {
             }
             showing.then_some(serial)
         });
-        let version = notice.version.filter(|_| !compact);
+        let version = notice.version.filter(|_| show_version);
         let wanted = if !on_screen {
             Shows::Nothing
         } else if notice.updating {

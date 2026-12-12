@@ -1559,6 +1559,9 @@ recordings do not show them.
   turn ends, whichever step the ability was used in, including Combat Damage and
   End of Combat. Maze of Ith, the source, wears the same badge while the
   prevention lasts. No recording shows Maze of Ith.
+- **About and Developer Tools.** About shows the build, credits and licenses in
+  a scrolling menu page. Developer Tools opens the Gallery, offers Testing when
+  recordings are available and exports bug reports when the player asks.
 - **An ability with no source on the battlefield.** It emerges from the pile its
   source lies in, and appears on the stack when it has no source. No trigger
   from a graveyard is seen.

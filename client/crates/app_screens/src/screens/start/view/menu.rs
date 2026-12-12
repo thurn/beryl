@@ -1,6 +1,8 @@
 //! The start feature's menu pages. These reuse the form's actions and fields
 //! so that navigating between pages leaves edits in their owning feature.
 
+mod about;
+
 use kit_base::tokens::{color, size, space};
 use kit_frame::frame::Role;
 use kit_ui::element::{Action, Element, Position, TipPlacement, TipSide, column, row};
@@ -9,7 +11,7 @@ use kit_ui::widgets::{hover_tip, icon_button, icons};
 use vellum_messages::Msg;
 
 use super::super::menu::{MenuAction, Page};
-use super::{Chosen, Inputs, Message, Screen, SettingsMessage, State, bug_report};
+use super::{Chosen, Inputs, Message, SettingsMessage, State};
 
 pub(super) fn view(page: Page, state: &State, input: &Inputs) -> Element {
     let words = input.words;
@@ -19,7 +21,6 @@ pub(super) fn view(page: Page, state: &State, input: &Inputs) -> Element {
             .on_press(Message::Menu(MenuAction::Visit(page)))
     };
     let title = words.format(&page.title());
-    let body = column().gap(space::M).padding(space::M);
     let body = match page {
         Page::Home => {
             let home = card.home(
@@ -42,20 +43,8 @@ pub(super) fn view(page: Page, state: &State, input: &Inputs) -> Element {
         Page::SinglePlayer => setup(card, state, input),
         Page::Multiplayer => super::multiplayer::tables(card, input),
         Page::TableForm(mode) => super::multiplayer::form(card, input, mode),
-        Page::About => body.child(link(Page::DeveloperTools)),
-        Page::DeveloperTools => body
-            .child(
-                card.action(&words.format(&Msg::screen_gallery()))
-                    .on_press(Message::Open(Screen::Gallery)),
-            )
-            .children(input.has_recordings.then(|| {
-                card.action(&words.format(&Msg::screen_testing()))
-                    .on_press(Message::Open(Screen::Testing))
-            }))
-            .child(
-                card.action(&words.format(&Msg::screen_export_bug_reports()))
-                    .on_press(bug_report::Message::Export),
-            ),
+        Page::About => about::view(card, input, link(Page::DeveloperTools)),
+        Page::DeveloperTools => about::tools(card, input),
     };
     let close = icon_button(icons::CLOSE, &words.format(&Msg::screen_close()))
         .enabled(!state.dealing())

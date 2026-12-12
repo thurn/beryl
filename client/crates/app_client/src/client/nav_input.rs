@@ -392,6 +392,14 @@ impl Client {
         {
             return Some(KeyResponse::Action(action));
         }
+        if self.features.sheet.is_none()
+            && self.features.opened_from_tools()
+            && matches!(self.features.screen, Screen::Gallery | Screen::Testing)
+        {
+            return Some(KeyResponse::Action(Action::new(
+                app_screens::screens::start::Message::Open(Screen::Start),
+            )));
+        }
         if self.menu_location().is_some() {
             use app_screens::screens::start::{Message, menu::MenuAction};
             if self.features.sheet.is_some() || self.features.start_dealing() {

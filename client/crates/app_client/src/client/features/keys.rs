@@ -59,6 +59,15 @@ impl Client {
             .then(|| Action::new(app_screens::screens::settings::Message::Open))
     }
 
+    pub(in crate::client) fn tool_press(&self, id: &str) -> Option<Action> {
+        let has_recordings = !self
+            .features
+            .state_of::<TestingScreen>()
+            .recordings
+            .is_empty();
+        start::tool_press(id, has_recordings)
+    }
+
     /// What a controller button does that is an app action rather than navigation: Undo on the
     /// game screen, and opening the settings sheet. `None` for every other button.
     pub(in crate::client) fn pad_app_action(&self, button: &str) -> Option<Action> {

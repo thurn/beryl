@@ -49,7 +49,9 @@ pub(super) fn keys(client: &mut Client, pressed: Pressed) -> Option<KeyResponse<
 
 impl Mounted for TestingScreen {
     fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
+        let from_tools = features.opened_from_tools();
         Some(features.slot::<Self>().view(testing::Inputs {
+            from_tools,
             window: inputs.window,
             words: inputs.hud.words.clone(),
             column: inputs.profile.screen_column(),

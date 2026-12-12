@@ -31,6 +31,24 @@ screen-about = About
 # Composed: the directory of utilities under About.
 screen-developer-tools = Developer Tools
 
+# Composed: headings in About.
+screen-about-credits = Credits
+
+# Composed.
+screen-about-licenses = Licenses
+
+# Composed: the project license identifier comes from the Cargo workspace.
+screen-about-source = Vellum · { $license }
+
+# Composed from the typeface notices in the bundled fonts and the download page.
+screen-about-fonts = Cinzel, Crimson Pro, Open Sans, Tinos, LocaleNames, LocaleNames Latin and Noto Sans JP use the SIL Open Font License 1.1.
+
+# Composed from the attribution supplied with the Mana font.
+screen-about-symbols = Mana by Andrew Gioia uses the SIL Open Font License 1.1. The mana, tap and card type symbols are copyright Wizards of the Coast.
+
+# Composed from the icon attribution on the download page.
+screen-about-icons = Phosphor Icons · Copyright 2023 Phosphor Icons · MIT License
+
 # Composed: the label of the gear button that opens the settings, and the settings sheet's title.
 screen-settings = Settings
 

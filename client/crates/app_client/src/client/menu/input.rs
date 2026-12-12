@@ -77,6 +77,14 @@ impl Client {
         }
     }
 
+    // Local tool bindings take precedence over global navigation. Other
+    // Start bindings, including the old Play action, stay out of the menu.
+    fn tool_shortcuts_active(&self) -> bool {
+        self.features.opened_from_tools()
+            && self.features.sheet.is_none()
+            && !self.layer.menu_open()
+    }
+
     pub(in crate::client) fn menu_key(&mut self, key: Key) {
         let source = Source::Key(key.code);
         if key.phase == KeyPhase::Up {
@@ -91,6 +99,15 @@ impl Client {
                 || !matches!(key.code, KeyCode::ArrowUp | KeyCode::ArrowDown))
             && self.field_key(key)
         {
+            return;
+        }
+        if self.tool_shortcuts_active()
+            && let Some(id) = self.rebinds().action_for_key("start", &key, self.mac())
+            && let Some(action) = self.tool_press(id)
+        {
+            if key.phase == KeyPhase::Down {
+                self.begin_menu_press(source, None, action);
+            }
             return;
         }
         let nav = self
@@ -177,6 +194,13 @@ impl Client {
         } else if self.capturing_input() {
             if phase == NavPhase::Down {
                 self.input_tab_nav(&Input::Pad(PadEvent::Down(button)));
+            }
+        } else if self.tool_shortcuts_active()
+            && let Some(id) = self.rebinds().action_for_button("start", button.name())
+            && let Some(action) = self.tool_press(id)
+        {
+            if phase == NavPhase::Down {
+                self.begin_menu_press(source, None, action);
             }
         } else if let Some(nav) = self.pad_action(PadEvent::Down(button)) {
             self.menu_intent(source, nav, phase == NavPhase::Repeat);

@@ -454,7 +454,6 @@ impl Features {
         Some(element)
     }
 
-    #[cfg(feature = "stories")]
     pub fn settings_state(&self) -> &settings::State {
         self.state_of::<SettingsSheet>()
     }

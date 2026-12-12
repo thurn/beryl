@@ -3347,6 +3347,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "About and Developer Tools",
+      "rule": "About shows the build, credits and licenses in a scrolling menu page. Developer Tools opens the Gallery, offers Testing when recordings are available and exports bug reports when the player asks."
+    },
+    {
+      "kind": "not-seen",
       "name": "An ability with no source on the battlefield",
       "rule": "It emerges from the pile its source lies in, and appears on the stack when it has no source. No trigger from a graveyard is seen."
     },

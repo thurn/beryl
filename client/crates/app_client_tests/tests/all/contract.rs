@@ -286,6 +286,7 @@ mod milestone_three {
                     &start::State::default(),
                     start::Inputs {
                         page: None,
+                        build: start::menu::Build::default(),
                         tooltip: input.data.flat.tooltip,
                         window: input.window,
                         column: input.profile.screen_column(),
@@ -309,6 +310,7 @@ mod milestone_three {
                 Screen::Testing => testing::TestingScreen::view(
                     &testing::State::default(),
                     testing::Inputs {
+                        from_tools: false,
                         window: input.window,
                         words: input.words.clone(),
                         column: input.profile.screen_column(),

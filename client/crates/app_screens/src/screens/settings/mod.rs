@@ -2,6 +2,7 @@
 
 mod view;
 
+pub(super) use view::CREDITS;
 pub use view::{GEAR_INSET, corner, describe_binding};
 
 use std::sync::Arc;
@@ -54,6 +55,15 @@ pub enum Dropdown {
     FontScale,
     ReduceMotion,
     Language,
+}
+
+impl State {
+    /// About and the settings sheet show the first seven characters when the
+    /// host knows the commit from which it built this app.
+    #[must_use]
+    pub fn short_commit(&self) -> Option<&'static str> {
+        self.build.filter(|commit| *commit != "unknown")?.get(..7)
+    }
 }
 
 /// A setting whose explanation can be opened.

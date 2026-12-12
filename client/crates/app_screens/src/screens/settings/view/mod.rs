@@ -260,12 +260,7 @@ fn foot(state: &State, input: &Inputs) -> Element {
                     .format(&Msg::screen_credit_line(kinds, author, license)),
             )
         }))
-        .children(state.build.and_then(|commit| {
-            // The bare first seven characters: Arena shows no label, and a build with no known
-            // commit shows nothing.
-            let short = commit.get(..7)?;
-            (commit != "unknown").then(|| small(short))
-        }))
+        .children(state.short_commit().map(small))
 }
 
 /// A line of small, dim type, such as the foot's credits or why a value cannot be chosen.

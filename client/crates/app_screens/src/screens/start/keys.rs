@@ -5,7 +5,7 @@
 //! binds them. Escape goes back to the start screen from the gallery.
 
 use game_manual::screens::table_entries::{EntryMode, HOST, host_press};
-use kit_scene::Shortcut;
+use kit_scene::{Keys, Shortcut};
 use kit_ui::element::Action;
 use vellum_messages::MessageId;
 use vellum_protocol::SessionId;
@@ -53,8 +53,12 @@ pub fn press(index: usize, input: KeyInputs) -> Option<Action> {
     Some(match index {
         0 if start && input.in_progress => Action::new(Message::Open(Screen::Game)),
         0 if start => Action::new(Message::Start(input.session.filter(|_| input.in_progress))),
-        1 if start => Action::new(Message::Open(Screen::Gallery)),
-        2 if start && input.has_recordings => Action::new(Message::Open(Screen::Testing)),
+        1 | 2 if start => {
+            let Keys::Action(id) = SHORTCUTS[index].keys else {
+                return None;
+            };
+            return tool_press(id, input.has_recordings);
+        }
         3 if start && !input.in_column => Action::new(host_press()),
         4 if input.screen == Screen::Gallery => Action::new(Message::Open(Screen::Start)),
         _ => return None,
@@ -64,4 +68,16 @@ pub fn press(index: usize, input: KeyInputs) -> Option<Action> {
 /// A tablet can have room for a desktop column even though it cannot host.
 pub(super) const fn can_host(compact: bool) -> bool {
     !compact && !cfg!(any(target_os = "android", target_os = "ios"))
+}
+
+/// Only these two start shortcuts belong in the Developer Tools directory.
+/// The menu handles confirmation and Back through its navigation bindings.
+#[must_use]
+pub fn tool_press(id: &str, has_recordings: bool) -> Option<Action> {
+    let screen = match id {
+        "start_gallery" => Screen::Gallery,
+        "start_testing" if has_recordings => Screen::Testing,
+        _ => return None,
+    };
+    Some(Action::new(Message::Open(screen)))
 }

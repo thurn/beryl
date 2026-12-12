@@ -6,7 +6,7 @@ mod keys;
 pub mod menu;
 mod view;
 
-pub use keys::{KeyInputs, SHORTCUTS, press as shortcut_press};
+pub use keys::{KeyInputs, SHORTCUTS, press as shortcut_press, tool_press};
 
 use game_manual::screens::table_entries::{INVITE, NAME, TableEntries};
 use game_table::table::Window;
@@ -249,6 +249,7 @@ pub enum Request {
 #[derive(Clone, Copy)]
 pub struct Inputs<'a> {
     pub page: Option<menu::Page>,
+    pub build: menu::Build,
     pub tooltip: kit_base::data::flat::Tooltip,
     pub window: Window,
     pub column: Option<ScreenColumn>,
@@ -264,6 +265,7 @@ pub struct Inputs<'a> {
 #[derive(PartialEq)]
 pub struct ViewKey {
     page: Option<menu::Page>,
+    build: menu::Build,
     tooltip: kit_base::data::flat::Tooltip,
     window: Window,
     column: Option<ScreenColumn>,
@@ -390,6 +392,7 @@ impl Feature for StartScreen {
     fn view_key(_: &State, inputs: &Inputs) -> ViewKey {
         ViewKey {
             page: inputs.page,
+            build: inputs.build,
             tooltip: inputs.tooltip,
             window: inputs.window,
             column: inputs.column,
