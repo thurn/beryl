@@ -162,7 +162,7 @@ pub fn saved_table(
 /// The error for a saved file that names no decks ([`saved_table`]).
 pub fn removed_deck(path: &Path) -> String {
     format!(
-        "{}: made with the removed WU Control deck; regenerate it",
+        "{}: names no decks, so it was made before decks were recorded; regenerate it",
         path.display()
     )
 }
