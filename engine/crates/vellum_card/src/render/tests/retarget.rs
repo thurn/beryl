@@ -52,6 +52,6 @@ fn change_one_to_renders_its_new_target() {
                 .target(&const { TargetSpec::spell_or_ability() })
                 .effect(&TO_THIS)
         ),
-        "{0}: Change the target of target spell or ability to this permanent."
+        "{0}: Change a target of target spell or ability to this permanent."
     );
 }

@@ -2935,9 +2935,30 @@ public final class VellumForgeHarness {
                 }
             }
             JsonObject next = run.peekPastAsserts();
-            JsonObject pick = run.isAnswerFor(next, player, "change-target") || run.isAnswerFor(next, player, "retarget")
+            boolean retargeting = run.isAnswerFor(next, player, "retarget");
+            JsonObject pick = run.isAnswerFor(next, player, "change-target") || retargeting
                     ? run.take(player, Set.of("Target"), "new target")
                     : null;
+            if (pick != null && retargeting) {
+                // "Choose new targets" (CR 115.7d): one answer for each old target, in order,
+                // naming that target to keep it or another legal one to change it.
+                List<GameObject> keptOrNew = new ArrayList<>();
+                List<GameObject> olds = new ArrayList<>();
+                for (GameObject o : old) {
+                    olds.add(o);
+                }
+                for (int i = 0; i < olds.size(); i++) {
+                    JsonObject each = i == 0 ? pick : run.take(player, Set.of("Target"), "new target");
+                    List<GameObject> choices = new ArrayList<>(options);
+                    choices.add(olds.get(i));
+                    keptOrNew.add(run.resolvePick(each, choices));
+                }
+                sa.resetTargets();
+                for (GameObject target : keptOrNew) {
+                    sa.getTargets().add(target);
+                }
+                return sa.getTargets();
+            }
             GameObject chosen;
             if (pick != null) {
                 chosen = run.resolvePick(pick, options);

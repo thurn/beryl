@@ -1260,6 +1260,52 @@
       "untestable": "Neither card reads counters. The ruling is about another card's ability that looks back at a creature that died with both kinds of counters on it, which no scenario of this card can show."
     }
   ],
+  "Bolt Bend": [
+    {
+      "published_at": "2024-11-08",
+      "hash": "2f3dc61a01b0",
+      "scenario": [
+        "Bolt Bend can't target a spell with two targets"
+      ]
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "f116749c1af7",
+      "scenario": [
+        "Bolt Bend changes the target of an opponent's activated ability"
+      ]
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "de90ef61c6ad",
+      "untestable": "A spell's costs are paid while it is being cast and no player receives priority until then, so no scenario can offer an opponent a response."
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "889b8c10da1e",
+      "scenario": [
+        "Bolt Bend costs {3} less with a creature of power 4 or greater",
+        "Bolt Bend costs full price without a creature of power 4 or greater"
+      ]
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "ac85c0365128",
+      "untestable": "The total cost is determined and paid inside the cast, before any player can act, so no scenario can remove the creature between the two."
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "ee6d27a1ec51",
+      "covered": "TargetSpec::with_a_single_target"
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "c09d78668c26",
+      "scenario": [
+        "Bolt Bend changes the target of an opponent's activated ability"
+      ]
+    }
+  ],
   "Bonecrusher Giant // Stomp": [
     {
       "published_at": "2019-10-04",
@@ -8475,6 +8521,31 @@
       "covered": "Amount::ManaValue"
     }
   ],
+  "Redirect": [
+    {
+      "published_at": "2010-08-15",
+      "hash": "1aaae8d38dac",
+      "scenario": [
+        "Redirect changes one target of a spell and keeps the other",
+        "Redirect can leave every target as it was"
+      ]
+    },
+    {
+      "published_at": "2010-08-15",
+      "hash": "6c3f854acb03",
+      "covered": "TargetChange::ChooseNew"
+    },
+    {
+      "published_at": "2010-08-15",
+      "hash": "eb3b2d7442d2",
+      "covered": "TargetChange::ChooseNew"
+    },
+    {
+      "published_at": "2010-08-15",
+      "hash": "3cc9c8a74ecd",
+      "covered": "TargetChange::ChooseNew"
+    }
+  ],
   "Reflecting Pool": [
     {
       "published_at": "2025-07-25",
@@ -9318,6 +9389,42 @@
     }
   ],
   "Spell Snare": [],
+  "Spellskite": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "ad642702b6ea",
+      "covered": "TargetChange::ChangeOneTo"
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "feeb71390bfc",
+      "covered": "TargetChange::ChangeOneTo"
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "d46784531611",
+      "scenario": [
+        "Spellskite can't take the target of a spell that can't target it"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "e4ed0e977904",
+      "scenario": [
+        "Spellskite changes only one target of a spell with two"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "bd37286f632e",
+      "covered": "TargetChange::ChangeOneTo"
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "32a63b9e8343",
+      "covered": "TargetChange::ChangeOneTo"
+    }
+  ],
   "Springleaf Drum": [
     {
       "published_at": "2020-08-07",

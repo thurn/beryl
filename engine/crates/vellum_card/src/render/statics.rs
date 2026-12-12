@@ -60,6 +60,18 @@ impl Ctx {
             (None, String::new())
         };
         match condition {
+            // "This spell costs {3} less to cast if you control a creature with power 4 or
+            // greater.": a spell's own cost change, which works on the stack, with its condition
+            // after it.
+            Some(condition)
+                if ability.rule().is_some_and(|rule| {
+                    matches!(rule.what, crate::Governed::SpellCosts { .. })
+                }) && ability.zones().includes(ZoneSet::STACK)
+                    && !ability.zones().contains(Zone::Battlefield) =>
+            {
+                let condition = self.condition(condition);
+                vec![format!("{text} if {condition}")]
+            }
             Some(
                 condition @ Condition::Compare(
                     Amount::Count(Objects::InZoneOf {

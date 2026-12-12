@@ -257,7 +257,7 @@ impl Ctx {
     }
 
     /// "Change the target of target spell with a single target", "you may choose new targets
-    /// for target spell", "change the target of target spell or ability to this creature".
+    /// for target spell", "change a target of target spell or ability to this creature".
     pub(super) fn change_targets(&mut self, of: Objects, how: crate::TargetChange) -> String {
         match how {
             crate::TargetChange::ChangeTheTarget => {
@@ -271,7 +271,7 @@ impl Ctx {
             crate::TargetChange::ChangeOneTo(to) => {
                 self.clause(Players::You, ("change", "changes"), |c| {
                     let of = c.objects(of);
-                    format!("the target of {of} to {}", c.objects(to))
+                    format!("a target of {of} to {}", c.objects(to))
                 })
             }
         }
