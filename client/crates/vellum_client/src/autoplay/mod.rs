@@ -100,9 +100,8 @@ pub const COMPACT_WINDOW: Size = Size {
 
 /// The buttons the autoplayer never presses, by name: those that end the game or leave it
 /// (conceding, quitting, a new game, leaving a table), "Choose for me", which has the AI answer
-/// the decision the run is exercising, and the bug report, whose sheet waits on
-/// a screenshot that only a host with a renderer takes. Each ends the run without exercising
-/// the game, which is what the run is for.
+/// the decision under test, and the bug report, whose sheet waits on a screenshot that only a
+/// host with a renderer takes. Each ends the run without exercising the game.
 const NEVER_PRESSED: [&str; 7] = [
     "Concede",
     "Choose for me",
