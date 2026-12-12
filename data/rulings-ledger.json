@@ -4575,6 +4575,26 @@
       "covered": "SpellCost::Less"
     }
   ],
+  "Hero of Bladehold": [
+    {
+      "published_at": "2011-06-01",
+      "hash": "7cdd5feb2f41",
+      "untestable": "The defender is chosen only among several opponents or their planeswalkers, and a two-player game with no planeswalker has one choice."
+    },
+    {
+      "published_at": "2011-06-01",
+      "hash": "882ff3078002",
+      "covered": "Effect::CreateAttackingTokens"
+    },
+    {
+      "published_at": "2011-06-01",
+      "hash": "77fa8c7bb968",
+      "scenario": [
+        "Hero of Bladehold: battle cry resolving first leaves the Soldiers 1/1",
+        "Hero of Bladehold: the tokens arriving first each get battle cry's +1/+0"
+      ]
+    }
+  ],
   "Hexing Squelcher": [
     {
       "published_at": "2025-11-17",
@@ -5236,6 +5256,45 @@
     }
   ],
   "Krark-Clan Ironworks": [],
+  "Kraul Harpooner": [
+    {
+      "published_at": "2018-10-05",
+      "hash": "bc9eb5b3c7a9",
+      "covered": "Designation::Undergrowth"
+    },
+    {
+      "published_at": "2018-10-05",
+      "hash": "3a63acae6cc6",
+      "untestable": "A token ceases to exist in a graveyard (CR 111.7), so no scenario can have one there to count."
+    },
+    {
+      "published_at": "2018-10-05",
+      "hash": "8f4a95999fed",
+      "scenario": [
+        "Kraul Harpooner with no target still gets +X/+0"
+      ]
+    },
+    {
+      "published_at": "2018-10-05",
+      "hash": "7f54a3d29f02",
+      "untestable": "Needs a creature removed in response to the trigger; the interpreter shared with Effect::Fight skips both halves then, which its rules tests cover."
+    },
+    {
+      "published_at": "2018-10-05",
+      "hash": "affd7cc13715",
+      "scenario": [
+        "Kraul Harpooner counts its graveyard and fights a flier"
+      ]
+    },
+    {
+      "published_at": "2018-10-05",
+      "hash": "0d42e91372d2",
+      "scenario": [
+        "Kraul Harpooner counts its graveyard and fights a flier",
+        "Kraul Harpooner declines the fight and the bonus ends with the turn"
+      ]
+    }
+  ],
   "Krosan Grip": [
     {
       "published_at": "2021-03-19",

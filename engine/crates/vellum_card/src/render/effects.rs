@@ -116,7 +116,14 @@ impl Ctx {
                 vec![format!("exchange control of {first} and {second}")]
             }
             Effect::Fight(first, second) => {
-                let (first, second) = (self.objects(first), self.objects(second));
+                let first = self.objects(first);
+                // A target an earlier "choose" clause named: "fight that creature".
+                let second = match second {
+                    Objects::Target(n) if self.mentioned.get(n.index()) == Some(&true) => {
+                        "that creature".to_owned()
+                    }
+                    _ => self.objects(second),
+                };
                 // Inside a "may", "[player] may have" goes before the bare verb: "you may have
                 // this creature fight that creature".
                 let verb = if self.may { "fight" } else { "fights" };

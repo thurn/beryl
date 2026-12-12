@@ -2,7 +2,7 @@
 
 use super::Ctx;
 use crate::effect::{Effect, Objects, Players};
-use crate::{Keywords, Modification, TargetSpec};
+use crate::{Keywords, Modification, SpecIx, TargetSpec};
 
 impl Ctx {
     /// Joins a control change, untap and haste grant for one target creature.
@@ -32,6 +32,43 @@ impl Ctx {
         let gain = self.effect(gain).join(" ");
         let grant = self.effect(grant).join(" ");
         Some(format!("{gain}, untap that creature, and {grant}"))
+    }
+}
+
+impl Ctx {
+    /// The lead-in when an instruction names a target before any earlier instruction did:
+    /// "choose up to one target creature you don't control with flying. This creature gets
+    /// +X/+0 until end of turn, then you may have it fight that creature". Oracle text says a
+    /// target in a "choose" clause when the first instruction is about something else, as
+    /// Kraul Harpooner's and Subtlety's do. `None` when the first instruction names the
+    /// ability's first target, or no later one does.
+    pub(super) fn choose_unmentioned_target(&mut self, effects: &[Effect]) -> Option<String> {
+        let first = SpecIx::new(0);
+        let [before, after @ ..] = effects else {
+            return None;
+        };
+        if self.mentioned.first() != Some(&false)
+            || names_target(before, first)
+            || !after.iter().any(|effect| names_target(effect, first))
+        {
+            return None;
+        }
+        self.target(first).map(|phrase| format!("choose {phrase}"))
+    }
+}
+
+/// Whether `effect`, or an instruction inside it that is optional, acts on the target `ix`.
+fn names_target(effect: &Effect, ix: SpecIx) -> bool {
+    match effect {
+        Effect::May { effect, .. } => names_target(effect, ix),
+        Effect::Sequence(effects) => effects.iter().any(|effect| names_target(effect, ix)),
+        _ => {
+            let operands = effect.operands();
+            [operands.objects, operands.to]
+                .into_iter()
+                .flatten()
+                .any(|objects| *objects == Objects::Target(ix))
+        }
     }
 }
 
@@ -103,6 +140,14 @@ pub(super) fn joined_by_then(before: &Effect, after: &Effect) -> bool {
             },
             Effect::Mill {
                 player: Players::You,
+                ..
+            }
+        ) | (
+            // "This creature gets +X/+0 until end of turn, then you may have it fight that
+            // creature."
+            Effect::Modify { .. },
+            Effect::May {
+                effect: Effect::Fight(..),
                 ..
             }
         ) | (

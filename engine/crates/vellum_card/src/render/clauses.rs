@@ -377,6 +377,7 @@ impl Ctx {
             return vec![clause];
         }
         let mut clauses: Vec<String> = Vec::new();
+        clauses.extend(self.choose_unmentioned_target(effects));
         let mut previous: Option<&Effect> = None;
         let mut effects = effects.iter().peekable();
         while let Some(effect) = effects.next() {
