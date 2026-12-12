@@ -21,7 +21,7 @@ use vellum_client::ffi::{
     KEY_CODES, VELLUM_COMMAND, VELLUM_CONTROL, VELLUM_FOCUSED, VELLUM_KEY_DOWN, VELLUM_KEY_UP,
     VELLUM_MODE_COMPUTER, VELLUM_PAD_DISCONNECTED, VELLUM_STATUS_OK, VELLUM_UNFOCUSED,
     VellumClient, VellumConfig, VellumKey, VellumPadEvent, VellumRequest, VellumWindowSettings,
-    render_dimensions, vellum_client_close, vellum_client_frame, vellum_client_frame_window,
+    render_dimensions, shows, vellum_client_close, vellum_client_frame, vellum_client_frame_window,
     vellum_client_frames_shown, vellum_client_fullscreen, vellum_client_handoff, vellum_client_key,
     vellum_client_lifecycle, vellum_client_new, vellum_client_new_with_language,
     vellum_client_next_request, vellum_client_offscreen, vellum_client_pad, vellum_client_status,
@@ -72,6 +72,15 @@ fn fullscreen_resolution_survives_resize_and_library_restart() {
         );
         assert_eq!((window.width, window.height), (1330, 750));
 
+        // A story cannot exercise the handoff bytes that the desktop host
+        // transfers across a library restart. Enter setup on the fresh install.
+        let mut clock = Clock {
+            app,
+            now: 40_000_000,
+        };
+        clock.until("the main menu opens", || shows(app, "Single Player"));
+        clock.press(KeyCode::Enter, 0);
+        clock.until("Single Player opens", || shows(app, "Advanced"));
         let length = vellum_client_handoff(app, std::ptr::null_mut(), 0);
         assert!(length > 0);
         let mut handoff = vec![0_u8; length as usize];
@@ -89,6 +98,15 @@ fn fullscreen_resolution_survives_resize_and_library_restart() {
         assert_eq!(vellum_client_offscreen(app, 1440, 1000), VELLUM_STATUS_OK);
         vellum_client_frame_window(app, 60_000_000, true);
         assert_eq!(render_dimensions(app), Some(([1440, 1000], [1008, 700])));
+        let mut clock = Clock {
+            app,
+            now: 60_000_000,
+        };
+        clock.until("Single Player reopens", || shows(app, "Advanced"));
+        clock.press(KeyCode::Escape, 0);
+        clock.until("Back returns to the main menu", || {
+            shows(app, "Multiplayer")
+        });
         vellum_client_close(app);
     }
 }

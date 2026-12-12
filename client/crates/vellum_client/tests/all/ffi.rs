@@ -19,7 +19,7 @@ use vellum_client::ffi::{
     VELLUM_POINTER_MOUSE, VELLUM_REQUEST_ATTENTION, VELLUM_REQUEST_BEGIN_TEXT_ENTRY,
     VELLUM_REQUEST_SET_CURSOR, VELLUM_REQUEST_SET_TITLE, VELLUM_STATUS_FAILED, VELLUM_STATUS_OK,
     VELLUM_SUSPENDED, VELLUM_WAKE_NEVER, VELLUM_WHEEL_LINES, VellumClient, VellumConfig, VellumKey,
-    VellumKeyCode, VellumPointer, VellumRequest, field, panic_on_next_call, reduced_motion,
+    VellumKeyCode, VellumPointer, VellumRequest, field, panic_on_next_call, reduced_motion, shows,
     vellum_client_close, vellum_client_file_dropped, vellum_client_frame, vellum_client_handoff,
     vellum_client_key, vellum_client_key_code, vellum_client_lifecycle, vellum_client_new,
     vellum_client_next_request, vellum_client_offscreen, vellum_client_paste,
@@ -539,7 +539,7 @@ fn logged_summary(dir: &std::path::Path) -> bool {
 }
 
 /// The header's `VELLUM_KEY_` value for `code`: its index in `KEY_CODES`.
-fn key_value(code: KeyCode) -> u32 {
+pub(super) fn key_value(code: KeyCode) -> u32 {
     let index = KEY_CODES.iter().position(|each| *each == code);
     u32::try_from(index.expect("the header names the key")).expect("few keys")
 }
@@ -550,7 +550,7 @@ fn key_value(code: KeyCode) -> u32 {
 ///
 /// `app` must come from `vellum_client_new` and not be closed.
 #[allow(unsafe_code)]
-unsafe fn press(app: *mut VellumClient, code: u32) {
+pub(super) unsafe fn press(app: *mut VellumClient, code: u32) {
     for phase in [VELLUM_KEY_DOWN, VELLUM_KEY_UP] {
         let key = VellumKey {
             code,
@@ -602,12 +602,18 @@ unsafe fn seed(app: *mut VellumClient) -> String {
 #[test]
 #[allow(unsafe_code)]
 fn a_computer_host_types_composes_and_pastes_into_the_start_screens_seed_field() {
-    let dir = folder("ffi-typing");
-    let path = CString::new(dir.to_string_lossy().as_bytes()).expect("no NUL in the path");
+    // An older library handed off a flat form with its seed editor focused.
+    // Only a live host can verify that the restored field requests text input.
+    let _hook = super::write_failures::hook_lock();
+    let legacy = br#"{"screen":"start","start":{"seed":""},"focus":"seed"}"#;
+    let dir = tempfile::tempdir().expect("a temporary home");
+    let path = CString::new(dir.path().to_string_lossy().as_bytes()).expect("no NUL in the path");
     let (sender, woke) = channel::<u64>();
     let config = VellumConfig {
         fixture: std::ptr::null(),
         mode: VELLUM_MODE_COMPUTER,
+        handoff: legacy.as_ptr(),
+        handoff_len: u32::try_from(legacy.len()).unwrap(),
         wake: Some(woken),
         context: std::ptr::from_ref(&sender).cast_mut().cast(),
         ..replay_config(&path)
@@ -629,18 +635,15 @@ fn a_computer_host_types_composes_and_pastes_into_the_start_screens_seed_field()
             vellum_client_frame(app, now);
         };
         frame();
-        // Tab moves the keyboard focus through the screen's controls, and the seed field
-        // asks the host to begin text entry as it takes the focus.
-        let mut focused = false;
-        for _ in 0..40 {
-            press(app, key_value(KeyCode::Tab));
+        while !shows(app, "seed") {
+            woke.recv_timeout(Duration::from_secs(120))
+                .expect("the session wakes the host");
             frame();
-            if request_kinds(app).contains(&VELLUM_REQUEST_BEGIN_TEXT_ENTRY) {
-                focused = true;
-                break;
-            }
         }
-        assert!(focused, "Tab reaches a text field");
+        assert!(request_kinds(app).contains(&VELLUM_REQUEST_BEGIN_TEXT_ENTRY));
+        let restored: serde_json::Value = serde_json::from_slice(&handoff_of(app)).unwrap();
+        assert_eq!(restored["menu"]["route"], "single-player");
+        assert_eq!(restored["menu"]["control"], "seed");
 
         assert_eq!(
             vellum_client_text_insert(app, c"12".as_ptr()),

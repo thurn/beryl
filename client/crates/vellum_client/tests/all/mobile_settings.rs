@@ -10,11 +10,13 @@ use std::path::Path;
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
+use super::ffi::{key_value, press};
 use app_client::{Client, Config, Input};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role};
 use kit_ui::input::{
-    Button, Input as DeviceInput, Insets, Modifiers, Pointer, PointerKind, PointerPhase, Size,
+    Button, Input as DeviceInput, Insets, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind,
+    PointerPhase, Size,
 };
 use vellum_client::ffi::{
     VELLUM_BUTTON_PRIMARY, VELLUM_MODE_MOBILE, VELLUM_PHASE_DOWN, VELLUM_PHASE_UP,
@@ -31,21 +33,21 @@ const HEIGHT: u32 = 844;
 /// after each press.
 const SECOND: u64 = 1_000_000_000;
 
-/// The controls pressed, in order: the start screen's sound button, which opens the settings
-/// sheet, the sheet's Audio tab and its Mute switch.
-const PRESSES: [(Role, &str); 3] = [
-    (Role::Button, "Sound"),
-    (Role::Button, "Audio"),
-    (Role::Toggle, "Mute"),
+/// Both clients send the same navigation keys before tapping each control.
+const PRESSES: [(Role, &str, &[KeyCode]); 2] = [
+    (Role::Button, "Settings", &[]),
+    (Role::Toggle, "Mute", &TO_MUTE),
 ];
 
-/// A folder of this test's own, empty.
-fn folder(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("vellum-client-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("the folder is made");
-    dir
-}
+/// Tab reaches the Audio section and Down scrolls to its Mute row.
+const TO_MUTE: [KeyCode; 6] = [
+    KeyCode::Tab,
+    KeyCode::Tab,
+    KeyCode::Tab,
+    KeyCode::ArrowDown,
+    KeyCode::ArrowDown,
+    KeyCode::ArrowDown,
+];
 
 /// The centre of the element of `role` named `name` in `frame`.
 fn centre(frame: &Frame, role: Role, name: &str) -> Vec2 {
@@ -93,7 +95,18 @@ fn press_points() -> Vec<Vec2> {
     }));
     let mut clock = SECOND;
     let mut points = Vec::new();
-    for (role, name) in PRESSES {
+    for (role, name, keys) in PRESSES {
+        for &code in keys {
+            client.frame(clock);
+            for phase in [KeyPhase::Down, KeyPhase::Up] {
+                client.handle(Input::Device(DeviceInput::Key(Key {
+                    code,
+                    phase,
+                    modifiers: Modifiers::default(),
+                })));
+            }
+            clock += SECOND;
+        }
         let at = centre(client.frame(clock), role, name);
         client.handle(pointer(PointerPhase::Down, at));
         client.handle(pointer(PointerPhase::Up, at));
@@ -170,7 +183,7 @@ fn play_and_press(dir: &Path, points: &[Vec2]) {
     unsafe {
         vellum_client_offscreen(app, WIDTH, HEIGHT);
         let mut clock = SECOND;
-        // The start screen, with its sound button, opens when the session thread's list of agents
+        // The start screen opens when the session thread's list of agents
         // arrives, which wakes the host. Only a hang reaches this limit.
         while {
             frame(app, clock);
@@ -180,7 +193,18 @@ fn play_and_press(dir: &Path, points: &[Vec2]) {
             woke.recv_timeout(Duration::from_secs(120))
                 .expect("the session's messages wake the host");
         }
-        for (at, (_, name)) in points.iter().zip(PRESSES) {
+        for entry in ["Single Player", "Multiplayer", "Settings", "About"] {
+            assert!(
+                shows(app, entry),
+                "the phone starts on the main menu with {entry}"
+            );
+        }
+        for (at, (_, name, keys)) in points.iter().zip(PRESSES) {
+            for &code in keys {
+                frame(app, clock);
+                press(app, key_value(code));
+                clock += SECOND;
+            }
             frame(app, clock);
             assert!(shows(app, name), "the phone's client shows {name}");
             for phase in [VELLUM_PHASE_DOWN, VELLUM_PHASE_UP] {
@@ -217,18 +241,19 @@ fn saved_muted(dir: &Path) -> bool {
 fn a_setting_changed_through_the_c_functions_is_saved_and_the_next_client_starts_with_it() {
     // A live app sets the process's write failure hook.
     let _hook = super::write_failures::hook_lock();
-    let dir = folder("mobile-settings");
+    let home = tempfile::tempdir().expect("a temporary phone data folder");
+    let dir = home.path();
     let points = press_points();
-    play_and_press(&dir, &points);
+    play_and_press(dir, &points);
     assert!(
-        saved_muted(&dir),
+        saved_muted(dir),
         "pressing Mute saved the sound muted before close returned"
     );
     // Mute is a switch, so pressing it in a client that started muted turns the sound back on;
     // in one that started from the defaults it would save `muted` again.
-    play_and_press(&dir, &points);
+    play_and_press(dir, &points);
     assert!(
-        !saved_muted(&dir),
+        !saved_muted(dir),
         "the second client started muted, so pressing Mute turned the sound on"
     );
     assert!(

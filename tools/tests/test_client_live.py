@@ -185,6 +185,12 @@ def test_play_prints_them_when_the_game_is_on_screen(
         def __init__(self, process: object, lines: list[str]) -> None:
             self.socket = Path("/tmp/vellum3d-4242.sock")
 
+        def tree(self) -> stand_in.Tree:
+            name = "Start" if pressed else "Single Player"
+            return stand_in.parse_tree(
+                f't=0ms\n  button "{name}" #1 0,0 200x48 interactive\n'
+            )
+
         def act(self, action: str) -> None:
             pressed.append(action)
 
@@ -195,5 +201,5 @@ def test_play_prints_them_when_the_game_is_on_screen(
     monkeypatch.setattr(play.stand_in, "wait_tree", lambda *_: None)
     args = argparse.Namespace(run_for="60s", opponent="mcts-hidden", no_build=True)
     assert play.run_play(args) == 0
-    assert pressed == ['press button "Start"']
+    assert pressed == ['press button "Single Player"', 'press button "Start"']
     assert "just client live tree --app 4242" in capsys.readouterr().out

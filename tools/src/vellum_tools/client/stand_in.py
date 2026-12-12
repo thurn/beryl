@@ -305,20 +305,42 @@ def wait_tree(running: Running, ready: str, limit: float = START_LIMIT_S) -> Tre
 
 
 def ready_for(tree: Tree, ready: str) -> bool:
-    if ready == "start":
-        return tree.region("start") is not None
-    if ready == "game":
-        return tree.region("game") is not None
+    if ready in ("start", "game", "table", "lobby"):
+        return tree.region(ready) is not None
     if ready == "prompt":
         return choose(tree) is not None or tree.region("game over") is not None
     raise ValueError(ready)
 
 
+def wait_control(running: Running, role: str, name: str) -> None:
+    """Wait for the next page or a session reply to enable the control."""
+    deadline = time.monotonic() + START_LIMIT_S
+    while True:
+        tree = running.tree()
+        if any(
+            element.role == role
+            and element.name == name
+            and "interactive" in element.states
+            and "disabled" not in element.states
+            for element in tree.elements
+        ):
+            return
+        if time.monotonic() > deadline:
+            raise StandInError(
+                f"no enabled {role} {name!r} on the screen:\n{tree.text}"
+            )
+        time.sleep(POLL_S)
+
+
+def press_button(running: Running, name: str) -> None:
+    wait_control(running, "button", name)
+    running.act(f'press button "{name}"')
+
+
 def press_start(running: Running) -> None:
-    """Presses Start on the start screen once it is up, which starts a game against the agent
-    `--offer` named."""
-    wait_tree(running, "start")
-    running.act('press button "Start"')
+    """Starts a Single Player game against the agent named by `--offer`."""
+    press_button(running, "Single Player")
+    press_button(running, "Start")
 
 
 @dataclass

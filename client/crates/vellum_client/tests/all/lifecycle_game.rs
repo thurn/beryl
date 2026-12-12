@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, channel};
 
 use app_client::command::{Reply, SessionCommand};
-use app_client::{Client, Config, Input};
+use app_client::{Client, Config, Input, Screen};
 use kit_frame::frame::Frame;
 use kit_ui::input::{Input as DeviceInput, Insets, Lifecycle, Size};
 use vellum_client::session::{self, Session};
@@ -94,6 +94,8 @@ fn suspend_and_resume(frames: &mut FrameLoop<TestTicks>, now: &mut u64) {
         frames.handle(Input::Device(DeviceInput::Lifecycle(event)));
         tick(frames, now);
     }
+    // A replay cannot suspend the host while a live decision is pending.
+    assert_eq!(frames.client().screen(), Screen::Game);
 }
 
 fn frame_loop() -> (FrameLoop<TestTicks>, Rc<RefCell<Seen>>) {

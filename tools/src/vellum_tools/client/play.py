@@ -125,9 +125,7 @@ def run_play(args: argparse.Namespace) -> int:
         lines = wait_log(log, process, app.FIRST_SHOWN)
         lines = wait_log(log, process, app.LIVE_SOCKET)
         running = stand_in.Running(process, lines=lines)  # type: ignore[arg-type]
-        stand_in.wait_tree(running, "start")
-        # The start screen's games are played against the agent `--offer` named, if any.
-        running.act('press button "Start"')
+        stand_in.press_start(running)
         stand_in.wait_tree(running, "game")
         print(follow_up(process.pid, running.socket))
         print(f"play: the app's output goes to {log}")
