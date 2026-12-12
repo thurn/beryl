@@ -2123,13 +2123,13 @@ The fields:
   (requiring `adapter = "jsonl"` and non-empty `digest_inputs`). The landing
   machine's own run of such a check decides the gate, even when the family
   defers that machine's system: tip verification runs the family's other
-  required platforms (named `platforms` minus `defer_platforms`) before
-  `master` moves and files a regression for a failure there. A landing gate
-  never asks for a result from another system, and dispatch infers no system
-  from the family's digest trigger paths, so a change to a client profile or
-  fault allowance lands on Linux, macOS or in the cloud. Until 2026-12-11 the
-  gate required a cached pass on each other required platform, and such
-  tickets waited hours for a Mac while Linux workers sat idle.
+  required platforms (named `platforms` minus `defer_platforms`) before `master`
+  moves and files a regression for a failure there. A landing gate never asks
+  for a result from another system, and dispatch infers no system from the
+  family's digest trigger paths, so a change to a client profile or fault
+  allowance lands on Linux, macOS or in the cloud. Until 2026-12-11 the gate
+  required a cached pass on each other required platform, and such tickets
+  waited hours for a Mac while Linux workers sat idle.
 - `digest_gate_inputs` narrows that comparison to check-name globs mapped to the
   path patterns that trigger them. A scoped gate runs its matching checks when
   the base listing is unavailable, so a retry cannot compare the candidate with
@@ -6854,11 +6854,11 @@ How the machines divide verification:
   except one in its `defer_platforms`, which tip verification does not wait for.
   A landing gate runs a family whenever the landing machine's system is listed,
   deferred or not, and that pass is all the gate needs; tip verification covers
-  the other platforms. A family lists every system it can run on, and keeps
-  work on one system only through the `dispatch_paths` that need its host (an
-  Apple SDK, the iOS Simulator, a Windows-only tool). `ignite manifest lint`
-  fails a family that lists macOS or Linux but not both and requires itself from
-  its ordinary inputs, because dispatch would keep every ticket touching those
+  the other platforms. A family lists every system it can run on, and keeps work
+  on one system only through the `dispatch_paths` that need its host (an Apple
+  SDK, the iOS Simulator, a Windows-only tool). `ignite manifest lint` fails a
+  family that lists macOS or Linux but not both and requires itself from its
+  ordinary inputs, because dispatch would keep every ticket touching those
   inputs off the other system's machines.
 - A check with `platforms = { any_of = [...] }` can be worked and gated on any
   listed system, but tip verification runs it only on the first one. A family
@@ -7233,18 +7233,19 @@ and limits path-based requirements to families that run on that system. Dispatch
 infers no `needs_os` from a ticket's files: a landing gate runs each family the
 landing machine's system lists and needs no result from another system, so a
 ticket that names a digest-gated file, such as a client profile, goes to any
-machine that runs its families. A ticket with no `needs_os` that is pinned to a machine (`machine:<name>`) is limited the
-same way by the pinned machine's system, and tip verification runs the other
-families after it lands. Until 2026-12-04 such a ticket required them too, so
-cygnus, the Linux machine, sat idle for hours while three tickets pinned to it
-waited: each named the frame calibration or the desktop app's launcher, inputs
-of families that run only on macOS and Windows, and no machine could take them.
-A pinned ticket other than a regression also drops any family its machine does
-not report, because no other machine may take it. Until 2026-12-04 it did not,
-and TZ4VD, which adds multivac's calibration to the count gate, waited 196
-hours: it names `count-gate.toml`, an input of the `counts` family, which a
-machine reports only once it is calibrated. A regression ticket keeps every
-family it requires, because its fix must pass the checks that failed.
+machine that runs its families. A ticket with no `needs_os` that is pinned to a
+machine (`machine:<name>`) is limited the same way by the pinned machine's
+system, and tip verification runs the other families after it lands. Until
+2026-12-04 such a ticket required them too, so cygnus, the Linux machine, sat
+idle for hours while three tickets pinned to it waited: each named the frame
+calibration or the desktop app's launcher, inputs of families that run only on
+macOS and Windows, and no machine could take them. A pinned ticket other than a
+regression also drops any family its machine does not report, because no other
+machine may take it. Until 2026-12-04 it did not, and TZ4VD, which adds
+multivac's calibration to the count gate, waited 196 hours: it names
+`count-gate.toml`, an input of the `counts` family, which a machine reports only
+once it is calibrated. A regression ticket keeps every family it requires,
+because its fix must pass the checks that failed.
 
 For each required family, the machine must support one of its declared platforms
 and include the family in its latest reported list. An empty list means every
