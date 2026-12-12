@@ -3003,6 +3003,42 @@
       ]
     }
   ],
+  "Emperor of Bones": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "46a1e9606d20",
+      "covered": "`CounterKind::Finality`: a finality counter is one replacement effect on the permanent, not an ability, so losing abilities, extra counters and moves to other zones change nothing about it."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "6745b178a40b",
+      "scenario": [
+        "Adapting puts the exiled creature onto the battlefield with haste and finality"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "fd7d5f476150",
+      "covered": "`CounterKind::Finality`: a finality counter is one replacement effect on the permanent, not an ability, so losing abilities, extra counters and moves to other zones change nothing about it."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "56dd5030308a",
+      "scenario": [
+        "Adapting with a +1/+1 counter already on it does nothing"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "051e994c0e90",
+      "covered": "`CounterKind::Finality`: a finality counter is one replacement effect on the permanent, not an ability, so losing abilities, extra counters and moves to other zones change nothing about it."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "3e93f8442fbf",
+      "covered": "`Effect::Adapt`: adapt reads the +1/+1 counters on the creature when it resolves, so a creature without them adapts again."
+    }
+  ],
   "Emrakul, the Aeons Torn": [
     {
       "published_at": "2010-06-15",
@@ -5882,6 +5918,40 @@
         "the companion action waits for its player's main phase",
         "the companion action waits for an empty stack"
       ]
+    }
+  ],
+  "Magda, the Hoardmaster": [
+    {
+      "published_at": "2024-04-12",
+      "hash": "0e8e2f5f1f92",
+      "untestable": "The crime is raised once, as the spell or ability is put on the stack, and nothing reads the targets again, so changing them afterwards cannot change it."
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "c6ffd700dc42",
+      "scenario": [
+        "Casting a spell at the opponent makes a tapped Treasure before the spell resolves",
+        "Targeting only your own creature is no crime"
+      ]
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "23d29d8134c1",
+      "scenario": [
+        "Casting a spell at the opponent makes a tapped Treasure before the spell resolves"
+      ]
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "1cc72e98dc76",
+      "scenario": [
+        "Casting a spell at the opponent makes a tapped Treasure before the spell resolves"
+      ]
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "1d0240047ae6",
+      "covered": "`Trigger::YOU_COMMIT_A_CRIME`: one crime is raised for each spell or ability however many of its targets qualify."
     }
   ],
   "Magical Hack": [

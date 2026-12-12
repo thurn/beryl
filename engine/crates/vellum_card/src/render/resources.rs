@@ -579,8 +579,17 @@ impl Ctx {
         let subtypes = subtypes.join(" ");
         // Changeling supplies every creature type to the face. For a token named from its
         // type line (CR 111.4), its name preserves the subtypes the creating effect actually says.
-        let subtypes = if face.keywords.contains(Keywords::CHANGELING)
-            && let Some(printed) = token.name.strip_suffix(" Token")
+        // A token named for exactly its subtypes keeps the order its name gives them, which
+        // is the order of its type line ("Scorpion Dragon"), not the order Vellum stores them.
+        let in_name_order = |printed: &str| {
+            let mut named: Vec<&str> = printed.split(' ').collect();
+            let mut stored: Vec<&str> = subtypes.split(' ').collect();
+            named.sort_unstable();
+            stored.sort_unstable();
+            named == stored
+        };
+        let subtypes = if let Some(printed) = token.name.strip_suffix(" Token")
+            && (face.keywords.contains(Keywords::CHANGELING) || in_name_order(printed))
         {
             printed
         } else {

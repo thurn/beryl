@@ -582,7 +582,7 @@ impl Ctx {
             },
             &Effect::PutOntoBattlefield(&PutOnto {
                 objects: Objects::Those,
-                under: None,
+                under,
                 tapped,
                 linked: false,
                 attacking: None,
@@ -592,6 +592,10 @@ impl Ctx {
         else {
             return None;
         };
+        // "Put a creature card exiled with this creature onto the battlefield under your
+        // control" (Emperor of Bones): the pick is among the cards this object exiled, which
+        // the text says as a phrase on the noun, not as "from among".
+        let linked_exile = *set == Objects::ExiledWithThis;
         let said = matches!(previous, Some(&(Effect::Reveal(o) | Effect::Exile(o))) if o == *set);
         self.may |= optional;
         let tapped = if tapped { " tapped" } else { "" };
@@ -605,14 +609,29 @@ impl Ctx {
             let noun = c.noun(filter, kind).indefinite(kind);
             let among = if said {
                 "them".to_owned()
+            } else if linked_exile {
+                format!("exiled with {}", c.this_word())
             } else {
                 c.objects(*set)
             };
-            format!("{noun} from among {among} onto the battlefield{tapped}{counters}")
+            let control = match under {
+                Some(Players::You) => " under your control",
+                _ => "",
+            };
+            if linked_exile {
+                format!("{noun} {among} onto the battlefield{tapped}{control}{counters}")
+            } else {
+                format!("{noun} from among {among} onto the battlefield{tapped}{control}{counters}")
+            }
         });
         self.discarded = None;
         self.those_named = None;
         self.plural = false;
+        if linked_exile {
+            // One card was put, so Oracle text names it "it" after: "It gains haste.
+            // Sacrifice it at the beginning of the next end step."
+            self.put_from_hand = Some("it".to_owned());
+        }
         Some(clause)
     }
 
