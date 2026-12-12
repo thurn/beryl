@@ -274,7 +274,10 @@ fn kiki_jiki_and_pestermite_make_the_chosen_number_of_copies() {
         .battlefield(P0, &[KIKI_JIKI_MIRROR_BREAKER, PESTERMITE])
         // The pieces are also in the library so that they are in the decklist, which keeps
         // the combo for the game.
-        .library(P0, &[KIKI_JIKI_MIRROR_BREAKER, PESTERMITE, ISLAND, ISLAND, ISLAND])
+        .library(
+            P0,
+            &[KIKI_JIKI_MIRROR_BREAKER, PESTERMITE, ISLAND, ISLAND, ISLAND],
+        )
         .library(P1, &[ISLAND; 5]);
     let (mut game, view) = recorded(&scenario);
     let found = (decision(&view).combos.iter())
