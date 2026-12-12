@@ -180,6 +180,46 @@ fn a_failed_round_carries_its_unrun_checks_to_the_next_round() {
     assert!(reported(&world).contains(&"second:b".to_owned()));
 }
 
+/// A round that could not score its checks has no budget, so every check it listed was required
+/// only for want of a selection. When it fails it carries none of them: the next round makes its
+/// own selection. Before, such a round carried every check it had not run, and later rounds had
+/// to run them all before `master` could move.
+#[test]
+fn a_failed_round_without_a_budget_carries_nothing() {
+    let world = World::new();
+    let (ctx, tip) = three_breakages(&world);
+    let scoring = world.work.scoring.lock().unwrap().take();
+    let mut verifier = world.verifier();
+
+    let outcome = verifier.verify(&ctx, &tip).unwrap();
+
+    assert!(
+        matches!(&outcome, TipOutcome::Failed { checks, .. } if checks.contains(&name("first:a"))),
+        "{outcome:?}"
+    );
+    assert!(world.hub.tip_rounds().pop().unwrap().budget.is_none());
+
+    world.hub.set_open_regressions(vec![OpenRegression {
+        check: name("first:a"),
+        ticket: ticket("tk.open"),
+        off: false,
+    }]);
+    let next = commit("cccc000");
+    world.work.add_landing("tk.31", &["cccc000"], &["src/e"]);
+    *world.work.scoring.lock().unwrap() = scoring;
+    world.land(&next);
+    let checks = world.work.listed(&tip);
+    world.work.set_checks(&next, checks);
+    for failing in ["first:a", "second:b", "third:c"] {
+        world.work.set_outcome(&next, &name(failing), Outcome::Fail);
+    }
+
+    verifier.verify(&ctx, &next).unwrap();
+
+    let budget = world.hub.tip_rounds().pop().unwrap().budget.unwrap();
+    assert_eq!(budget.carried, 0, "{budget:?}");
+}
+
 /// While `master` is held back, the failure in `first` is filed as soon as that family
 /// finishes, while the round still runs `second` and waits on a Windows check that only
 /// another machine can run. The hub then has a ticket for it before the round's verdict, and

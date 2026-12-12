@@ -3578,7 +3578,12 @@ How a daemon verifies a tip:
   broke about 15 `client-interface` checks. Rounds that stopped at the first
   failing batch found them one or two at a time, each after the last one's fix
   had landed, and `master` did not move for more than six hours. The checks the
-  round selected and did not run are carried to the next round (see above).
+  round selected and did not run are carried to the next round (see above). A
+  round with no budget, because it could not score its checks, selected nothing
+  and carries nothing. On 2026-12-11 such a round on jarvis carried about
+  116,000 unrun checks. Every later round there had to run them before `master`
+  could move, and newer tips ended each one first, so for about six hours no
+  round on that machine could move `master`.
 
 - While `master` is held back, a failure stops nothing. `master` counts as held
   when the oldest landing past it was committed at least `[tip] held_minutes`

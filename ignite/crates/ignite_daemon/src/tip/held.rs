@@ -48,6 +48,14 @@ impl TipVerifier {
     /// moves have a verdict, and how many a failure kept from running; and remembers those for
     /// the next round when `failed`. A round that did not fail clears what it carried, since it
     /// ran or rescored every check it selected. Checks left to other machines are neither.
+    ///
+    /// A round with no budget (its scoring failed, or its candidate was replaced before it
+    /// could fix a selection) carries nothing, because it selected nothing: every check it
+    /// listed ran before `master` moves only for want of a selection. On 2026-12-11 one such
+    /// round on jarvis listed about 180,000 checks, ran 68,000, failed, and carried the other
+    /// 116,000 as required checks. Every later round on that machine then had to run about
+    /// 90,000 of them before `master` could move. Each was ended by a newer tip after running
+    /// 10,000 to 20,000, so no round there could move `master` until about six hours later.
     pub(super) fn note_selected(
         &mut self,
         tally: &mut Tally,
@@ -74,7 +82,7 @@ impl TipVerifier {
             budget.stopped = super::verify::count(stopped);
             budget.master_held = self.held_back;
         }
-        self.carried = if failed {
+        self.carried = if failed && split.budget.is_some() {
             unrun
                 .iter()
                 .filter(|check| check.reuse)
