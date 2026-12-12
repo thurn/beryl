@@ -9,8 +9,8 @@ use ignite_core::traits::Clock;
 use ignite_store::hub::{self, tickets, tips};
 use rusqlite::{Connection, params};
 
-use super::tests::{apply, check_state, create, list_check, start};
 use super::regressions;
+use super::tests::{apply, check_state, create, list_check, start};
 use super::unproven_holds::{self, HOLD_SECONDS};
 
 fn rules() -> Rules {

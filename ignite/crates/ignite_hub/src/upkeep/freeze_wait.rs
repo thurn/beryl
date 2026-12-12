@@ -219,7 +219,15 @@ fn candidate_failures(
                     seen
              FROM tips WHERE commit_sha = ?1",
             params![commit.as_str(), WAIT_SCOPE_KEY],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
+            },
         )
         .optional()?;
     let Some((state, failure, observed_failures, has_platform_wait, seen)) = row else {
