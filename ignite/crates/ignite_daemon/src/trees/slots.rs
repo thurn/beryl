@@ -615,7 +615,12 @@ impl Trees {
         // A tree that is always busy, such as one whose agent or landing keeps several builds
         // running, would otherwise put off its cleanup until it reached the hard ceiling.
         let now = self.inner.clock.now();
-        let since = *self.lock().build_space.deferred.entry(tree.clone()).or_insert(now);
+        let since = *self
+            .lock()
+            .build_space
+            .deferred
+            .entry(tree.clone())
+            .or_insert(now);
         let may_defer = now.seconds_since(since) < DEFERRAL_SECONDS;
         let mut guard = if bytes <= hard_ceiling(ceiling) && has_headroom && may_defer {
             match self.probe_cleanup_lock(tree, &row, "")? {
