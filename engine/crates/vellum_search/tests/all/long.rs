@@ -277,7 +277,13 @@ fn fitroll_and_fitroot_take_the_default_from_their_root_values() {
         let family = format!("pimc2/hidden/rollout/tuned/anchor+paired+first+{option}");
         let mut checked = 0;
         for (i, (s, d, answers)) in differ.iter().enumerate() {
-            let found = search(&t, settings(&family, 20_000, 1), i as u64, s, d);
+            // A decision that the search does not search (such as an order of cards for the
+            // library's bottom) records no search at all.
+            let mut agent = LongSearch::new(&t, settings(&family, 20_000, 1), i as u64);
+            agent.choose(observe(s, &t, &mut x, d.decider), d, AgentDecision(0));
+            let Some(found) = agent.last_search() else {
+                continue;
+            };
             if let Some(anchor) = found.anchor {
                 assert_eq!(anchor.greedy, answers[side], "{option} at decision {i}");
                 checked += 1;
@@ -323,8 +329,10 @@ fn neither_search_thinks_about_the_order_of_cards_for_the_library_bottom() {
 }
 
 /// `cede` stops a paired, anchored search once the default answer's lead cannot be overturned
-/// before the challenger check: over late positions of a greedy game, it plays the same moves
-/// as the search without it, never spends more, and spends less at some decision.
+/// before the challenger check. Over late positions of a greedy game it never spends more than
+/// the search without it and spends less at some decision. Where it spends the same, it has
+/// not stopped, so it plays the same move. Where it stops early it plays the default answer,
+/// which the plain search may still overturn in its last rounds, so the moves need not agree.
 #[test]
 fn cede_plays_the_same_moves_for_less_work() {
     let t = pairing(0);
@@ -340,8 +348,10 @@ fn cede_plays_the_same_moves_for_less_work() {
     for (s, d) in positions(&t, &(2..=10).collect::<Vec<_>>()) {
         let (move_plain, work_plain) = run(plain, &s, &d);
         let (move_ceding, work_ceding) = run(&ceding, &s, &d);
-        assert_eq!(move_ceding, move_plain);
         assert!(work_ceding <= work_plain, "{work_ceding} > {work_plain}");
+        if work_ceding == work_plain {
+            assert_eq!(move_ceding, move_plain);
+        }
         saved += work_plain - work_ceding;
     }
     assert!(saved > 0, "cede never stopped early");
