@@ -48,9 +48,13 @@ impl Ctx {
         }
         let grants: u32 = modifications
             .iter()
-            .map(|modification| match modification {
-                Modification::AddKeywords(keywords) => keywords.0.count_ones(),
-                _ => 1,
+            .map(|modification| {
+                // A keyword is one ability each; any other modification is one granted ability.
+                if let Modification::AddKeywords(keywords) = modification {
+                    keywords.0.count_ones()
+                } else {
+                    1
+                }
             })
             .sum();
         let counters = if *n == 1 {
