@@ -9,8 +9,9 @@ use crate::effect::{Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
 use crate::target::{Abilities, TargetKind, TargetSpec};
-use crate::{BasicLandTypes, Types};
+use crate::Types;
 
+mod alternatives;
 mod card_types;
 mod divided;
 mod zone;
@@ -362,44 +363,7 @@ impl Ctx {
     /// Adds what "any of [filters]" says: "artifact or creature" where each alternative is a
     /// type, else each alternative as a noun phrase of its own.
     fn add_any_of(&mut self, noun: &mut Noun, filters: &[Filter], kind: Kind) {
-        if let [
-            Filter::PowerAtMost(power),
-            Filter::ToughnessAtMost(toughness),
-        ]
-        | [
-            Filter::ToughnessAtMost(toughness),
-            Filter::PowerAtMost(power),
-        ] = filters
-            && power == toughness
-        {
-            noun.suffix(format!("with power or toughness {power} or less"));
-            return;
-        }
-        if filters.len() == BasicLandTypes::SUBTYPES.len()
-            && BasicLandTypes::SUBTYPES
-                .iter()
-                .all(|&(_, subtype)| filters.contains(&Filter::Subtype(subtype)))
-            && !self.words.changes_subtypes()
-        {
-            noun.suffix("with a basic land type".to_owned());
-            return;
-        }
-        // "A green or white creature": alternative colors are one adjective, in the order the
-        // card lists them (Oracle text does not always put colors in WUBRG order).
-        if let Some(each) = filters
-            .iter()
-            .map(|f| {
-                if let Filter::ColorWords(set) = f {
-                    Some(colors(set.read(&self.words)))
-                } else {
-                    None
-                }
-            })
-            .collect::<Option<Vec<_>>>()
-            && !each.is_empty()
-        {
-            let names: Vec<String> = each.into_iter().flatten().collect();
-            noun.adjectives.push(list(&names, "or"));
+        if self.add_special_alternatives(noun, filters) {
             return;
         }
         let simple = filters
