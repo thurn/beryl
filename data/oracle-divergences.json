@@ -579,5 +579,12 @@
     "scenario": "its controller may decline the cast, and the card stays in exile",
     "cr": "CR 310.12b (https://yawgatog.com/resources/magic-rules/#R31012b): \"Sieges have the intrinsic ability “When the last defense counter is removed from this permanent, exile it, then you may cast it transformed without paying its mana cost.”\"",
     "reason": "XMage makes the whole defeated trigger optional, so a player who declines the cast also skips the exile, and the Siege goes to the graveyard with no defense instead of staying in exile."
+  },
+  {
+    "oracle": "forge",
+    "card": "Warmaker Gunship",
+    "scenario": "generated 9: activate ability 1 on the battlefield with filter partners",
+    "cr": "CR 702.184a (https://yawgatog.com/resources/magic-rules/#R702184a): \"Station is an activated ability. 'Station' means 'Tap another untapped creature you control: Put a number of charge counters on this permanent equal to the tapped creature's power. Activate only as a sorcery.'\"",
+    "reason": "Forge throws an IndexOutOfBoundsException when station taps a 0-power creature, where the rule puts zero charge counters on the Spacecraft (XMage and Vellum agree)."
   }
 ]
