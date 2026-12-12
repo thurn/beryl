@@ -99,7 +99,11 @@ impl<'a> SearchBounds<'a> {
         outcome
     }
 
-    fn try_hint(&mut self, hint: &CulpritHint, probe: &mut impl FnMut(&Commit, Fresh) -> Option<Outcome>) {
+    fn try_hint(
+        &mut self,
+        hint: &CulpritHint,
+        probe: &mut impl FnMut(&Commit, Fresh) -> Option<Outcome>,
+    ) {
         let Some(idx) = self
             .candidates
             .iter()
@@ -279,11 +283,7 @@ fn older_than_range(bounds: &SearchBounds<'_>, good: &Commit) -> Option<Culprit>
 /// just before the landing it narrowed to. A cached pass there misled the search, so it names
 /// no landing. The range runs from `good` to `before`, and the landings in it, all of which the
 /// search had cleared on passes that may have been cached, stay candidates.
-fn fails_before_culprit(
-    bounds: &SearchBounds<'_>,
-    good: &Commit,
-    before: &Commit,
-) -> Culprit {
+fn fails_before_culprit(bounds: &SearchBounds<'_>, good: &Commit, before: &Commit) -> Culprit {
     Culprit {
         suspects: Vec::new(),
         first_bad: before.clone(),

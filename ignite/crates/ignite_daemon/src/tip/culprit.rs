@@ -167,9 +167,9 @@ impl TipVerifier {
                     std::slice::from_ref(&check.check),
                     fresh == Fresh::Uncached,
                 )
-                    .into_iter()
-                    .find(|run| run.check == check.check)
-                    .map(|run| probe_outcome(&run))
+                .into_iter()
+                .find(|run| run.check == check.check)
+                .map(|run| probe_outcome(&run))
             },
         ))
     }
