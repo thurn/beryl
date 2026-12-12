@@ -206,7 +206,7 @@ fn a_copy_of_a_cloaked_permanent_is_a_two_two_with_ward() {
     let copied = g.t.def(card).face(face);
     assert!(std::ptr::eq(
         g.t.def(card),
-        &vellum_card::FACE_DOWN_WARD_CARD
+        &raw const vellum_card::FACE_DOWN_WARD_CARD
     ));
     assert_eq!((copied.power, copied.toughness), (Some(2), Some(2)));
     assert!(copied.abilities.iter().any(|a| a.ward_cost().is_some()));

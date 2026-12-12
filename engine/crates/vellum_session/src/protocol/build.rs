@@ -698,10 +698,8 @@ fn characteristics<L: Layout>(
             });
         }
         t.def(obs.card(slot)?).face(object.face())
-    } else if object.zone() == Zone::Stack && object.face() == FaceIx::DOWN_WARD {
-        &vellum_engine::card::FACE_DOWN_WARD
     } else if object.zone() == Zone::Stack && object.face().is_face_down() {
-        &vellum_engine::card::FACE_DOWN
+        vellum_engine::card::FACE_DOWN_COPY.face(object.face())
     } else {
         return None;
     };

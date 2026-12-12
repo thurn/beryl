@@ -8,6 +8,10 @@ use crate::Counters;
 /// since its controller's turn began. A planeswalker has the printed loyalty of its face up
 /// unless `counters` says otherwise.
 #[derive(Clone, Copy, Debug)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent setup facts a scenario's builder sets one at a time"
+)]
 pub struct Permanent {
     pub card: &'static str,
     pub tapped: bool,
